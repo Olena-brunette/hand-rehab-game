@@ -1,0 +1,17 @@
+CLAUDE.local.md
+.claude/settings.local.json
+*.local.md
+
+.env
+.env.*
+
+.source-docs/*
+!.source-docs/README.md
+
+specs/*/evidence/
+
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/

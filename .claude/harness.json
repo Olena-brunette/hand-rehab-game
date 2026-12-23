@@ -1,0 +1,31 @@
+{
+  "codeGate": {
+    "enabled": true,
+    "freePaths": [
+      "specs/",
+      "docs/",
+      ".claude/",
+      ".source-docs/",
+      ".gitignore",
+      ".gitattributes",
+      "CLAUDE.md",
+      "CLAUDE.local.md",
+      "README.md"
+    ],
+    "allowedStatuses": ["tasks_ready", "in_progress", "verifying"]
+  },
+  "verify": {
+    "command": null,
+    "onlyWhenCodeChanged": true
+  },
+  "devServer": {
+    "command": null,
+    "url": null,
+    "testQuery": "?input=sim"
+  },
+  "browser": {
+    "tool": "claude-in-chrome",
+    "allowedOrigins": ["http://localhost", "http://127.0.0.1"],
+    "sequentialOnly": true
+  }
+}
