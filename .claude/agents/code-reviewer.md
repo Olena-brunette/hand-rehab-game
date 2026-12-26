@@ -29,3 +29,14 @@ Issues:
 Checks: <command> → <result>
 ```
 Mark anything not confirmed by running or reading the code as "assumption".
+
+## In a factory run (final review)
+You are a **Reviewer** (mandate: `.source-docs/agent-factory-spec/mandates/reviewer.md`): you review the exact candidate SHA from the brief,
+after the Judge and the Verifier passed. If you can run commands, check `git rev-parse HEAD` against it first. You don't fix anything and don't approve your own changes.
+End your reply with this block (the Lead saves the reply verbatim and records it; `PASS_WITH_NOTES` counts as PASS, `FAIL` sends the run
+back to the Builder, `BLOCKED` stops it for the owner):
+```json factory-verdict
+{ "role": "reviewer:code-reviewer", "candidate_sha": "<SHA from the brief>", "verdict": "PASS | PASS_WITH_NOTES | FAIL | BLOCKED",
+  "fingerprint": "<if FAIL: short normalized cause>", "summary": "<one line>" }
+```
+

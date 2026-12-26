@@ -1,16 +1,20 @@
-// SessionStart: shows the orchestrator the SDD state, so a new session starts from facts, not guesses.
+// SessionStart: shows the Lead the factory state, so a new or resumed session continues from facts, not guesses.
 import { join } from 'node:path';
 import { readdirSync } from 'node:fs';
 import { ROOT, SPECS, activeFeatureId, features, approvals, readText, git, fileExists } from './lib.mjs';
+import { loadRun, summary, ACTIVE_STATES } from '../factory/state.mjs';
+
+// Not customer domain documentation: the harness process spec lives here too and is skipped by /sdd-ingest.
+const NOT_DOMAIN = new Set(['README.md', 'agent-factory-spec']);
 
 const out = [];
-out.push('## SDD state (session-start hook)');
+out.push('## Factory state (session-start hook)');
 
 let docs = [];
 try {
-  docs = readdirSync(join(ROOT, '.source-docs')).filter((f) => !f.startsWith('.') && f !== 'README.md');
+  docs = readdirSync(join(ROOT, '.source-docs')).filter((f) => !f.startsWith('.') && !NOT_DOMAIN.has(f));
 } catch {}
-out.push(`- Source documents in .source-docs/: ${docs.length}${docs.length ? '' : ' (waiting for documentation from the user)'}`);
+out.push(`- Domain documents in .source-docs/: ${docs.length}${docs.length ? '' : ' (waiting for the customer documentation)'}`);
 
 const constitution = readText(join(SPECS, 'constitution.md'));
 const constitutionReady = constitution && !/status:\s*draft-template/.test(constitution);
@@ -23,10 +27,7 @@ if (list.length) {
     const ac = Array.isArray(f.acceptance) ? f.acceptance : [];
     const passed = ac.filter((a) => a.passes === true).length;
     const ap = approvals(f.id);
-    out.push(
-      `  - ${f.id} [${f.status}] AC ${passed}/${ac.length}` +
-        ` spec:${ap.spec ? 'approved' : '—'} plan:${ap.plan ? 'approved' : '—'}`
-    );
+    out.push(`  - ${f.id} [${f.status}] AC ${passed}/${ac.length} spec:${ap.spec ? '✔' : '—'} plan:${ap.plan ? '✔' : '—'} result:${ap.result ? '✔' : '—'}`);
   }
 } else {
   out.push('- No features in specs/features.json yet.');
@@ -34,9 +35,14 @@ if (list.length) {
 
 const active = activeFeatureId();
 out.push(`- Active feature (specs/.active): ${active ?? 'none'}`);
-if (active && fileExists(SPECS, active, 'tasks.md')) {
-  const tasks = readText(join(SPECS, active, 'tasks.md'));
-  const open = (tasks.match(/^- \[ \] .+$/gm) || []).slice(0, 3);
+const run = active ? loadRun(active) : null;
+if (run) {
+  out.push('- Run:\n```\n' + summary(run) + '\n```');
+  if (ACTIVE_STATES.includes(run.state)) {
+    out.push(`- The run is ACTIVE: continue it now with the factory-run procedure (.claude/skills/factory-run/SKILL.md) for ${active}, without asking the user.`);
+  }
+} else if (active && fileExists(SPECS, active, 'tasks.md')) {
+  const open = (readText(join(SPECS, active, 'tasks.md')).match(/^- \[ \] .+$/gm) || []).slice(0, 3);
   if (open.length) out.push('- Next open tasks:\n' + open.map((t) => '  ' + t).join('\n'));
 }
 
@@ -49,10 +55,10 @@ if (entries.length) {
 const status = git(['status', '--short']);
 if (status !== null) {
   const lines = status.trim().split('\n').filter(Boolean);
-  out.push(`- Uncommitted changes: ${lines.length}`);
+  out.push(`- Branch: ${(git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? '?').trim()} · uncommitted changes: ${lines.length}`);
   const log = git(['log', '--oneline', '-5']);
   if (log) out.push('- Recent commits:\n```\n' + log.trim() + '\n```');
 }
 
-out.push('Check this state before starting new work. If you are unsure what to do next, start with /sdd-status.');
+out.push('If unsure what to do next: /sdd-status. To hand over a feature: /factory-run <idea or NNN-slug>.');
 process.stdout.write(out.join('\n') + '\n');

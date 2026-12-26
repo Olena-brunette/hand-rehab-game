@@ -15,3 +15,8 @@ dist/
 coverage/
 playwright-report/
 test-results/
+
+# factory: local run state (the tracked record is specs/<id>/run-record.json, written when the owner accepts)
+specs/.active
+specs/*/run.json
+specs/*/run.json.tmp

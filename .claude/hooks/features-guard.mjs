@@ -1,7 +1,9 @@
 // PostToolUse (Edit|Write): guard for the specs/features.json registry.
-// From Anthropic's harness article: agents must not remove or rewrite criteria, only change their status.
+// Agents must not remove or rewrite criteria, and once a run exists its status and passes are owned by the control plane
+// (.claude/factory/run.mjs), not by hand edits: state is not inferred from chat (03-runtime.md).
 import { join } from 'node:path';
 import { readStdinJson, relPath, readText, git, fileExists, SPECS, block } from './lib.mjs';
+import { FEATURE_STATUSES, PRE_RUN_STATUSES, loadRun } from '../factory/state.mjs';
 
 const input = readStdinJson();
 const target = relPath(input.tool_input?.file_path);
@@ -15,18 +17,24 @@ try {
 }
 if (!Array.isArray(now?.features)) block('features-guard: specs/features.json must contain a "features" array.');
 
-const STATUSES = ['draft', 'clarified', 'specified', 'planned', 'tasks_ready', 'in_progress', 'verifying', 'done', 'blocked'];
 const problems = [];
 const ids = new Set();
 for (const f of now.features) {
   if (!/^\d{3}-[a-z0-9-]+$/.test(f.id ?? '')) problems.push(`invalid id "${f.id}"`);
   if (ids.has(f.id)) problems.push(`duplicate id ${f.id}`);
   ids.add(f.id);
-  if (!STATUSES.includes(f.status)) problems.push(`${f.id}: unknown status "${f.status}"`);
-  for (const a of f.acceptance ?? []) {
-    if (a.passes === true && !fileExists(SPECS, f.id, 'verification.md')) {
-      problems.push(`${f.id}/${a.id}: passes=true without specs/${f.id}/verification.md (run /sdd-verify)`);
+  if (!FEATURE_STATUSES.includes(f.status)) problems.push(`${f.id}: unknown status "${f.status}" (allowed: ${FEATURE_STATUSES.join(', ')})`);
+  const run = loadRun(f.id);
+  if (run) {
+    if (f.status !== run.state) problems.push(`${f.id}: status "${f.status}" but the run is "${run.state}" (status is set only by run.mjs)`);
+    const allowed = new Set(run.state === 'done' ? [...run.acPasses, ...run.acManual] : run.acPasses);
+    for (const a of f.acceptance ?? []) {
+      if (a.passes === true && !allowed.has(a.id)) problems.push(`${f.id}/${a.id}: passes=true without a recorded Verifier PASS on the candidate`);
     }
+  } else {
+    if (!PRE_RUN_STATUSES.includes(f.status)) problems.push(`${f.id}: status "${f.status}" needs a run (node .claude/factory/run.mjs start ${f.id})`);
+    if (f.status === 'approved' && !fileExists(SPECS, f.id, '.approvals.json')) problems.push(`${f.id}: "approved" is set only by the owner's /sdd-approve ${f.id} design`);
+    for (const a of f.acceptance ?? []) if (a.passes === true) problems.push(`${f.id}/${a.id}: passes=true without a run`);
   }
 }
 
@@ -37,12 +45,12 @@ if (headRaw) {
   try { head = JSON.parse(headRaw); } catch {}
   for (const old of head?.features ?? []) {
     const cur = now.features.find((f) => f.id === old.id);
-    if (!cur) { problems.push(`feature ${old.id} was removed (removing is not allowed; set status "blocked" and give the reason in notes)`); continue; }
+    if (!cur) { problems.push(`feature ${old.id} was removed (removing is not allowed; use run.mjs cancel or leave it in draft with notes)`); continue; }
     const specApproved = fileExists(SPECS, old.id, '.approvals.json') && readText(join(SPECS, old.id, '.approvals.json')).includes('"spec"');
     for (const oa of old.acceptance ?? []) {
       const ca = (cur.acceptance ?? []).find((a) => a.id === oa.id);
       if (!ca) problems.push(`${old.id}: criterion ${oa.id} was removed`);
-      else if (specApproved && ca.text !== oa.text) problems.push(`${old.id}/${oa.id}: criterion text changed after spec approval (needs a new /sdd-specify cycle and /sdd-approve)`);
+      else if (specApproved && ca.text !== oa.text) problems.push(`${old.id}/${oa.id}: criterion text changed after spec approval (needs a new spec version and /sdd-approve)`);
     }
   }
 }

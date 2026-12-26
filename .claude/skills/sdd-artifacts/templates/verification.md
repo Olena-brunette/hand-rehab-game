@@ -1,7 +1,8 @@
 ---
 feature: NNN-slug
 verified_at: YYYY-MM-DD HH:MM
-spec_version: 1
+candidate_sha: <full SHA from run.mjs status>
+spec_sha256: <from run.mjs status --json>
 verdict: ACCEPT | REJECT
 ---
 
@@ -43,3 +44,15 @@ Browser console: <errors or "clean">
 
 ## Recommendation
 <Accept or send back: which tasks and why.>
+
+## Machine verdict (parsed by run.mjs — keep it last and exact)
+```json factory-verdict
+{
+  "role": "verifier",
+  "candidate_sha": "<full SHA>",
+  "spec_sha256": "<spec sha256>",
+  "criteria": { "AC-1": "PASS" },
+  "fingerprint": "<if any FAIL: short normalized cause, e.g. 'AC-3 repetition counted twice on tracking loss'>",
+  "summary": "<one line>"
+}
+```

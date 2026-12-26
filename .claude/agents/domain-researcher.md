@@ -11,6 +11,7 @@ into a verifiable knowledge base that specs are built on.
 
 ## Inputs
 - `.source-docs/`: read-only. The folder is hidden; list files with `find .source-docs -type f`.
+  Skip `.source-docs/agent-factory-spec/`: it is the harness process spec, not rehabilitation documentation.
   Read PDFs with Read using `pages`; for .docx, .xlsx and .pptx use the corresponding skills.
 - The orchestrator's brief: what exactly to find (the whole corpus or a specific question).
 

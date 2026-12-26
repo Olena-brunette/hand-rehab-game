@@ -11,8 +11,25 @@
       "CLAUDE.md",
       "CLAUDE.local.md",
       "README.md"
-    ],
-    "allowedStatuses": ["tasks_ready", "in_progress", "verifying"]
+    ]
+  },
+  "factory": {
+    "mainBranch": "main",
+    "branchPrefix": "feat/",
+    "requiredReviewers": ["code-reviewer", "clinical-safety-reviewer", "ux-accessibility-reviewer"],
+    "limits": {
+      "maxAttempts": 3,
+      "escalateSameFailureAfter": 2,
+      "maxHelpers": 3,
+      "maxAutoContinues": 40,
+      "maxRunMinutes": 480,
+      "maxWaitMinutes": 90
+    }
+  },
+  "judge": {
+    "setup": null,
+    "commands": [],
+    "timeoutSeconds": 900
   },
   "verify": {
     "command": null,

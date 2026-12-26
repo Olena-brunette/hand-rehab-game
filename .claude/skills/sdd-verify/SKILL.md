@@ -1,30 +1,31 @@
 ---
 name: sdd-verify
-description: Independent feature acceptance - qa-evaluator walks through all ACs end-to-end and writes verification.md, alongside final safety, code and UX reviews; based on the evidence, passes are set in features.json and the status becomes done or the feature goes back to work. Run when all of a feature's tasks are done.
+description: Verifier and Reviewer stages of a factory run on the exact candidate SHA - qa-evaluator writes verification.md with a machine-readable verdict per AC, then code, clinical-safety and UX reviewers; each verdict is recorded with run.mjs verdict, which moves the run to reviewing, ready_for_owner or rework. Used by /factory-run in states verifying and reviewing.
 argument-hint: "[NNN-slug]"
 ---
 
-# /sdd-verify
+# /sdd-verify (Verifier → Reviewers)
 
-Feature: $ARGUMENTS, otherwise `specs/.active`.
+Feature: $ARGUMENTS, otherwise `specs/.active`. Get the candidate SHA and `specSha256` from `node .claude/factory/run.mjs status <id> --json`.
+The working tree must be at the candidate (you are on `feat/<id>`, no code changes after it; run.mjs refuses stale verdicts).
 
-1. **Browser preparation.** Start the dev server in the background: `devServer.command` from `.claude/harness.json` (Bash with `run_in_background`).
-   Wait until `devServer.url` responds. Check that Claude in Chrome is available: the `mcp__claude-in-chrome__*` tools
-   or `enable__mcp__claude-in-chrome` exist. If not, warn the user: "Open Chrome with the Claude in Chrome extension connected
-   and allow localhost in it, otherwise the live check will be UNVERIFIED". Ask whether to wait.
-2. Brief `qa-evaluator` for acceptance. Inputs: spec, tasks, plan (the "Browser verification" section), project commands,
-   the dev server URL with `devServer.testQuery`, browser availability.
-3. Reviews. In parallel (one message): `clinical-safety-reviewer` (code and behavior) and `code-reviewer`
-   (diff of the whole feature since its start). **After** qa-evaluator finishes — `ux-accessibility-reviewer` on the running build in Chrome.
-   Two browser agents never run at the same time: they share one Chrome. Reports go to `specs/<id>/reviews/final-*.md`.
-4. Read `verification.md` and the reviews. Re-run at least one key check yourself: trust, but verify.
-   Pass the "Requires manual human verification" section to the user as a short checklist: what to do with the camera and what to see.
-   An AC on that list gets `passes: true` only after the user confirms.
-5. In `specs/features.json` set `passes: true` **only** for ACs whose verdict in verification.md is PASS with evidence.
-6. Stop the dev server you started (by its background task id).
-7. Decision:
-   - all ACs PASS and no review has FAIL → `status: done`, clear `specs/.active`, offer a commit and
-     show the user the result (what the game can do now, how to try it);
-   - otherwise → `status: in_progress`, add a "Fixes after verify" section to tasks.md with tasks `T-9xx`
-     and return to `/sdd-implement`.
-8. Append an entry to `specs/progress.md`.
+## Part 1 — Verifier (state `verifying`)
+1. **Browser.** If the feature has UI: start the dev server in the background (`devServer.command`), wait for `devServer.url`.
+   Check that Claude in Chrome tools exist (`mcp__claude-in-chrome__*` or `enable__mcp__claude-in-chrome`). If not, the Verifier will mark
+   user-facing ACs `UNVERIFIED` and the run blocks — that's correct; don't fake it.
+2. Brief `qa-evaluator` with a **fresh context**: candidate SHA, `spec_sha256`, spec, plan ("Browser verification"), tasks, project commands,
+   dev server URL with `devServer.testQuery`, browser availability, the Judge evidence path. Not the Builder's conversation or reports.
+3. It writes `specs/<id>/verification.md` with a ```` ```json factory-verdict ```` block. Record it:
+   `node .claude/factory/run.mjs verdict <id> verifier --file specs/<id>/verification.md`.
+   FAIL → rework (back to Builder) · BLOCKED/UNVERIFIED/missing AC → blocked · all PASS/MANUAL → `reviewing`.
+
+## Part 2 — Reviewers (state `reviewing`), all on the same candidate SHA
+1. In parallel (one message): `code-reviewer` (diff `baseSha..candidate`) and `clinical-safety-reviewer` (code and behavior).
+   After them, alone: `ux-accessibility-reviewer` live in Chrome (browser agents never run concurrently).
+2. Each reply ends with a `factory-verdict` block. Save each reply **verbatim** to `specs/<id>/reviews/final-<name>.md`
+   and record: `node .claude/factory/run.mjs verdict <id> reviewer:<name> --file specs/<id>/reviews/final-<name>.md`.
+3. Re-run at least one key check yourself (trust, but verify). If it contradicts a PASS, `run.mjs block` with the evidence.
+4. Stop the dev server you started (by its background task id).
+5. Commit the evidence (`docs(<id>): verification and reviews`): only specs/ files, so the candidate stays valid.
+
+When the last reviewer PASS lands, the run is `ready_for_owner`: go to the final report in `factory-run` (section E).

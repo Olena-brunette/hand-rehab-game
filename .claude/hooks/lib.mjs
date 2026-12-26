@@ -39,13 +39,14 @@ export function harnessConfig() {
   return readJson(join(ROOT, '.claude', 'harness.json'), {}) ?? {};
 }
 
-/** Path relative to the project root, with forward slashes. null if the path is outside the project. */
+/** Path relative to the project root, with forward slashes. null if the path is outside the project
+ *  (including another drive on Windows, where path.relative returns an absolute path). */
 export function relPath(p) {
   if (!p) return null;
   const abs = isAbsolute(p) ? p : join(ROOT, p);
-  const rel = relative(ROOT, abs).split('\\').join('/');
-  if (rel.startsWith('..')) return null;
-  return rel;
+  const rel = relative(ROOT, abs);
+  if (!rel || isAbsolute(rel) || rel.startsWith('..')) return rel === '' ? '' : null;
+  return rel.split('\\').join('/');
 }
 
 export function activeFeatureId() {

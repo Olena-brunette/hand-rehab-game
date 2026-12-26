@@ -8,7 +8,8 @@ argument-hint: "[file or topic — defaults to the whole corpus]"
 
 Goal: `docs/knowledge/` holds a verifiable digest of all documents with source references.
 
-1. List the documents: `find .source-docs -type f ! -name README.md`. If empty, tell the user where to put
+1. List the documents: `find .source-docs -type f ! -name README.md ! -path '*/agent-factory-spec/*'`.
+   `.source-docs/agent-factory-spec/` is the harness process spec, not customer domain documentation: never digest it into `docs/knowledge/`. If empty, tell the user where to put
    files (`.source-docs/`) and stop.
 2. Compare the list with `docs/knowledge/index.md` (if present): which documents are new or changed.
 3. Brief `domain-researcher` using the template in `.claude/rules/orchestration.md`. Scope: $ARGUMENTS

@@ -20,8 +20,8 @@ Input: $ARGUMENTS (feature description). If empty, ask the user what they want t
    to `specs/<id>/reviews/spec-<reviewer>.md`. Send blockers back to `spec-writer` (at most 2 iterations,
    then to the user).
 7. Copy the "Acceptance for features.json" block from the spec into `specs/features.json`.
-8. If there are `[NEEDS CLARIFICATION]` markers, go to `/sdd-clarify`. If not, set `status: clarified` and ask the user
-   to read the spec and run `/sdd-approve <id> spec`.
+8. If there are `[NEEDS CLARIFICATION]` markers, go to `/sdd-clarify` right away. If not, set `status: clarified` and continue with `/sdd-plan`
+   (the owner approves spec and plan together at the design gate).
 9. Append an entry to `specs/progress.md`.
 
 You don't write spec.md yourself — `spec-writer` does. You coordinate and check that the template is followed.

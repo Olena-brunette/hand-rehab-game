@@ -1,7 +1,7 @@
 ---
 name: sdd-approve
-description: The SDD human gate - the user approves a feature's spec or plan. The approval itself is written by the UserPromptSubmit hook into specs/<id>/.approvals.json; this skill only confirms it and advances the feature status.
-argument-hint: "<NNN-slug> <spec|plan> [--revoke]"
+description: The owner gate. /sdd-approve <id> design approves spec and plan together and starts the autonomous run; /sdd-approve <id> result accepts the exact candidate SHA and merges feat/<id> into main locally. The approval itself is written by the UserPromptSubmit hook; this skill only confirms it and continues.
+argument-hint: "<NNN-slug> <design|spec|plan|result> [--revoke]"
 disable-model-invocation: true
 ---
 
@@ -11,11 +11,14 @@ The `approve.mjs` hook has already recorded (or rejected) the approval: its `[ap
 You **do not** write `.approvals.json` and do not run `approve.mjs` yourself: settings forbid it.
 
 1. Find the `[approve-hook]` message.
-   - "Approval NOT recorded: …" → explain the reason to the user (for example, `[NEEDS CLARIFICATION]` markers remain) and what to do.
-   - No message → the hook didn't fire. Ask the user to run it by hand: `! node .claude/hooks/approve.mjs <id> <spec|plan>`.
-2. Read `specs/<id>/.approvals.json` and confirm the entry is there.
-3. Update the status in `specs/features.json`:
-   - `spec` → `specified`, next step `/sdd-plan <id>`;
-   - `plan` → `planned`, next step `/sdd-tasks <id>`;
-   - `--revoke` → restore the previous status and explain what is now blocked.
-4. Append an entry to `specs/progress.md`.
+   - "Approval NOT recorded: …" → explain the reason to the owner in Ukrainian and what to do. Stop.
+   - No message → the hook didn't fire. Ask the owner to run `! node .claude/hooks/approve.mjs <id> <stage>`. Stop.
+2. Append an entry to `specs/progress.md`.
+3. Continue by stage:
+   - **design** (or both `spec` and `plan` now approved) → tell the owner in one line that she can leave, then continue with
+     `.claude/skills/factory-run/SKILL.md` from section C (start the run) and keep going to READY_FOR_OWNER or BLOCKED.
+   - **spec** or **plan** alone → say which half is still missing (`/sdd-approve <id> design` approves both).
+   - **result** → the run is `done`. On `feat/<id>`: `git add specs/<id> specs/features.json && git commit -m "chore(<id>): run record"`,
+     then `git switch main && git merge --no-ff feat/<id> -m "merge(<id>): <title>"` (the git guard allows only the approved SHA).
+     Show the owner: what the game can do now, how to try it, the manual checklist items she confirmed by accepting. Never push.
+   - **--revoke** → explain what is blocked now.
