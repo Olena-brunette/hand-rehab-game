@@ -22,4 +22,6 @@ Specific numbers come from `specs/constitution.md` and `docs/knowledge/`, not fr
 - **Patient data** is personal medical data: local-only by default, never sent out,
   no third-party analytics. The camera is enabled only with explicit consent; video is never stored.
 - **Input failure.** On loss of tracking or sensor the game pauses. Movements are never credited "by guess".
-- Any deviation from these rules only through a user decision recorded in a spec or ADR.
+- Any deviation from these rules only through a user decision recorded in a spec, ADR or the constitution.
+  Current project deviations (touch games without calibration, no session timers, compensatory movements not detected in v1)
+  are listed in `specs/constitution.md` → "Deviations from .claude/rules/rehab-safety.md"; the constitution wins.

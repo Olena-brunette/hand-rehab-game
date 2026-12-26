@@ -16,3 +16,9 @@ Fixed: relPath treated paths on another drive as inside the project (Windows).
 Check: node --test .claude/factory/test/run.test.mjs → 10/10 pass; hook smoke checks (gate exit 2 on code, push blocked).
 Next: customer documentation into .source-docs/ → /sdd-ingest → /sdd-constitution → /factory-run project skeleton.
 Open questions: none for the harness; the separate self-hosted factory (spec Phase 0) is out of scope here.
+
+## 2026-12-26 — knowledge + constitution — ingest and ratification
+Done: domain-researcher digested .source-docs/space-workshop-harness.md into docs/knowledge/ (10 files, src refs); owner answered Q-05/07/08/13 (D-06…D-09), documented defaults D-10; constitution v1.0.0 written, clinical-safety-reviewer PASS_WITH_NOTES, all 8 notes applied (deviations from rehab-safety.md recorded).
+Check: grep "(src:" docs/knowledge/*.md → every file referenced; clinical-safety-reviewer → PASS_WITH_NOTES, 0 blockers.
+Next: owner confirms the constitution → merge PR → /factory-run 000-project-setup.
+Open questions: none blocking.
