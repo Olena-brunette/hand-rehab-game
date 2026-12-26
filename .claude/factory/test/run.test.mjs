@@ -46,6 +46,7 @@ function fixture({ judge = ['node check.js'], reviewers = ['code-reviewer', 'cli
   const node = (script, args = [], input = '') => spawnSync(process.execPath, [join(root, '.claude', script), ...args], { cwd: root, env, input, encoding: 'utf8' });
   const run = (...args) => node('factory/run.mjs', args);
   const hook = (name, payload) => node(`hooks/${name}`, [], JSON.stringify(payload ?? {}));
+  const hookEnv = (name, payload, extra) => spawnSync(process.execPath, [join(root, '.claude', 'hooks', name)], { cwd: root, env: { ...env, ...extra }, input: JSON.stringify(payload ?? {}), encoding: 'utf8' });
   const state = () => JSON.parse(readFileSync(join(root, 'specs', ID, 'run.json'), 'utf8'));
   const feature = () => JSON.parse(readFileSync(join(root, 'specs', 'features.json'), 'utf8')).features[0];
   const write = (rel, text) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), text); };
@@ -53,7 +54,7 @@ function fixture({ judge = ['node check.js'], reviewers = ['code-reviewer', 'cli
   const build = (ok, msg = 'T-001') => { write('src/app.js', `module.exports = { ok: ${ok} }; // ${Math.random()}\n`); tick(); git('add', '-A'); git('commit', '-q', '-m', msg); };
   const verdictFile = (rel, block) => write(rel, `# Report\n\n\`\`\`json factory-verdict\n${JSON.stringify(block, null, 2)}\n\`\`\`\n`);
   const approve = (what) => node('hooks/approve.mjs', [ID, what]);
-  return { root, git, run, hook, state, feature, write, build, tick, verdictFile, approve };
+  return { root, git, run, hook, hookEnv, state, feature, write, build, tick, verdictFile, approve };
 }
 
 function toReviewing(fx) {
@@ -157,7 +158,7 @@ test('verdicts count only on the exact candidate SHA and approved spec; FAIL inv
   assert.equal(s.gates.judge, null, 'the earlier Judge PASS is no longer valid');
 });
 
-test('all reviewers PASS → ready_for_owner; owner result approval → done, merge allowed only for the approved SHA', () => {
+test('all reviewers PASS → ready_for_owner; owner result approval → done, PR merge allowed only for the approved SHA', () => {
   const fx = fixture();
   const s0 = toReviewing(fx);
   const rev = (name, verdict) => {
@@ -175,10 +176,12 @@ test('all reviewers PASS → ready_for_owner; owner result approval → done, me
   assert.deepEqual(fx.feature().acceptance.map((a) => a.passes), [true, false], 'MANUAL waits for the owner');
 
   fx.git('add', '-A'); fx.git('commit', '-q', '-m', 'docs: evidence');
-  fx.git('switch', 'main');
-  const merge = { tool_input: { command: `git merge --no-ff feat/${ID}` } };
-  assert.equal(fx.hook('git-guard.mjs', merge).status, 2, 'merge is blocked before the result approval');
-  fx.git('switch', `feat/${ID}`);
+  const prMerge = () => {
+    const head = fx.git('rev-parse', `feat/${ID}`);
+    return fx.hookEnv('git-guard.mjs', { tool_input: { command: 'gh pr merge 7 --merge' } },
+      { FACTORY_TEST_GH_PR_JSON: JSON.stringify({ headRefName: `feat/${ID}`, headRefOid: head, baseRefName: 'main' }) });
+  };
+  assert.equal(prMerge().status, 2, 'PR merge is blocked before the result approval');
   const a = fx.approve('result');
   assert.equal(a.status, 0, a.stderr);
   s = fx.state();
@@ -186,31 +189,36 @@ test('all reviewers PASS → ready_for_owner; owner result approval → done, me
   assert.ok(existsSync(join(fx.root, 'specs', ID, 'run-record.json')));
   assert.deepEqual(fx.feature().acceptance.map((x) => x.passes), [true, true]);
   fx.git('add', '-A'); fx.git('commit', '-q', '-m', 'chore: run record');
-  fx.git('switch', 'main');
-  const ok = fx.hook('git-guard.mjs', merge);
+  const ok = prMerge();
   assert.equal(ok.status, 0, ok.stderr);
-  fx.git('switch', `feat/${ID}`);
+  assert.equal(fx.hook('git-guard.mjs', { tool_input: { command: 'gh pr merge 7 --admin' } }).status, 2);
   fx.write('src/app.js', 'module.exports = { ok: true, sneaky: 1 };\n');
   fx.git('add', '-A'); fx.git('commit', '-q', '-m', 'late change');
-  fx.git('switch', 'main');
-  const late = fx.hook('git-guard.mjs', merge);
+  const late = prMerge();
   assert.equal(late.status, 2);
   assert.match(late.stderr, /code changes after the approved SHA/);
+  fx.git('switch', 'main');
+  assert.equal(fx.hook('git-guard.mjs', { tool_input: { command: `git merge --no-ff feat/${ID}` } }).status, 2, 'no local merges into main');
 });
 
-test('git-guard blocks push and history rewrites, and code commits on main', () => {
+test('git-guard: push only non-main branches by name, nothing committed on main, no history rewrites', () => {
   const fx = fixture();
   const g = (command) => fx.hook('git-guard.mjs', { tool_input: { command } });
   assert.equal(g('git push origin main').status, 2);
-  assert.equal(g('git status && git push').status, 2);
+  assert.equal(g('git push -u origin main').status, 2);
+  assert.equal(g('git status && git push').status, 2, 'bare push');
+  assert.equal(g('git push --force origin feat/001-demo').status, 2);
+  assert.equal(g('git push origin +feat/001-demo').status, 2);
+  assert.equal(g('git push origin feat/001-demo:main').status, 2);
+  assert.equal(g('git push origin HEAD').status, 2);
+  assert.equal(g('git push -u origin feat/001-demo').status, 0);
+  assert.equal(g('git push -u origin chore/tidy').status, 0);
   assert.equal(g('git reset --hard HEAD~1').status, 2);
   assert.equal(g('git rebase main').status, 2);
   assert.equal(g('git log --oneline').status, 0);
-  fx.write('src/app.js', 'x\n');
-  assert.equal(g('git add src/app.js').status, 2);
-  assert.equal(g('git add -A').status, 2);
-  assert.equal(g('git add specs/x.md').status, 0);
-  assert.equal(g('git commit -am "x"').status, 2);
+  assert.equal(g('git commit -m "docs only"').status, 2, 'no commits on main at all');
+  fx.git('switch', '-c', 'chore/tidy');
+  assert.equal(g('git commit -m "docs only"').status, 0);
 });
 
 test('stop-guard keeps an active run going, lets it wait for agents, and blocks at the limit', () => {

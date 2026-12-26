@@ -18,7 +18,7 @@ Decision record: `docs/adr/0001-agent-factory-protocol.md`.
 /factory-run <idea>           answer the clarification questions (if any) right away
 /sdd-approve <id> design      read spec.md, plan.md, tasks.md; approve → leave
    … the Lead runs alone: Builder → Judge → Verifier → Reviewers, rework, helpers …
-/sdd-approve <id> result      read the final report and the MANUAL checklist; accept → local merge into main
+/sdd-approve <id> result      read the final report and the MANUAL checklist; accept → the Lead pushes feat/<id>, opens a PR, merges it
 ```
 If the run hits something only you can decide, it stops as **BLOCKED** with a reason (and a push notification, if available).
 Fix the cause, then `! node .claude/factory/run.mjs resume <id>`. Pause from another terminal: `node .claude/factory/run.mjs pause <id>`.
@@ -29,7 +29,7 @@ To make walking away real: run the session in auto mode (or allow the tools in `
 CLAUDE.md                  instructions for the Lead (short, always in context)
 CLAUDE.local.md            your personal preferences (language), not in git
 .claude/
-  settings.json            permissions (deny: .source-docs, .approvals.json, run.json, run.mjs resume/cancel, git push) and hooks
+  settings.json            permissions (deny: .source-docs, .approvals.json, run.json, run.mjs resume/cancel, push to main or forced) and hooks
   harness.json             code gate, factory limits, Judge commands, verify command, dev server and browser
   factory/
     state.mjs              control plane: run state machine, Judge, verdict parsing (deterministic, no deps)
@@ -61,7 +61,7 @@ No commands configured → BLOCKED, never PASS. The architect fills them in duri
 | SessionStart | `session-start.mjs` | Injects the state: documents, constitution, features, the run with its next action, git |
 | UserPromptSubmit | `approve.mjs --from-hook` | Intercepts `/sdd-approve <id> design\|spec\|plan\|result` and records the approval with hashes / the SHA |
 | PreToolUse Edit/Write | `sdd-gate.mjs` | Code only in run state `in_progress`, on `feat/<id>`, with current approvals |
-| PreToolUse Bash | `git-guard.mjs` | Blocks push, history rewrites, code commits on main; merge only of the owner-approved SHA |
+| PreToolUse Bash | `git-guard.mjs` | No commits/pushes/local merges into main, no forced or bare push, no history rewrites; `gh pr merge` of feat/<id> only for the owner-approved SHA. Matches text, so a command that merely mentions these (e.g. in a heredoc) is blocked too: put such text in a file |
 | PostToolUse Edit/Write | `features-guard.mjs` | No removed features/ACs, no changed AC text after approval, status and passes must match the run |
 | Stop | `stop-verify.mjs` | If `verify.command` is set and code is uncommitted, runs the quick check |
 | Stop | `stop-guard.mjs` | While a run is active, the Lead can't end its turn (unless waiting for an agent); bounded by the limits above |
