@@ -15,7 +15,16 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git switch *)",
-      "Bash(git merge feat/*)",
+      "Bash(git push -u origin feat/*)",
+      "Bash(git push -u origin chore/*)",
+      "Bash(git push origin feat/*)",
+      "Bash(git push origin chore/*)",
+      "Bash(git pull --ff-only*)",
+      "Bash(git fetch *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
       "Bash(ls *)",
       "Bash(node .claude/hooks/check-approval.mjs *)",
       "Bash(node .claude/hooks/session-start.mjs)",
@@ -48,7 +57,11 @@
       "Bash(node ./.claude/factory/run.mjs resume*)",
       "Bash(node .claude/factory/run.mjs cancel*)",
       "Bash(node ./.claude/factory/run.mjs cancel*)",
-      "Bash(git push*)",
+      "Bash(git push * main*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push --all*)",
+      "Bash(git push --mirror*)",
       "Read(/.env)",
       "Read(/.env.*)"
     ]
@@ -94,7 +107,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/git-guard.mjs\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }

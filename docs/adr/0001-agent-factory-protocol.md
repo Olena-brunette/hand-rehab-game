@@ -19,7 +19,9 @@ Apply the protocol of the spec to this repository's Claude Code harness, not bui
    decomposition, and one result gate (`/sdd-approve <id> result`) on the exact SHA, which authorizes the local merge.
 4. **Bounded rework** (spec 03 error policy): any FAIL voids all verdicts; the same fingerprint twice → helper round (≤3);
    more than 3 attempts → BLOCKED. A stop guard prevents the Lead from stopping mid-run; it is itself bounded (forced continuations, wall clock).
-5. **Git** (spec 02, 05): commits on local `feat/<id>` per task; no push; no history rewrites; merge only of the approved SHA.
+5. **Git** (spec 02, 05): commits on `feat/<id>` per task; no history rewrites; `main` changes only through a merged PR.
+   Amended 2026-12-26 by the owner: agents may push non-main branches; after `/sdd-approve <id> result` the Lead opens a PR from
+   `feat/<id>` and merges it (only the approved SHA plus docs); nothing is committed or pushed to `main` directly.
 
 ## Consequences
 - Two owner touchpoints per feature instead of four or more; clarifying questions are asked at the start in one batch.

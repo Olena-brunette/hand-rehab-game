@@ -4,7 +4,7 @@
 //   2) by hand: ! node .claude/hooks/approve.mjs <id> <design|spec|plan|result> [--revoke]
 // design = spec + plan in one sitting (the owner gate before decomposition, 04-roles-and-workflows.md WF-DEV step 1).
 // result = the owner accepts the exact candidate SHA that passed Judge, Verifier and all Reviewers; the run becomes done
-//          and a local merge of exactly that SHA into the main branch is authorized (never a push).
+//          and merging a PR of feat/<id> into the main branch is authorized for exactly that SHA (plus docs on top).
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -54,7 +54,7 @@ function approve(id, what, revoke) {
       if (e instanceof FactoryError) return { err: e.message };
       throw e;
     }
-    return { note: `run is done; a local merge of ${run.branch} at ${run.candidate.sha.slice(0, 7)} into the main branch is authorized (no push)` };
+    return { note: `run is done; push ${run.branch}, open a PR and merge it (authorized for ${run.candidate.sha.slice(0, 7)} plus docs only)` };
   }
 
   const stages = what === 'design' ? ['spec', 'plan'] : [what];

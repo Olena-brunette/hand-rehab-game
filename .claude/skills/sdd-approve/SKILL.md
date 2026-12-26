@@ -18,7 +18,14 @@ You **do not** write `.approvals.json` and do not run `approve.mjs` yourself: se
    - **design** (or both `spec` and `plan` now approved) → tell the owner in one line that she can leave, then continue with
      `.claude/skills/factory-run/SKILL.md` from section C (start the run) and keep going to READY_FOR_OWNER or BLOCKED.
    - **spec** or **plan** alone → say which half is still missing (`/sdd-approve <id> design` approves both).
-   - **result** → the run is `done`. On `feat/<id>`: `git add specs/<id> specs/features.json && git commit -m "chore(<id>): run record"`,
-     then `git switch main && git merge --no-ff feat/<id> -m "merge(<id>): <title>"` (the git guard allows only the approved SHA).
-     Show the owner: what the game can do now, how to try it, the manual checklist items she confirmed by accepting. Never push.
+   - **result** → the run is `done`, and the owner's approval authorizes merging exactly this result. On `feat/<id>`:
+     1. `git add specs/<id> specs/features.json && git commit -m "chore(<id>): run record"`;
+     2. `git push -u origin feat/<id>`;
+     3. `gh pr create --base main --head feat/<id>` with title `feat(<id>): <title>` and a body: summary, the AC evidence matrix
+        (PASS / MANUAL), candidate SHA, Judge commands and results, reviewer verdicts, attempts and helper rounds, risks, and the line
+        `🤖 Generated with [Claude Code](https://claude.com/claude-code)`;
+     4. `gh pr merge <n> --merge` (the git guard checks that the PR head is the approved SHA plus docs only), then
+        `git switch main && git pull --ff-only`.
+     Show the owner in Ukrainian: the PR link, what the game can do now, how to try it, the manual checklist items she confirmed.
+     Never push or commit to `main` directly.
    - **--revoke** → explain what is blocked now.

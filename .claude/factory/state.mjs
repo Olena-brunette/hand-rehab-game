@@ -167,7 +167,7 @@ export function nextAction(run) {
     case 'paused':
       return `Owner: ! node .claude/factory/run.mjs resume ${id}. The Lead stops here.`;
     case 'done':
-      return `Done. Merge into ${cfg.mainBranch} is authorized for ${run.candidate.sha.slice(0, 7)} only.`;
+      return `Done. A PR from ${run.branch} into ${cfg.mainBranch} may be merged; its head must add only specs/docs on top of ${run.candidate.sha.slice(0, 7)}.`;
     case 'cancelled':
       return 'Cancelled. A new run needs a new start.';
     default:

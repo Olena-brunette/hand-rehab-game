@@ -17,7 +17,7 @@ The owner hands over a feature with one command and comes back twice:
 /factory-run <idea>          Lead: specify → clarify (questions now, in one batch) → plan → tasks
 /sdd-approve <id> design     ← owner gate 1: spec + plan. She can leave now.
                              run: Builder → Judge → Verifier → Reviewers, bounded rework, helper rounds → READY_FOR_OWNER
-/sdd-approve <id> result     ← owner gate 2: accepts the exact SHA, local merge into main
+/sdd-approve <id> result     ← owner gate 2: accepts the exact SHA → push feat/<id>, PR, merge
 /sdd-status — where we are     /factory-run <id> — resume     /sdd-ingest, /sdd-constitution — once, when documents arrive
 ```
 
@@ -38,8 +38,9 @@ The owner hands over a feature with one command and comes back twice:
 - A verdict counts only on the exact candidate SHA. Any code change after it, or any FAIL, voids every earlier PASS.
 - Bounded rework: the same failure twice → a helper round; more than 3 attempts → BLOCKED for the owner. No endless retries.
 - The Lead doesn't stop mid-run and doesn't ask "shall I continue?": the stop guard enforces it. Owner-only decisions → `run.mjs block`.
-- Commits go to the local `feat/<id>` branch automatically (one per task). **Never push.** Merge into `main` only after
-  `/sdd-approve <id> result`, only that SHA (git guard).
+- Commits go to `feat/<id>` automatically (one per task); harness work goes to `chore/<topic>`. **Nothing is committed, pushed or merged
+  into `main` directly**: `main` changes only through a merged PR. Pushing a non-main branch (`git push -u origin <branch>`) is allowed.
+  A PR from `feat/<id>` is merged only after `/sdd-approve <id> result`, only that SHA plus docs (git guard).
 - Features and acceptance criteria are never removed from `specs/features.json`.
 - "Done" means there is a check: a command and its output. No evidence, no done.
 - User scenarios are verified live in Chrome via **Claude in Chrome** (skill `browser-check`),
