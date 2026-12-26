@@ -17,5 +17,6 @@ Feature: $ARGUMENTS, otherwise `specs/.active`, otherwise the latest feature in 
 4. Brief `spec-writer` to fold in the answers: replace markers with specifics, extend the ACs and add a
    "Clarifications / YYYY-MM-DD" section with the questions and answers. Answer source: `(src: user, YYYY-MM-DD)`.
 5. Update `acceptance` in `specs/features.json` if the ACs changed (allowed before spec approval).
-6. No markers left → `status: clarified`, ask the user to read the spec and run `/sdd-approve <id> spec`.
+6. No markers left → `status: clarified`, continue with `/sdd-plan` (approval of spec and plan happens together at the design gate).
+   The owner writes in Ukrainian: ask in Ukrainian, record the answers in English.
    Markers remain → repeat (at most 2 times, then discuss with the user whether to split the feature).

@@ -1,37 +1,30 @@
 ---
 name: sdd-implement
-description: Implement the active feature's tasks from tasks.md one at a time (or [P] groups in parallel) - test-engineer writes a red test, implementer makes it green, code-reviewer checks, then tick, progress and commit. Run after /sdd-tasks.
-argument-hint: "[T-NNN | phase | all — defaults to the next phase]"
+description: Builder stage of a factory run - implement the open tasks of the active feature's tasks.md one at a time on feat/<id> (test-engineer red test → implementer green + commit), then submit the candidate SHA. Used by /factory-run in run state in_progress.
+argument-hint: "[T-NNN — defaults to the next open task]"
 ---
 
-# /sdd-implement
+# /sdd-implement (Builder stage)
 
-Feature: from `specs/.active`. Scope: $ARGUMENTS (default — the next unfinished phase).
+Feature: `specs/.active`. Precondition: `node .claude/factory/run.mjs status` shows `in_progress` and no required helper round.
+The code gate allows code edits only in this state and only on `feat/<id>`.
 
-## Before starting
-1. The feature status is `tasks_ready` or `in_progress` (the code gate checks this too). Set `in_progress`.
-2. Make sure the working tree is clean (`git status`). If not, ask the user what to do with the foreign changes.
-3. If the project already builds, run the quick check from "Project commands" in `CLAUDE.md`. A broken baseline gets fixed first.
+## Task loop (strictly in tasks.md order, one writer at a time)
+`[P]` marks are informational: tasks run sequentially, the branch has a single writer (04-roles-and-workflows.md).
+For the next open task `T-NNN`:
+1. **Test task** → brief `test-engineer`. Accept only if its output shows the test failing for the right reason.
+2. **Implementation task** → brief `implementer` (one task per instance). It makes the tests green, runs the quick check
+   (`verify.command` / "Project commands" in `CLAUDE.md`), ticks the task and **commits** it on `feat/<id>`:
+   `feat(<id>): T-NNN <summary>`. Accept only with the check output and the commit SHA in its reply (`git log -1` to confirm).
+3. Fix tasks after rework (`T-9xx`) go through the same two steps.
+4. Before waiting for a background agent: `node .claude/factory/run.mjs wait <id> --for "<agent> T-NNN"`.
 
-## Task loop (in tasks.md order)
-For each next unfinished task `T-NNN` (a group of adjacent `[P]` tasks can be launched in one message):
-1. **Test task** → brief `test-engineer`. Accept the result only if the output shows the test failing for the right reason.
-2. **Implementation task** → brief `implementer` (one task per instance). Accept only if the output shows the task's tests
-   and the quick check green.
-3. At the end of a phase (or after a risky task), brief `code-reviewer` on the phase diff.
-   `REQUEST_CHANGES` with major issues → fix tasks for `implementer`.
-4. **Browser smoke check** (if the phase changes something visible and `devServer.command` is set): start the dev server in the background
-   and walk the phase's main scenario in Chrome yourself using the `browser-check` skill (5–10 actions, console free of errors).
-   Nothing works → a fix task for `implementer`. Claude in Chrome unavailable → note it in progress and move on:
-   the full live check happens in `/sdd-verify`.
-5. Make sure the tasks are ticked `[x]` in tasks.md. Append an entry to `specs/progress.md`.
-6. Offer a commit for the phase (`feat(<id>): <phase> (T-0xx..T-0yy)`). Commit only once the user agrees.
+## Stops (no questions to the owner: block)
+- An agent failed the same task twice → `run.mjs block <id> --reason "T-NNN: <what failed twice, evidence>"`.
+- A task needs a spec or plan change, a new dependency outside the plan or a clinical decision → `run.mjs block` with the reason.
+- Context nearly full → finish the current task, write a detailed `specs/progress.md` entry, and continue after compaction:
+  the session-start hook restores the run state.
 
-## Stops
-- An agent failed a task twice → stop and describe the problem to the user.
-- A task requires changing the spec or plan → stop: the change goes through `/sdd-specify` or `/sdd-plan` with a fresh approval.
-- The session context is nearly full → finish the current task, write a detailed progress.md entry (what's next) and suggest `/clear`.
-  The session-start hook will restore the state.
-
-## After the last phase
-Set `status: verifying` and move on to `/sdd-verify`.
+## When no task is open
+`node .claude/factory/run.mjs candidate <id>` — records HEAD as the candidate SHA (refused if code is uncommitted or tasks are open).
+Then the Judge: `node .claude/factory/run.mjs judge <id>`.

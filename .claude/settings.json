@@ -11,9 +11,16 @@
       "Bash(git diff)",
       "Bash(git log *)",
       "Bash(git show *)",
+      "Bash(git rev-parse *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git merge feat/*)",
       "Bash(ls *)",
       "Bash(node .claude/hooks/check-approval.mjs *)",
       "Bash(node .claude/hooks/session-start.mjs)",
+      "Bash(node .claude/factory/run.mjs *)",
+      "Bash(node --test .claude/factory/test/*)",
       "Bash(find .source-docs *)",
       "mcp__claude-in-chrome__tabs_context_mcp",
       "mcp__claude-in-chrome__tabs_create_mcp",
@@ -25,17 +32,23 @@
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/harness.json)",
       "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/factory/**)",
       "Edit(/specs/constitution.md)",
-      "Bash(git push *)",
       "Bash(git reset *)",
-      "Bash(git rebase *)",
       "Bash(npm publish *)"
     ],
     "deny": [
       "Edit(/.source-docs/**)",
       "Edit(/specs/**/.approvals.json)",
+      "Edit(/specs/**/run.json)",
+      "Edit(/specs/**/run-record.json)",
       "Bash(node .claude/hooks/approve.mjs*)",
       "Bash(node ./.claude/hooks/approve.mjs*)",
+      "Bash(node .claude/factory/run.mjs resume*)",
+      "Bash(node ./.claude/factory/run.mjs resume*)",
+      "Bash(node .claude/factory/run.mjs cancel*)",
+      "Bash(node ./.claude/factory/run.mjs cancel*)",
+      "Bash(git push*)",
       "Read(/.env)",
       "Read(/.env.*)"
     ]
@@ -74,6 +87,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/git-guard.mjs\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -95,6 +118,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-verify.mjs\"",
             "timeout": 600
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-guard.mjs\"",
+            "timeout": 20
           }
         ]
       }
