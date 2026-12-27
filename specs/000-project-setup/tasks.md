@@ -271,7 +271,7 @@ Slice check: `npm run build && npx playwright test e2e/test-mode.spec.ts e2e/pro
   src/view/screens/StationScreen.tsx, src/view/components/ConfirmDialog.tsx — AC: AC-14 — check: `npm run build && npx playwright test
   e2e/test-mode.spec.ts e2e/frame.spec.ts` PASS (frame metrics still hold with the marker: control column at 844×390 ≤ 357 px content,
   no scrolling); `npm run check` green
-- [ ] T-082 [US6] Implementation: build-only CSP plugin (`transformIndexHtml`, `apply: 'build'`) and confirm the dynamic test-mode import is
+- [x] T-082 [US6] Implementation: build-only CSP plugin (`transformIndexHtml`, `apply: 'build'`) and confirm the dynamic test-mode import is
   tree-shaken from production — files: vite.config.ts, src/main.tsx — AC: AC-14 (privacy, constitution III) — check: `npm run build && npx
   playwright test e2e/prod-build.spec.ts` PASS; `grep -r "__rehabTest" dist/` finds nothing; `npm run check` green
 
