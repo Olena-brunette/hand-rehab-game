@@ -406,7 +406,7 @@ run and the Judge suite.
   Verifier's repro `specs/000-project-setup/evidence/qa/negative-d2.spec.ts` into `e2e/storage-failure.spec.ts` — files:
   src/platform/storage/repository.ts, its test, e2e/storage-failure.spec.ts — AC: AC-10 — check: new tests FAIL before and PASS after;
   `npm run check` green; `npm run build && npx playwright test` green
-- [ ] T-903 Fix (verification a2, UX note, AC-6/AC-8 idempotency): during a fast multi-click on «Наступний рівень» the extra clicks land
+- [x] T-903 Fix (verification a2, UX note, AC-6/AC-8 idempotency): during a fast multi-click on «Наступний рівень» the extra clicks land
   on the controls that replace it (one started the task, one opened the repeat dialog). A click must only activate a control if its
   pointer press began on that control after it was rendered (e.g. ignore a `click` whose `pointerdown` preceded the control's mount);
   keyboard activation unaffected; no timing constants. Test first: e2e that triple-clicks «Наступний рівень» and asserts the level rose

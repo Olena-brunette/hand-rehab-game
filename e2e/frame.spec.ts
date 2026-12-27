@@ -591,6 +591,36 @@ test.describe('common game frame (check task)', () => {
     await expect(frameText(page, progressText(0)), 'AC-6: the new task starts at zero').toBeVisible();
   });
 
+  // T-903 (verification a2, O-2): the later presses of a fast burst must not activate the controls that replace the button.
+  test(`AC-6 AC-8: a fast triple press on «${NEXT_LEVEL}» raises the level once and activates nothing else`, async ({
+    page,
+  }, testInfo) => {
+    await openIn(page, 'completed');
+    await whenIdle(page);
+    const before = await state(page);
+    const box = present(await button(page, NEXT_LEVEL).boundingBox(), `«${NEXT_LEVEL}» has a box`);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    // One burst at the button's centre: a real triple click (mouse), or three taps sent together (touch).
+    if (testInfo.project.use.hasTouch === true) {
+      await Promise.all([0, 1, 2].map(() => page.touchscreen.tap(x, y)));
+    } else {
+      await page.mouse.click(x, y, { clickCount: 3 });
+    }
+    await whenIdle(page);
+
+    await expect
+      .poll(async () => (await state(page)).games.plata.level, { message: 'AC-6: level is exactly +1' })
+      .toBe(2);
+    const after = await state(page);
+    expect(after.task?.taskId, 'AC-6: a new task').not.toBe(before.task?.taskId);
+    expect(after.task?.lifecycle, 'AC-8: the extra presses did not start the new task').toBe('ready');
+    expect(after.reminderOpen, 'AC-8: no reminder opened').toBe(false);
+    await expect(page.getByRole('dialog'), 'AC-8: no dialog opened').toHaveCount(0);
+    expect(after.games.plata.historyCount, 'AC-6: still exactly one history entry').toBe(1);
+    await expect(frameText(page, levelText(2)), 'AC-6: the player sees level 2').toBeVisible();
+  });
+
   test(`AC-4: «${REPEAT}» after completion starts the same level again`, async ({ page }) => {
     await openIn(page, 'completed');
     const before = await state(page);
