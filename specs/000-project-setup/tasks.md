@@ -284,11 +284,11 @@ Slice check: `npm run build && npx playwright test e2e/history-settings.spec.ts`
 - [x] T-091 [US4] Implementation: reduced-motion module and the `data-reduced-motion` attribute on `<html>` — files:
   src/platform/reduced-motion.ts, src/app/AppProvider.tsx — AC: AC-11, AC-13 — check: `npx vitest run src/platform` PASS; `npm run check`
   green
-- [ ] T-092 [US4] Test e2e: fresh history → calm empty-state text with no digits; settings shows the "complements, does not replace the
+- [x] T-092 [US4] Test e2e: fresh history → calm empty-state text with no digits; settings shows the "complements, does not replace the
   specialist's programme" statement; the reduced-motion switch default follows emulation (`reduce` → on, `no-preference` → off) and the
   switch has a text label; «Назад» → station from both — files: e2e/history-settings.spec.ts — AC: AC-11 — check: `npm run build && npx
   playwright test e2e/history-settings.spec.ts` (expected FAIL)
-- [ ] T-093 [US4] Implementation: full `HistoryScreen` and `SettingsScreen` (replacing the minimal T-044 versions) — files:
+- [x] T-093 [US4] Implementation: full `HistoryScreen` and `SettingsScreen` (replacing the minimal T-044 versions) — files:
   src/view/screens/HistoryScreen.tsx, src/view/screens/SettingsScreen.tsx, src/view/screens/Screens.module.css — AC: AC-11 — check: `npm
   run build && npx playwright test e2e/history-settings.spec.ts` PASS; `npm run check` green
 
