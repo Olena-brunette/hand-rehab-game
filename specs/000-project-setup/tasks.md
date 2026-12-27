@@ -112,7 +112,7 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   header/middle/footer grid, solid focus outline with offset, `touch-action: manipulation` on buttons, links and control labels,
   `-apple-system-body` under `@supports`, reduced-motion rules) — files: src/view/styles/tokens.css, src/view/styles/global.css — AC:
   AC-12, AC-13 (verified in US5) — check: `npm run check && npm run build` green
-- [ ] T-031 Implementation: `Button` (≥ 44×44, text or accessible name required) and `ScreenHeading` (`h1 tabindex="-1"`) — files:
+- [x] T-031 Implementation: `Button` (≥ 44×44, text or accessible name required) and `ScreenHeading` (`h1 tabindex="-1"`) — files:
   src/view/components/Button.tsx, src/view/components/Button.module.css, src/view/components/ScreenHeading.tsx — AC: AC-13, AC-17 — check:
   `npm run check` green
 - [ ] T-032 Implementation: the app shell. `AppProvider` (`useReducer` + repository on the memory store), `App` + screen map, and
