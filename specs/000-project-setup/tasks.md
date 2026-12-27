@@ -335,7 +335,7 @@ Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.s
 ## Phase 9: US7 — Project quality checks (P1)
 Slice check: T-111 output recorded.
 
-- [ ] T-110 [US7] Document: README with the commands, local URL, `?input=sim`, phone over LAN (`npm run dev -- --host`), where data is
+- [x] T-110 [US7] Document: README with the commands, local URL, `?input=sim`, phone over LAN (`npm run dev -- --host`), where data is
   stored and how to reset; check that the CLAUDE.md "Project commands" section matches `package.json` scripts — files: README.md,
   CLAUDE.md — AC: AC-15 — check: every script in `package.json` appears in README and CLAUDE.md (`npm run` output compared by hand); `npm
   run lint` green
