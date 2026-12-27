@@ -2,24 +2,17 @@
 // After every accepted transition the derived PersistOps go to the repository's serial queue; a failed write comes back as a
 // `NOTICE` event (data-model.md "Notices"). Rejected events return the same state object, so they write nothing.
 // The same effect mirrors the screen into browser history (ADR 0009); hiding the page pauses an active task (AC-7).
-import {
-  createContext,
-  use,
-  useEffect,
-  useReducer,
-  useRef,
-  useState,
-  type Dispatch,
-  type ReactNode,
-} from 'react';
+// Boot (plan "Boot") creates the repository on the mode's store and restores the saved records before the first render; notices
+// from storage (open, safe recovery, failed writes) reach the state through a `NoticePort` the provider connects to.
+import { createContext, use, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-import { appReducer, type AppEvent, type AppState, type Modules } from '../domain/app-state';
+import { appReducer, type AppEvent, type AppState, type Modules, type NoticeKind } from '../domain/app-state';
 import type { ModuleId } from '../domain/ids';
 import { derivePersistOps } from '../domain/persist-ops';
 import type { InputSource } from '../platform/input/input-source';
 import type { NavHistory } from '../platform/nav-history';
-import { createRepository, type RecordStore, type Repository } from '../platform/storage/repository';
+import type { Repository } from '../platform/storage/repository';
 import { installVisibility } from '../platform/visibility';
 import type { FrameModule } from '../view/frame/GameFrame';
 
@@ -39,9 +32,56 @@ export interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** Carries storage notices into the app state; notices sent before the provider connects wait in a queue. */
+export interface NoticePort {
+  /** Dispatches `NOTICE`; settles once the notice is in state (repository `RestoreOptions.notify`). */
+  notify(kind: NoticeKind): Promise<void>;
+  /** Called by the provider; returns the disconnect. */
+  connect(dispatch: Dispatch<AppEvent>): () => void;
+}
+
+export function createNoticePort(): NoticePort {
+  let target: Dispatch<AppEvent> | null = null;
+  let queue: { kind: NoticeKind; resolve: () => void }[] = [];
+
+  function drain(): void {
+    if (target === null) return;
+    const send = target;
+    const items = queue;
+    queue = [];
+    for (const { kind, resolve } of items) {
+      // Committed synchronously, so the notice is in state when the promise settles.
+      flushSync(() => {
+        send({ type: 'NOTICE', kind });
+      });
+      resolve();
+    }
+  }
+
+  return {
+    notify(kind) {
+      return new Promise((resolve) => {
+        queue.push({ kind, resolve });
+        drain();
+      });
+    },
+    connect(dispatch) {
+      target = dispatch;
+      // Outside the effect that connects, since flushSync may not run inside a React lifecycle.
+      const timer = setTimeout(drain, 0);
+      return () => {
+        clearTimeout(timer);
+        if (target === dispatch) target = null;
+      };
+    },
+  };
+}
+
 export interface AppProviderProps {
-  /** The backend for this mode: the memory store until T-071/T-075 bring IndexedDB. */
-  readonly store: RecordStore;
+  /** The repository on this mode's store, created at boot (its `restore` produced `initialState`). */
+  readonly repository: Repository;
+  /** Storage notices for this mount (the repository's `onError` and `restore` notify through it). */
+  readonly notices: NoticePort;
   /** Game modules registered in this mode. */
   readonly modules: Modules;
   /** The state after boot `HYDRATE`. */
@@ -58,7 +98,8 @@ export interface AppProviderProps {
 const NO_FRAME_MODULES: FrameModules = {};
 
 export function AppProvider({
-  store,
+  repository,
+  notices,
   modules,
   initialState,
   frameModules = NO_FRAME_MODULES,
@@ -71,13 +112,8 @@ export function AppProvider({
     (current: AppState, event: AppEvent) => appReducer(current, event, modules),
     initialState,
   );
-  const [repository] = useState(() =>
-    createRepository(store, {
-      onError: () => {
-        dispatch({ type: 'NOTICE', kind: 'write-failed' });
-      },
-    }),
-  );
+
+  useEffect(() => notices.connect(dispatch), [notices]);
 
   const previous = useRef(state);
   useEffect(() => {

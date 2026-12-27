@@ -240,10 +240,10 @@ Slice check: `npm run build && npx playwright test e2e/persistence.spec.ts e2e/s
   src/platform/storage` (expected FAIL)
 - [x] T-073 [US3] Implementation: validators and quarantine/suspend logic in the repository — files: src/domain/validation.ts,
   src/platform/storage/repository.ts — AC: AC-9, AC-10 — check: `npx vitest run` PASS; `npm run check` green
-- [ ] T-074 [US3] Test e2e: two games at different levels + partial progress → reload → same levels, taskId, seed, progress, history
+- [x] T-074 [US3] Test e2e: two games at different levels + partial progress → reload → same levels, taskId, seed, progress, history
   counts and station text — files: e2e/persistence.spec.ts — AC: AC-9 — check: `npm run build && npx playwright test
   e2e/persistence.spec.ts` (expected FAIL)
-- [ ] T-075 [US3] Integration: boot opens the IDB for the mode (`kosmichna-maisternia` / `-sim`), loads, validates, HYDRATEs; pagehide
+- [x] T-075 [US3] Integration: boot opens the IDB for the mode (`kosmichna-maisternia` / `-sim`), loads, validates, HYDRATEs; pagehide
   flushes the queue — files: src/main.tsx, src/app/AppProvider.tsx — AC: AC-9 — check: `npm run build && npx playwright test
   e2e/persistence.spec.ts` PASS; `npm run check` green
 - [ ] T-076 [US3] Test e2e: `simulateStorageFailure('write')` → notice with icon + text, dismiss, not shown again in the session, app

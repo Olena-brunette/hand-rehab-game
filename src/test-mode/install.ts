@@ -1,7 +1,8 @@
 // Test-mode install (ADR 0008, contracts/rehab-test-api.md "Activation", AC-14). Loaded only by `main.tsx` through a dynamic
 // import guarded by `import.meta.env.DEV` and `?input=sim`, so none of this is in the production bundle.
 // It supplies the sim-mode wiring: the SimInputSource, the test-only check module, the sim data store and `window.__rehabTest`.
-// Until IndexedDB arrives (T-071/T-075) the sim "database" is a memory store that `reset()` replaces with an empty one.
+// The sim store is the IndexedDB `kosmichna-maisternia-sim` (data-model.md "Databases"); `reset()` deletes that database and opens
+// it again empty. The player database is never opened here.
 import { useLayoutEffect } from 'react';
 
 import { useApp, type FrameModules } from '../app/AppProvider';
@@ -10,9 +11,10 @@ import { checkModule } from '../games/check';
 import type { SimInputSource } from '../platform/input/input-source';
 import { createSimInputSource } from '../platform/input/sim-source';
 import { log } from '../platform/log';
-import { createMemoryStore } from '../platform/storage/memory-store';
-import type { RecordStore } from '../platform/storage/repository';
+import type { RestoreModules } from '../domain/validation';
+import { openRecordStore, type OpenedStore, type RecordStore } from '../platform/storage/repository';
 import { toFrameModule } from '../view/frame/GameFrame';
+import { dbNameFor } from './mode';
 import { createRehabTestApi, type AppConnection } from './rehab-test-api';
 
 export interface TestModeOptions {
@@ -22,30 +24,69 @@ export interface TestModeOptions {
 
 export interface TestMode {
   readonly store: RecordStore;
+  /** The notice from the latest open of the sim database (memory fallback), if any. */
+  readonly notice: OpenedStore['notice'];
   readonly modules: Modules;
+  /** Restore guards of the registered modules (repository `restore`). */
+  readonly restoreModules: RestoreModules;
   readonly frameModules: FrameModules;
   readonly source: SimInputSource;
   /** Rendered inside `AppProvider`: connects the live app to `window.__rehabTest`. Renders nothing. */
   readonly Bridge: () => null;
 }
 
-/** A store that forwards to a replaceable backend, so `reset()` can drop the sim data without remounting the repository's store. */
-function createResettableStore(): { store: RecordStore; clear: () => void } {
-  let inner = createMemoryStore();
+function idbFactory(): IDBFactory | undefined {
+  try {
+    return typeof indexedDB === 'undefined' ? undefined : indexedDB;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Deletes the database `name`; settles on success, error or block (our own connection is closed first). */
+function deleteDb(factory: IDBFactory, name: string): Promise<void> {
+  return new Promise((resolve) => {
+    const request = factory.deleteDatabase(name);
+    request.onsuccess = () => {
+      resolve();
+    };
+    request.onerror = () => {
+      resolve();
+    };
+    request.onblocked = () => {
+      log('test: sim database delete is blocked by another connection');
+    };
+  });
+}
+
+/** A store that forwards to a replaceable backend, so `reset()` can drop the sim database without changing the store object. */
+async function createResettableStore(): Promise<{
+  store: RecordStore;
+  notice: () => OpenedStore['notice'];
+  clear: () => Promise<void>;
+}> {
+  const name = dbNameFor('sim');
+  let inner = await openRecordStore(name, idbFactory());
   return {
     store: {
-      kind: inner.kind,
-      write: (puts) => inner.write(puts),
-      getAll: (name) => inner.getAll(name),
+      get kind() {
+        return inner.store.kind;
+      },
+      write: (puts) => inner.store.write(puts),
+      getAll: (store) => inner.store.getAll(store),
     },
-    clear: () => {
-      inner = createMemoryStore();
+    notice: () => inner.notice,
+    clear: async () => {
+      inner.close();
+      const factory = idbFactory();
+      if (factory !== undefined) await deleteDb(factory, name);
+      inner = await openRecordStore(name, factory);
     },
   };
 }
 
-export function installTestMode({ remount }: TestModeOptions): TestMode {
-  const { store, clear } = createResettableStore();
+export async function installTestMode({ remount }: TestModeOptions): Promise<TestMode> {
+  const { store, notice, clear } = await createResettableStore();
   const source = createSimInputSource();
   const modules: Modules = { check: lifecycleStep(checkModule) };
   const frameModules: FrameModules = { check: toFrameModule(checkModule) };
@@ -56,13 +97,14 @@ export function installTestMode({ remount }: TestModeOptions): TestMode {
     connection,
     source,
     modules,
-    resetApp: () =>
-      new Promise<void>((resolve) => {
-        clear();
+    resetApp: async () => {
+      await clear();
+      await new Promise<void>((resolve) => {
         connection.current = null;
         mounted = resolve;
         remount();
-      }),
+      });
+    },
   });
 
   function Bridge(): null {
@@ -81,5 +123,15 @@ export function installTestMode({ remount }: TestModeOptions): TestMode {
   }
 
   log('test: sim mode');
-  return { store, modules, frameModules, source, Bridge };
+  return {
+    store,
+    get notice() {
+      return notice();
+    },
+    modules,
+    restoreModules: { check: checkModule },
+    frameModules,
+    source,
+    Bridge,
+  };
 }
