@@ -146,10 +146,10 @@ its "under repair" screen and returns.
   «Назад»), completed in T-093, so no button is dead — files: src/view/screens/StationScreen.tsx,
   src/view/screens/StationScreen.module.css, src/app/screens.tsx — AC: AC-1, AC-2 — check: `npm run build && npx playwright test
   e2e/station.spec.ts` PASS; `npm run check` green
-- [ ] T-045 [US1] Test e2e: for each of the 5 rooms: name, encouraging message, focus on «Назад», «Назад» and «До станції» → station, no
+- [x] T-045 [US1] Test e2e: for each of the 5 rooms: name, encouraging message, focus on «Назад», «Назад» and «До станції» → station, no
   other buttons — files: e2e/room.spec.ts — AC: AC-3, AC-17 — check: `npm run build && npx playwright test e2e/room.spec.ts` (expected
   FAIL)
-- [ ] T-046 [US1] Implementation: `RoomRepairScreen`, declaring «Назад» as its initial focus target — files:
+- [x] T-046 [US1] Implementation: `RoomRepairScreen`, declaring «Назад» as its initial focus target — files:
   src/view/screens/RoomRepairScreen.tsx, src/view/screens/RoomRepairScreen.module.css, src/view/focus.ts — AC: AC-3, AC-17 — check: `npm
   run build && npx playwright test e2e/room.spec.ts` PASS; `npm run check` green
 
