@@ -412,3 +412,9 @@ run and the Judge suite.
   keyboard activation unaffected; no timing constants. Test first: e2e that triple-clicks «Наступний рівень» and asserts the level rose
   by one, no task started and no dialog opened — files: src/view/components/Button.tsx (or the frame controls), an e2e spec — AC: AC-6,
   AC-8 — check: the new test FAILS before and PASSES after; full e2e green
+- [ ] T-904 Fix (follow-up of T-902, Verifier case L4): after T-902 kept puts are replayed only when the next write comes, so storage
+  recovering with no later write and then a reload still loses the entry. Also attempt the replay when the page becomes hidden
+  (`visibilitychange` → hidden / `pagehide`, using the existing visibility module) and on app start nothing is assumed; no timers or
+  timing constants — files: src/platform/storage/repository.ts, src/platform/visibility.ts (or AppProvider wiring), tests — AC: AC-10 —
+  check: a test that fails a write, restores storage, hides the page, reloads, and finds the entry FAILS before and PASSES after;
+  `npm run check` green; full e2e green
