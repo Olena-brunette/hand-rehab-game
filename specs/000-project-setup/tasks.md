@@ -91,10 +91,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   src/domain/app-state.test.ts — AC: AC-5, AC-9, AC-10, AC-17 — check: `npx vitest run src/domain/app-state` (expected FAIL)
 - [x] T-023 Implementation: app state shape and `appReducer` delegating to the lifecycle — files: src/domain/app-state.ts — AC: AC-5,
   AC-9, AC-10 — check: `npx vitest run src/domain` PASS; `npm run check` green
-- [ ] T-024 Test: the repository applies PersistOps through a serial queue to a store interface; the memory store round-trips;
+- [x] T-024 Test: the repository applies PersistOps through a serial queue to a store interface; the memory store round-trips;
   `whenIdle` resolves after pending writes — files: src/platform/storage/repository.test.ts,
   src/platform/storage/memory-store.test.ts — AC: AC-6, AC-9 — check: `npx vitest run src/platform/storage` (expected FAIL)
-- [ ] T-025 Implementation: the store interface, the memory store and the repository queue (IndexedDB is added in T-071) — files:
+- [x] T-025 Implementation: the store interface, the memory store and the repository queue (IndexedDB is added in T-071) — files:
   src/platform/storage/memory-store.ts, src/platform/storage/repository.ts — AC: AC-6, AC-9 — check: `npx vitest run
   src/platform/storage` PASS; `npm run check` green
 - [ ] T-026 [P] Test: `pickRestoreTarget` picks the opener if it is connected, visible and enabled, else the first field control or
