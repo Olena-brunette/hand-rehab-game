@@ -97,9 +97,9 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-025 Implementation: the store interface, the memory store and the repository queue (IndexedDB is added in T-071) — files:
   src/platform/storage/memory-store.ts, src/platform/storage/repository.ts — AC: AC-6, AC-9 — check: `npx vitest run
   src/platform/storage` PASS; `npm run check` green
-- [ ] T-026 [P] Test: `pickRestoreTarget` picks the opener if it is connected, visible and enabled, else the first field control or
+- [x] T-026 [P] Test: `pickRestoreTarget` picks the opener if it is connected, visible and enabled, else the first field control or
   «Продовжити», else the `h1` — files: src/view/focus-target.test.ts — AC: AC-17 — check: `npx vitest run src/view` (expected FAIL)
-- [ ] T-027 Implementation: pure `pickRestoreTarget` and the focus manager (focus the screen `h1` on screen change unless the screen
+- [x] T-027 Implementation: pure `pickRestoreTarget` and the focus manager (focus the screen `h1` on screen change unless the screen
   declares an initial target) — files: src/view/focus-target.ts, src/view/focus.ts — AC: AC-17 — check: `npx vitest run src/view` PASS;
   `npm run check` green
 - [ ] T-028 [P] Test: mode parsing (sim only when DEV and `input=sim`; nothing is written to localStorage, sessionStorage or cookies) and
