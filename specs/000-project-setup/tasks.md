@@ -22,7 +22,7 @@ Execution rules for this feature:
 - All user-visible text comes from `src/i18n/uk.ts` via `t()` (AC-1). New keys are added in the task that needs them.
 
 ## Phase 1: Setup
-- [ ] T-001 Scaffold the project per ADR 0002–0005 and research.md, then wire the harness. (1) `package.json` with the exact pinned
+- [x] T-001 Scaffold the project per ADR 0002–0005 and research.md, then wire the harness. (1) `package.json` with the exact pinned
   versions and the exact scripts from plan "Harness commands", plus `package-lock.json` from `npm install`. (2) `.nvmrc` (Node 24).
   (3) `tsconfig.json`, `tsconfig.app.json` (src, strict) and `tsconfig.node.json`, which must include `e2e/**` and `*.config.ts`.
   (4) `vite.config.ts` (port 5173, strictPort, React plugin), the Vitest config (node env, fake-indexeddb setup, temporary
