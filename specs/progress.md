@@ -94,3 +94,9 @@ Done: verification a2 → AC-10 FAIL (D-2: failed write swallowed, history entry
 Check: npm run check → 298 passed; npm run build && npx playwright test → 880 passed, 23 skipped.
 Next: candidate → Judge → Verifier (live Chrome, no downloads) → reviewers. Attempt 3 is the last: any FAIL → BLOCKED for the owner.
 Open questions: owner asked that browser agents download nothing in her Chrome (no GIF export).
+
+## 2026-12-27 — 000-project-setup — verification a3 → BLOCKED (attempt 3, SHA 4fd590d)
+Done: Judge a3 PASS; Verifier a3 live in Chrome: 15 PASS, AC-12 MANUAL, AC-10 FAIL (D-3). a1 (title) and a2 (retry with next write) confirmed fixed; T-903 stale-press fix confirmed; no regressions found.
+Check: D-3 repro — fail a save, complete, storage recovers, real reload with no other save → completion lost (history 1 → 0). Cause: hide handler (src/app/AppProvider.tsx:175-178) only queues replayKept() (repository.ts:290-291); the IndexedDB write starts after the handler returns and a real reload ends the page first. T-904's e2e waits for the write before reloading, so it stayed green.
+Next: owner decision. Options: (1) one more attempt — synchronous journal of kept writes (localStorage) replayed at boot; (2) change the write-failed notice so it doesn't promise a retry and accept the rare loss (spec/notice change); then `! node .claude/factory/run.mjs resume 000-project-setup`.
+Open questions: above.
