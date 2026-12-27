@@ -60,6 +60,11 @@ textarea {
   overflow: hidden;
 }
 
+/* Size container: the short-viewport rules below query its height (in rem, so they follow the text size). */
+#root {
+  container-type: size;
+}
+
 .app-shell {
   padding-top: max(var(--shell-padding), env(safe-area-inset-top));
   padding-right: max(var(--shell-padding), env(safe-area-inset-right));
@@ -73,6 +78,7 @@ textarea {
  */
 .screen {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'header'
@@ -93,6 +99,12 @@ textarea {
   padding-block: var(--header-padding-block);
 }
 
+/* Screen titles use the title tokens (as the frame title), so a long title wraps inside the header at 200% text. */
+.screen-header h1 {
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+}
+
 .screen-middle {
   grid-area: middle;
   min-height: 0;
@@ -100,6 +112,8 @@ textarea {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A control scrolled into view (focus, scrollIntoView) keeps its whole box, e.g. a checkbox with its label, in view. */
+  scroll-padding-block: var(--space-3);
 }
 
 .screen-footer {
@@ -109,6 +123,35 @@ textarea {
   align-items: center;
   gap: var(--footer-row-gap);
   padding-block: var(--footer-padding-block);
+}
+
+/*
+ * Short viewport for the text size (< 16rem tall: 844×390 at 200% text; at 100% text only below 256 px). AC-12.
+ * The screen header drops its pinned minimum height and padding, so the middle keeps room for a control.
+ * With a storage notice, the shell becomes two columns: marker and notice at the start (the notice scrolls inside itself,
+ * see NoticeBanner.module.css), the current screen at the end over the full height. Header and footer still never scroll.
+ */
+@container (height < 16rem) {
+  .screen-header {
+    min-height: 0;
+    padding-block: 0;
+  }
+
+  .app-shell:has(> [data-notice]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: var(--column-gap);
+  }
+
+  .app-shell:has(> [data-notice]) > * {
+    grid-column: 1;
+  }
+
+  .app-shell:has(> [data-notice]) > :last-child {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
 }
 
 /* Visible focus: solid outline with offset, >= 3:1 against every background (AC-13). */

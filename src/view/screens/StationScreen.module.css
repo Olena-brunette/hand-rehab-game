@@ -15,6 +15,11 @@
   align-self: flex-start;
 }
 
+/* The rooms section spans the column, so the room grid sizes to the screen and never to its content (AC-12). */
+.content > section {
+  align-self: stretch;
+}
+
 .roomsTitle {
   margin-block-end: var(--space-2);
   font-size: var(--font-size-base);
@@ -33,6 +38,7 @@
 .room {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
   width: 100%;
   min-height: var(--target-min);
@@ -57,10 +63,12 @@
   color: var(--color-accent);
 }
 
+/* At 200% text on a narrow screen the text moves under the icon; a word longer than the card still breaks (AC-12). */
 .roomText {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .roomName {

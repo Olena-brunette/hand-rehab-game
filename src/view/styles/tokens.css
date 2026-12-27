@@ -78,6 +78,9 @@
   --shell-padding: 0.75rem; /* 12 px, or the safe-area inset if larger */
   --two-column-min: 38.75rem; /* 620 px container query threshold */
 
+  /* 200% text layout (not pinned) */
+  --progress-min-width: 8rem; /* short stacked frame: the header column holds the widest progress text */
+
   /* Motion */
   --transition-fast: 120ms;
 }

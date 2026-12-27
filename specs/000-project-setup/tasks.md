@@ -299,7 +299,7 @@ Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.s
   target-size query (checkbox/radio = union with its label), a pairwise overlap check, a 200% root-font helper, and a focus-indicator
   contrast measurement (WCAG relative luminance against the nearest opaque background) — files: e2e/fixtures.ts — AC: AC-12, AC-13 —
   check: `npm run typecheck && npx playwright test --list` exit 0
-- [ ] T-101 [US5] Test e2e: every state in S at 5 viewports and at 200% text: service controls (incl. marker) inside the viewport,
+- [x] T-101 [US5] Test e2e: every state in S at 5 viewports and at 200% text: service controls (incl. marker) inside the viewport,
   `scrollWidth <= clientWidth`, no overlap; pause controls in view without scrolling at 844×390 and 390×844 (`scrollY === 0`, middle
   `scrollTop === 0`); dialog/reminder buttons reachable at 844×390; dialog box inside the viewport minus 1rem, `max-height` uses
   `env(safe-area-inset-*)`; resize 390×844 → 844×390 with a dialog open → still open, `getState()` unchanged; task progress visible
@@ -310,7 +310,7 @@ Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.s
   `orientation.lock`/`requestFullscreen` in `dist/`, `viewport-fit=cover`, safe-area env in shell/dialog/marker CSS — files:
   e2e/layout.spec.ts — AC: AC-12 — check: `npm run build && npx playwright test e2e/layout.spec.ts` (expected FAIL listing offending
   controls; if already green, record the output and T-102 is a confirmation-only task)
-- [ ] T-102 [US5] Implementation: layout fixes until T-101 is green (fixed header/footer, only the middle scrolls, wrapping at 200%,
+- [x] T-102 [US5] Implementation: layout fixes until T-101 is green (fixed header/footer, only the middle scrolls, wrapping at 200%,
   two-column ≥ 620 px container query with the non-scrolling 240 px control column, sticky title row with progress, dialog top-layer
   sizing) without changing the pinned frame metrics at 100% text (they are a contract: e2e/frame.spec.ts must stay green) — files:
   src/view/styles/global.css, src/view/frame/GameFrame.module.css, src/view/components/ConfirmDialog.module.css — AC: AC-12 — check: `npm

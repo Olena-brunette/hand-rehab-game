@@ -11,7 +11,8 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  container-type: inline-size;
+  /* Size containment: the short-viewport rule below queries the height; the height comes from the shell, never the content. */
+  container-type: size;
 }
 
 .frame {
@@ -19,6 +20,7 @@
   position: relative;
   display: grid;
   flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'header'
@@ -156,6 +158,61 @@
 
 .fieldSlot {
   margin-top: var(--field-gap);
+}
+
+/*
+ * 200% text, stacked (AC-12; contract "At 200% text these metrics do not hold"). Container queries in rem follow the root font
+ * size, so these apply only when the text is large for the container (at 100% text only below 320 px wide / 240 px tall).
+ * Narrow (< 20rem): «Назад» · progress · pause no longer fit one row, so the progress takes its own first line of the header
+ * (the header reserves it in its top padding) and the buttons wrap below it.
+ */
+@container (width < 20rem) or ((height < 15rem) and (width < 38.75rem)) {
+  .header {
+    justify-content: flex-start;
+    padding-top: calc(var(--header-padding-block) + var(--text-line-height) + var(--control-item-gap));
+  }
+
+  .progress {
+    top: var(--header-padding-block);
+    left: 0;
+    transform: none;
+  }
+}
+
+/*
+ * Short (< 15rem tall, e.g. 844×390 at 200% text): header and footer share one fixed row (header start, footer end) above the
+ * scrolling middle, so the middle keeps room for a field control. Footer rows do not wrap: their buttons shrink and the labels
+ * wrap between words instead.
+ */
+@container (height < 15rem) and (width < 38.75rem) {
+  .frame {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'header footer'
+      'middle middle';
+    column-gap: var(--column-gap);
+  }
+
+  .header {
+    align-self: start;
+    min-width: var(--progress-min-width);
+    min-height: 0;
+    padding-top: calc(var(--text-line-height) + var(--control-item-gap));
+    padding-bottom: 0;
+  }
+
+  .progress {
+    top: 0;
+  }
+
+  .footer {
+    padding-block: 0;
+  }
+
+  .row {
+    flex-wrap: nowrap;
+  }
 }
 
 /* 38.75rem = --two-column-min (custom properties cannot be used in container conditions). */

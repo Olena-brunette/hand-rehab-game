@@ -58,6 +58,10 @@
   height: 100%;
 }
 
+/*
+ * The label fits on one line at 100% text (pinned metrics). It may wrap between words when the button is narrower than the
+ * label (200% text, AC-12), so a button never forces its row or screen wider than the viewport.
+ */
 .label {
-  white-space: nowrap;
+  white-space: normal;
 }
