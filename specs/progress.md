@@ -71,3 +71,9 @@ Done: PauseScreen; ReminderCard (non-modal, Escape closes, focus restore); Confi
 Check: full e2e → 276 passed; frame.spec webkit repeat-each=5 → 165/165; npm run check → 173 unit pass.
 Carry-over: residual WebKit click "stable"-wait hang seen once in 330 stress runs → watch in T-120 hardening / Judge.
 Next: T-058/T-059 history mirroring + visibility, T-060/T-061 Back e2e.
+
+## 2026-12-27 — 000-project-setup — US2 end + US3 persistence (attempt 1, SHA cf5420c)
+Done: T-058…T-062 Back via history entries, visibility pause, station after frame use; T-070…T-077 IndexedDB schema v1, validation + quarantine, boot restore, storage-failure notice, test-API failure simulators. One T-074 test defect (innerText vs textContent) fixed by the test author.
+Check: npm run build && npx playwright test → 366 passed; npm run check → 266 unit pass.
+Open risk: occasional WebKit worker hang seen twice (T-057 stress, T-061 first run) → address in T-120 before candidate.
+Next: US6 test-mode marker + CSP (T-080…T-082).
