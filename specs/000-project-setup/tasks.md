@@ -324,7 +324,7 @@ Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.s
 - [x] T-104 [US5] Implementation: contrast, focus and target fixes until T-103 is green — files: src/view/styles/tokens.css,
   src/view/components/Button.module.css, src/view/styles/global.css — AC: AC-13 — check: `npm run build && npx playwright test
   e2e/a11y.spec.ts` PASS; `npm run check` green
-- [ ] T-105 [US5] Test e2e: after every navigation (in-app and `page.goBack()`) `getState().focus` is the new heading (room: «Назад»);
+- [x] T-105 [US5] Test e2e: after every navigation (in-app and `page.goBack()`) `getState().focus` is the new heading (room: «Назад»);
   the opener-removed fallback to `h1` is exercised; every icon-only control is found by role + name; axe `button-name`/`link-name` 0 —
   files: e2e/focus.spec.ts — AC: AC-17 — check: `npm run build && npx playwright test e2e/focus.spec.ts` (expected FAIL or a recorded
   PASS)
