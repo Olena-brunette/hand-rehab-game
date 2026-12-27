@@ -2,7 +2,8 @@
 // this module is reachable only through the DEV-guarded dynamic import of `install.ts` in `main.tsx`.
 // The API drives the app through the same paths as the player: input goes through the SimInputSource, navigation through
 // app events. Unavailable states are reported with a `[rehab] test: …` log line, never thrown.
-// `simulateStorageFailure` and `corruptSavedData` come with IndexedDB in T-077.
+// `simulateStorageFailure` and `corruptSavedData` act on the sim database `kosmichna-maisternia-sim` only: the name comes from
+// `dbNameFor('sim')`, the player database is never opened here (contracts/rehab-test-api.md "Guarantees").
 import { flushSync } from 'react-dom';
 
 import type { AppContextValue } from '../app/AppProvider';
@@ -67,7 +68,13 @@ export interface RehabTestApi {
   completeTask(): void;
   loseTracking(): void;
   restoreTracking(): void;
+  /** `'write'`: every following store transaction fails until `'none'`. */
+  simulateStorageFailure(kind: 'write' | 'none'): void;
+  /** Writes directly into the sim DB; takes effect after a page reload. */
+  corruptSavedData(kind: CorruptKind, gameId?: GameId): Promise<void>;
 }
+
+export type CorruptKind = 'invalid-record' | 'future-record-version' | 'future-db-version';
 
 declare global {
   interface Window {
@@ -84,6 +91,13 @@ export interface RehabTestApiDeps {
   readonly connection: AppConnection;
   readonly source: SimInputSource;
   readonly modules: Modules;
+  /** The sim store's failure switch and connection, plus the IndexedDB factory for direct writes. */
+  readonly storage: {
+    readonly factory: () => IDBFactory | undefined;
+    readonly setFailWrites: (on: boolean) => void;
+    /** Closes the app's connection to the sim DB (needed before a version upgrade). */
+    readonly closeConnection: () => void;
+  };
   /** Deletes the sim data and remounts the app with fresh session state; resolves once the station is shown again. */
   readonly resetApp: () => Promise<void>;
 }
@@ -189,7 +203,7 @@ function snapshot(app: AppContextValue, modules: Modules): RehabTestState {
       db: dbNameFor('sim'),
       backend: repository.backend,
       pendingWrites: repository.pendingWrites,
-      quarantined: 0,
+      quarantined: repository.quarantined,
     },
     reducedMotion: { effective: override ?? prefersReducedMotion(), override },
     focus: focusSnapshot(),
@@ -201,10 +215,78 @@ function report(message: string): void {
   log(`test: ${message}`);
 }
 
+function request<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => {
+      resolve(req.result);
+    };
+    req.onerror = () => {
+      reject(req.error ?? new Error('IndexedDB request failed'));
+    };
+  });
+}
+
+/** Opens the sim DB as it is (no `version`: never upgrades), or at `version` with an empty upgrade. */
+function openSimDb(factory: IDBFactory, version?: number): Promise<IDBDatabase> {
+  const req =
+    version === undefined ? factory.open(dbNameFor('sim')) : factory.open(dbNameFor('sim'), version);
+  return request(req);
+}
+
+function done(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => {
+      resolve();
+    };
+    tx.onabort = () => {
+      reject(tx.error ?? new Error('transaction aborted'));
+    };
+  });
+}
+
+/** Rewrites one saved game record of the sim DB: an invalid level, or a newer record version. */
+async function corruptRecord(
+  factory: IDBFactory,
+  kind: 'invalid-record' | 'future-record-version',
+  gameId: GameId | undefined,
+): Promise<void> {
+  const db = await openSimDb(factory);
+  try {
+    if (!db.objectStoreNames.contains('games')) {
+      report(`corruptSavedData(${kind}): the sim DB has no games store`);
+      return;
+    }
+    const tx = db.transaction('games', 'readwrite');
+    const store = tx.objectStore('games');
+    const records = (await request(store.getAll())) as Record<string, unknown>[];
+    const record = records.find((r) => gameId === undefined || r['gameId'] === gameId);
+    if (record === undefined) {
+      report(`corruptSavedData(${kind}): no saved record${gameId === undefined ? '' : ` for ${gameId}`}`);
+      tx.abort();
+      await done(tx).catch(() => undefined);
+      return;
+    }
+    store.put(kind === 'invalid-record' ? { ...record, level: 'corrupt' } : { ...record, v: 2 });
+    await done(tx);
+  } finally {
+    db.close();
+  }
+}
+
+/** Raises the sim DB version by one without changing its stores or records. */
+async function raiseDbVersion(factory: IDBFactory): Promise<void> {
+  const current = await openSimDb(factory);
+  const version = current.version;
+  current.close();
+  const upgraded = await openSimDb(factory, version + 1);
+  upgraded.close();
+}
+
 export function createRehabTestApi({
   connection,
   source,
   modules,
+  storage,
   resetApp,
 }: RehabTestApiDeps): RehabTestApi {
   function app(): AppContextValue | null {
@@ -291,6 +373,29 @@ export function createRehabTestApi({
     },
     restoreTracking() {
       emit({ type: 'tracking', status: 'ok' });
+    },
+    simulateStorageFailure(kind) {
+      storage.setFailWrites(kind === 'write');
+      report(`storage failure: ${kind}`);
+    },
+    async corruptSavedData(kind, gameId) {
+      const factory = storage.factory();
+      if (factory === undefined) {
+        report(`corruptSavedData(${kind}): IndexedDB is unavailable`);
+        return;
+      }
+      await connection.current?.repository.whenIdle();
+      try {
+        if (kind === 'future-db-version') {
+          storage.closeConnection();
+          await raiseDbVersion(factory);
+        } else {
+          await corruptRecord(factory, kind, gameId);
+        }
+        report(`corruptSavedData(${kind}) written; reload to apply`);
+      } catch (error) {
+        report(`corruptSavedData(${kind}) failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
     },
   };
 }

@@ -246,11 +246,11 @@ Slice check: `npm run build && npx playwright test e2e/persistence.spec.ts e2e/s
 - [x] T-075 [US3] Integration: boot opens the IDB for the mode (`kosmichna-maisternia` / `-sim`), loads, validates, HYDRATEs; pagehide
   flushes the queue — files: src/main.tsx, src/app/AppProvider.tsx — AC: AC-9 — check: `npm run build && npx playwright test
   e2e/persistence.spec.ts` PASS; `npm run check` green
-- [ ] T-076 [US3] Test e2e: `simulateStorageFailure('write')` → notice with icon + text, dismiss, not shown again in the session, app
+- [x] T-076 [US3] Test e2e: `simulateStorageFailure('write')` → notice with icon + text, dismiss, not shown again in the session, app
   usable; `corruptSavedData('invalid-record' | 'future-record-version' | 'future-db-version')` + reload → the matching notice, raw sim DB
   contents still present (quarantine copy present); the player DB is untouched by `reset()` and `corruptSavedData()` — files:
   e2e/storage-failure.spec.ts — AC: AC-10 — check: `npm run build && npx playwright test e2e/storage-failure.spec.ts` (expected FAIL)
-- [ ] T-077 [US3] Implementation: `NoticeBanner` (icon + plain Ukrainian text + dismiss) and the `simulateStorageFailure` and
+- [x] T-077 [US3] Implementation: `NoticeBanner` (icon + plain Ukrainian text + dismiss) and the `simulateStorageFailure` and
   `corruptSavedData` test-API methods (sim DB only) — files: src/view/components/NoticeBanner.tsx, src/test-mode/rehab-test-api.ts,
   src/app/App.tsx — AC: AC-10 — check: `npm run build && npx playwright test e2e/storage-failure.spec.ts` PASS; `npm run check` green
 

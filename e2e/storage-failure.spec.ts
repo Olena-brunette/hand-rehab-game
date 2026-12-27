@@ -1,0 +1,497 @@
+// Storage failure and unreadable saved data e2e (T-076; spec AC-10, A-4, Edge cases; data-model.md "Quarantine", "Safe recovery
+// order", "Notices"; plan v3 "AC traceability" row AC-10; contracts/rehab-test-api.md `simulateStorageFailure`, `corruptSavedData`,
+// "Guarantees"). Runs in test mode (`/?input=sim` on the dev server, sim DB) from a fresh sim start.
+// The raw database contents are read straight from IndexedDB in the page (not through the app), so the test checks what is really
+// kept on the device. Strings are the real dictionary values of src/i18n/uk.ts, copied here so the test checks what the player sees.
+import type { Locator, Page } from '@playwright/test';
+
+import {
+  DEV_URL,
+  expect,
+  type GameId,
+  type NoticeKind,
+  openSim,
+  resetSim,
+  state,
+  test,
+  whenIdle,
+} from './fixtures';
+
+const SIM_DB = 'kosmichna-maisternia-sim';
+const PLAYER_DB = 'kosmichna-maisternia';
+
+const FRAME_START = 'Почати';
+const REMINDER_CLOSE = 'Зрозуміло';
+const STEP = 'Зробити крок';
+const TO_STATION = 'До станції';
+const BACK = 'Назад';
+const RESUME = 'Продовжити';
+
+const NOTICE_ICON = 'Увага';
+const NOTICE_DISMISS = 'Закрити повідомлення';
+const NOTICE_TEXT: Record<NoticeKind, string> = {
+  'storage-unavailable':
+    'Не вдається зберігати поступ на цьому пристрої. Грати можна, але після закриття сторінки поступ не збережеться.',
+  'write-failed': 'Не вдалося зберегти останній поступ. Гра триває, збереження буде повторено.',
+  'read-failed': 'Частину збережених даних не вдалося прочитати. Їх відкладено окремо, нічого не видалено.',
+  'unsupported-version':
+    'Збережені дані створені новішою версією гри. Їх не змінено, а зараз гра працює без збереження.',
+};
+
+const ROOM_NAMES: Record<GameId, string> = {
+  plata: 'Плата',
+  pult: 'Пульт керування',
+  energokontakty: 'Енергоконтакти',
+  manipuliator: 'Маніпулятор',
+  vantazhnyi: 'Вантажний відсік',
+};
+
+type CorruptKind = 'invalid-record' | 'future-record-version' | 'future-db-version';
+
+/** Raw IndexedDB contents: every store with its keys and values in key order. */
+interface DbDump {
+  exists: boolean;
+  version: number;
+  stores: Record<string, { keys: unknown[]; values: unknown[] }>;
+}
+
+interface QuarantineEntry {
+  store: string;
+  key: unknown;
+  raw: unknown;
+  reason: string;
+  at: string;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Player path helpers (same paths as e2e/persistence.spec.ts).
+
+function button(page: Page, name: string): Locator {
+  return page.getByRole('button', { name, exact: true });
+}
+
+function roomControl(page: Page, gameId: GameId): Locator {
+  return page.locator('main').locator('button, a[href]').filter({ hasText: ROOM_NAMES[gameId] });
+}
+
+async function openFreshStation(page: Page): Promise<void> {
+  await openSim(page);
+  await resetSim(page);
+  await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+}
+
+async function openTask(page: Page, gameId: GameId): Promise<void> {
+  await page.evaluate((id) => {
+    window.__rehabTest?.openCheckTask(id);
+  }, gameId);
+  await expect
+    .poll(async () => (await state(page)).screen, { message: `check task opens in ${gameId}` })
+    .toEqual({ name: 'game', gameId });
+}
+
+async function startTask(page: Page): Promise<void> {
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('ready');
+  await button(page, FRAME_START).click();
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('active');
+  if ((await state(page)).reminderOpen) {
+    await button(page, REMINDER_CLOSE).click();
+    await expect.poll(async () => (await state(page)).reminderOpen).toBe(false);
+  }
+}
+
+/** Starts the task if it is new, or resumes it from pause after a reload. */
+async function startOrResume(page: Page): Promise<void> {
+  const lifecycle = (await state(page)).task?.lifecycle ?? null;
+  if (lifecycle === 'ready') {
+    await startTask(page);
+    return;
+  }
+  if (lifecycle === 'paused' || lifecycle === 'interrupted') {
+    await button(page, RESUME).click();
+    await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('active');
+    if ((await state(page)).reminderOpen) {
+      await button(page, REMINDER_CLOSE).click();
+      await expect.poll(async () => (await state(page)).reminderOpen).toBe(false);
+    }
+  }
+}
+
+async function steps(page: Page, count: number): Promise<void> {
+  const from = (await state(page)).task?.progress.done ?? 0;
+  for (let i = from + 1; i <= from + count; i++) {
+    await button(page, STEP).click();
+    await expect.poll(async () => (await state(page)).task?.progress.done).toBe(i);
+  }
+}
+
+async function toStation(page: Page): Promise<void> {
+  await button(page, TO_STATION).click();
+  await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+}
+
+/** Reloads the page (same `?input=sim` URL) and waits until the test API is installed again. */
+async function reload(page: Page): Promise<void> {
+  await whenIdle(page);
+  await page.reload();
+  await page.waitForFunction(() => window.__rehabTest?.version === 1);
+  await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+}
+
+/** AC-10 "app usable": a room opens from the station and «Назад» returns to it. */
+async function expectAppUsable(page: Page, gameId: GameId): Promise<void> {
+  await roomControl(page, gameId).first().click();
+  await expect
+    .poll(async () => (await state(page)).screen.name, { message: 'AC-10: a room still opens' })
+    .not.toBe('station');
+  await button(page, BACK).click();
+  await expect
+    .poll(async () => (await state(page)).screen.name, { message: 'AC-10: «Назад» still returns' })
+    .toBe('station');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Storage test-API methods (contracts/rehab-test-api.md; added in T-077).
+
+async function simulateStorageFailure(page: Page, kind: 'write' | 'none'): Promise<void> {
+  await page.evaluate((k) => {
+    const api = window.__rehabTest;
+    if (api?.simulateStorageFailure === undefined)
+      throw new Error('[rehab] e2e: __rehabTest.simulateStorageFailure is not available');
+    api.simulateStorageFailure(k);
+  }, kind);
+}
+
+async function corruptSavedData(page: Page, kind: CorruptKind, gameId?: GameId): Promise<void> {
+  await page.evaluate(
+    async ([k, id]) => {
+      const api = window.__rehabTest;
+      if (api?.corruptSavedData === undefined)
+        throw new Error('[rehab] e2e: __rehabTest.corruptSavedData is not available');
+      await api.corruptSavedData(k, id ?? undefined);
+    },
+    [kind, gameId ?? null] as const,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Raw IndexedDB access in the page, independent of the app's code.
+
+/** Reads every store of `name` without upgrading it; a missing database reports `exists: false` and is not created. */
+async function dumpDb(page: Page, name: string): Promise<DbDump> {
+  return page.evaluate(
+    (dbName) =>
+      new Promise<DbDump>((resolve, reject) => {
+        let created = false;
+        const req = indexedDB.open(dbName);
+        req.onupgradeneeded = () => {
+          // Version 0 → the database did not exist; abort so this read never creates it.
+          created = true;
+          req.transaction?.abort();
+        };
+        req.onerror = () => {
+          if (created) resolve({ exists: false, version: 0, stores: {} });
+          else reject(new Error(`[rehab] e2e: cannot open ${dbName}: ${String(req.error)}`));
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const names = Array.from(db.objectStoreNames);
+          const out: DbDump = { exists: true, version: db.version, stores: {} };
+          if (names.length === 0) {
+            db.close();
+            resolve(out);
+            return;
+          }
+          const tx = db.transaction(names, 'readonly');
+          for (const s of names) {
+            const store = tx.objectStore(s);
+            const keys = store.getAllKeys();
+            const values = store.getAll();
+            tx.addEventListener('complete', () => {
+              out.stores[s] = { keys: keys.result, values: values.result as unknown[] };
+            });
+          }
+          tx.oncomplete = () => {
+            db.close();
+            // Listeners above ran before this handler (registration order), so every store is filled in.
+            resolve(out);
+          };
+          tx.onerror = () => {
+            db.close();
+            reject(new Error(`[rehab] e2e: cannot read ${dbName}: ${String(tx.error)}`));
+          };
+        };
+      }),
+    name,
+  );
+}
+
+function recordOf(dump: DbDump, store: string, key: unknown): unknown {
+  const s = dump.stores[store];
+  if (s === undefined) return undefined;
+  const i = s.keys.findIndex((k) => JSON.stringify(k) === JSON.stringify(key));
+  return i < 0 ? undefined : s.values[i];
+}
+
+function quarantineOf(dump: DbDump): QuarantineEntry[] {
+  return (dump.stores['quarantine']?.values ?? []) as QuarantineEntry[];
+}
+
+/** Opens the player app (normal mode on the dev server) until it has created the player database, then adds a sentinel record. */
+async function seedPlayerDb(page: Page): Promise<void> {
+  await page.goto(DEV_URL + '/');
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async (n) => (await indexedDB.databases()).some((d) => d.name === n), PLAYER_DB),
+      { message: 'precondition: the player app creates its database' },
+    )
+    .toBe(true);
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(n);
+        req.onerror = () => {
+          reject(new Error(`[rehab] e2e: cannot open ${n}`));
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('quarantine', 'readwrite');
+          tx.objectStore('quarantine').put({
+            store: 'app',
+            key: 'e2e-sentinel',
+            raw: { v: 1, key: 'e2e-sentinel' },
+            reason: 'invalid',
+            at: '2026-01-01T00:00:00.000Z',
+          });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            db.close();
+            reject(new Error(`[rehab] e2e: cannot write ${n}`));
+          };
+        };
+      }),
+    PLAYER_DB,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The notice as the player sees it.
+
+/** The banner of one notice kind: its text, its icon and its dismiss button together. */
+function noticeBanner(page: Page, kind: NoticeKind): Locator {
+  return page
+    .locator('div, section, aside, [role]')
+    .filter({ hasText: NOTICE_TEXT[kind] })
+    .filter({ has: page.getByRole('button', { name: NOTICE_DISMISS, exact: true }) })
+    .last();
+}
+
+async function expectNoticeShown(page: Page, kind: NoticeKind): Promise<void> {
+  await expect(page.getByText(NOTICE_TEXT[kind]), `AC-10: the ${kind} notice text is visible`).toBeVisible();
+  const banner = noticeBanner(page, kind);
+  await expect(banner, `AC-10: the ${kind} notice has its own dismiss control`).toBeVisible();
+  await expect(
+    banner.getByRole('img', { name: NOTICE_ICON, exact: true }),
+    `AC-10: the ${kind} notice has an icon named «${NOTICE_ICON}»`,
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await state(page)).notices.visible, { message: `AC-10: ${kind} is a visible notice` })
+    .toContain(kind);
+}
+
+async function dismissNotice(page: Page, kind: NoticeKind): Promise<void> {
+  await noticeBanner(page, kind).getByRole('button', { name: NOTICE_DISMISS, exact: true }).click();
+  await expectNoticeHidden(page, kind, 'after dismiss');
+  expect((await state(page)).notices.dismissed, `AC-10: ${kind} is recorded as dismissed`).toContain(kind);
+}
+
+async function expectNoticeHidden(page: Page, kind: NoticeKind, when: string): Promise<void> {
+  await expect(page.getByText(NOTICE_TEXT[kind]), `AC-10: the ${kind} notice is hidden ${when}`).toHaveCount(
+    0,
+  );
+  expect((await state(page)).notices.visible, `AC-10: ${kind} is not visible ${when}`).not.toContain(kind);
+}
+
+/** Makes a saved pult record with real progress, so there is something to corrupt. */
+async function savePultProgress(page: Page): Promise<void> {
+  await openTask(page, 'pult');
+  await startTask(page);
+  await steps(page, 1);
+  await toStation(page);
+  await whenIdle(page);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+test.describe('storage failure notices and safe recovery', () => {
+  test('AC-10: a failed save shows a notice with icon and text, keeps playing, and stays dismissed in the session', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await openTask(page, 'plata');
+    await startTask(page);
+    await steps(page, 1);
+    await whenIdle(page);
+    expect((await state(page)).notices.visible, 'precondition: no notice before the failure').toEqual([]);
+
+    await simulateStorageFailure(page, 'write');
+    await steps(page, 1);
+    await whenIdle(page);
+
+    await expectNoticeShown(page, 'write-failed');
+    expect((await state(page)).task?.progress.done, 'AC-10: in-memory progress is kept').toBe(2);
+
+    await dismissNotice(page, 'write-failed');
+
+    // More failing saves in the same session: the notice does not come back.
+    await steps(page, 1);
+    await whenIdle(page);
+    await expectNoticeHidden(page, 'write-failed', 'after another failed save in the same session');
+    expect((await state(page)).task?.progress.done, 'AC-10: play goes on after the failure').toBe(3);
+
+    await toStation(page);
+    await whenIdle(page);
+    await expectNoticeHidden(page, 'write-failed', 'after leaving the task');
+    await expectAppUsable(page, 'pult');
+
+    await simulateStorageFailure(page, 'none');
+  });
+
+  test('AC-10: an invalid saved record shows the read notice after reload and is kept aside, not deleted', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await savePultProgress(page);
+    await corruptSavedData(page, 'invalid-record', 'pult');
+    const corrupted = recordOf(await dumpDb(page, SIM_DB), 'games', 'pult');
+    expect(corrupted, 'precondition: the corrupted pult record is in the sim DB').toBeDefined();
+
+    await reload(page);
+
+    await expectNoticeShown(page, 'read-failed');
+    const after = await state(page);
+    expect(after.storage.db, 'AC-10: test mode uses the sim database').toBe(SIM_DB);
+    expect(
+      after.storage.quarantined,
+      'AC-10: the unreadable record is counted as quarantined',
+    ).toBeGreaterThan(0);
+    const dump = await dumpDb(page, SIM_DB);
+    const copy = quarantineOf(dump).find((q) => q.store === 'games' && q.key === 'pult');
+    expect(copy, 'AC-10: a quarantine copy of the pult record exists').toBeDefined();
+    expect(copy?.raw, 'AC-10: the quarantine copy is the original raw record, unchanged').toEqual(corrupted);
+    expect(copy?.reason, 'AC-10: the quarantine reason names an invalid record').toBe('invalid');
+
+    await dismissNotice(page, 'read-failed');
+    await expectAppUsable(page, 'plata');
+    await expectNoticeHidden(page, 'read-failed', 'after navigating in the same session');
+
+    // The game with the bad record is playable again from defaults.
+    await openTask(page, 'pult');
+    await startOrResume(page);
+    await steps(page, 1);
+    await toStation(page);
+    await whenIdle(page);
+    await expectNoticeHidden(page, 'read-failed', 'after playing on in the same session');
+    expect(
+      quarantineOf(await dumpDb(page, SIM_DB)).some((q) => q.store === 'games' && q.key === 'pult'),
+      'AC-10: the quarantine copy is still there after further play',
+    ).toBe(true);
+  });
+
+  test('AC-10: a saved record from a newer version shows the version notice and is never overwritten in the session', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await savePultProgress(page);
+    await corruptSavedData(page, 'future-record-version', 'pult');
+    const original = recordOf(await dumpDb(page, SIM_DB), 'games', 'pult');
+    expect(original, 'precondition: the newer-version pult record is in the sim DB').toBeDefined();
+
+    await reload(page);
+
+    await expectNoticeShown(page, 'unsupported-version');
+    expect(
+      quarantineOf(await dumpDb(page, SIM_DB)).some(
+        (q) => q.store === 'games' && q.key === 'pult' && JSON.stringify(q.raw) === JSON.stringify(original),
+      ),
+      'AC-10: a quarantine copy of the newer-version record exists',
+    ).toBe(true);
+
+    await dismissNotice(page, 'unsupported-version');
+
+    // Play the same game: its record must stay exactly as it was (suspended for the session).
+    await openTask(page, 'pult');
+    await startOrResume(page);
+    await steps(page, 1);
+    await toStation(page);
+    await whenIdle(page);
+    await expectNoticeHidden(page, 'unsupported-version', 'after playing on in the same session');
+    expect(
+      recordOf(await dumpDb(page, SIM_DB), 'games', 'pult'),
+      'AC-10: the newer-version record is not overwritten or deleted',
+    ).toEqual(original);
+    await expectAppUsable(page, 'plata');
+  });
+
+  test('AC-10: a database from a newer version shows the version notice, runs from memory and leaves the database untouched', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await savePultProgress(page);
+    await corruptSavedData(page, 'future-db-version');
+    const before = await dumpDb(page, SIM_DB);
+    expect(before.version, 'precondition: the sim DB is at a newer version').toBeGreaterThan(1);
+    expect(
+      recordOf(before, 'games', 'pult'),
+      'precondition: the saved pult record is still there',
+    ).toBeDefined();
+
+    await reload(page);
+
+    await expectNoticeShown(page, 'unsupported-version');
+    expect((await state(page)).storage.backend, 'AC-10: the app runs on the memory store').toBe('memory');
+
+    await dismissNotice(page, 'unsupported-version');
+    await openTask(page, 'plata');
+    await startOrResume(page);
+    await steps(page, 1);
+    await toStation(page);
+    await whenIdle(page);
+    await expectNoticeHidden(page, 'unsupported-version', 'after playing on in the same session');
+    await expectAppUsable(page, 'pult');
+
+    expect(await dumpDb(page, SIM_DB), 'AC-10: the newer-version database is not changed or deleted').toEqual(
+      before,
+    );
+  });
+
+  test('AC-10: reset() and corruptSavedData() never touch the player database', async ({ page }) => {
+    await seedPlayerDb(page);
+    await openFreshStation(page);
+    const before = await dumpDb(page, PLAYER_DB);
+    expect(before.exists, 'precondition: the player database exists').toBe(true);
+    expect(
+      quarantineOf(before).some((q) => q.key === 'e2e-sentinel'),
+      'precondition: the sentinel record is in the player DB',
+    ).toBe(true);
+
+    await savePultProgress(page);
+    for (const kind of ['invalid-record', 'future-record-version', 'future-db-version'] as const) {
+      await resetSim(page);
+      await savePultProgress(page);
+      await corruptSavedData(page, kind, kind === 'future-db-version' ? undefined : 'pult');
+      expect(
+        await dumpDb(page, PLAYER_DB),
+        `AC-10: corruptSavedData('${kind}') leaves the player DB as it was`,
+      ).toEqual(before);
+      await reload(page);
+    }
+    await resetSim(page);
+    await whenIdle(page);
+
+    expect(await dumpDb(page, PLAYER_DB), 'AC-10: reset() leaves the player DB as it was').toEqual(before);
+  });
+});

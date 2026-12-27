@@ -1,0 +1,35 @@
+/*
+ * Storage notice (AC-10, AC-13): icon, text and dismiss in one row that wraps at narrow widths and at 200% text (rem only).
+ * Sits above the current screen inside the app shell; the warning colour is backed by the icon and the text.
+ */
+.banner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-warning);
+}
+
+.text {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-text);
+}
+
+.dismiss {
+  flex: none;
+}

@@ -2,7 +2,8 @@
 // import guarded by `import.meta.env.DEV` and `?input=sim`, so none of this is in the production bundle.
 // It supplies the sim-mode wiring: the SimInputSource, the test-only check module, the sim data store and `window.__rehabTest`.
 // The sim store is the IndexedDB `kosmichna-maisternia-sim` (data-model.md "Databases"); `reset()` deletes that database and opens
-// it again empty. The player database is never opened here.
+// it again empty. The player database is never opened here. `simulateStorageFailure('write')` makes every store write fail until
+// `'none'`; `corruptSavedData` may close the app's sim connection first (contracts/rehab-test-api.md).
 import { useLayoutEffect } from 'react';
 
 import { useApp, type FrameModules } from '../app/AppProvider';
@@ -64,18 +65,30 @@ async function createResettableStore(): Promise<{
   store: RecordStore;
   notice: () => OpenedStore['notice'];
   clear: () => Promise<void>;
+  setFailWrites: (on: boolean) => void;
+  closeConnection: () => void;
 }> {
   const name = dbNameFor('sim');
   let inner = await openRecordStore(name, idbFactory());
+  let failWrites = false;
   return {
     store: {
       get kind() {
         return inner.store.kind;
       },
-      write: (puts) => inner.store.write(puts),
+      write: (puts) =>
+        failWrites
+          ? Promise.reject(new Error('simulated storage failure: transaction aborted'))
+          : inner.store.write(puts),
       getAll: (store) => inner.store.getAll(store),
     },
     notice: () => inner.notice,
+    setFailWrites: (on) => {
+      failWrites = on;
+    },
+    closeConnection: () => {
+      inner.close();
+    },
     clear: async () => {
       inner.close();
       const factory = idbFactory();
@@ -86,7 +99,7 @@ async function createResettableStore(): Promise<{
 }
 
 export async function installTestMode({ remount }: TestModeOptions): Promise<TestMode> {
-  const { store, notice, clear } = await createResettableStore();
+  const { store, notice, clear, setFailWrites, closeConnection } = await createResettableStore();
   const source = createSimInputSource();
   const modules: Modules = { check: lifecycleStep(checkModule) };
   const frameModules: FrameModules = { check: toFrameModule(checkModule) };
@@ -97,6 +110,7 @@ export async function installTestMode({ remount }: TestModeOptions): Promise<Tes
     connection,
     source,
     modules,
+    storage: { factory: idbFactory, setFailWrites, closeConnection },
     resetApp: async () => {
       await clear();
       await new Promise<void>((resolve) => {
