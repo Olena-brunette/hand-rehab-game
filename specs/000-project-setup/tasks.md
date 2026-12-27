@@ -70,14 +70,14 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   check: `npx vitest run src/platform/ids` (expected FAIL)
 - [x] T-017 Implementation: `crypto.getRandomValues`-based ids and seed, plus the `[rehab]` logger — files: src/platform/ids.ts,
   src/platform/seed.ts, src/platform/log.ts — AC: AC-6, AC-8 — check: `npx vitest run src/platform` PASS; `npm run check` green
-- [ ] T-018 Test: the full lifecycle table of contracts/game-module.md: OPEN, START, INPUT → COMPLETE once, PAUSE (player, hidden,
+- [x] T-018 Test: the full lifecycle table of contracts/game-module.md: OPEN, START, INPUT → COMPLETE once, PAUSE (player, hidden,
   input-lost), RESUME keeps taskState, REPEAT_REQUEST/REPEAT_CONFIRMED, REPEAT after completion (same level and seed, new taskId),
   NEXT_LEVEL ×5 → +1 and one history op, LEAVE from every state (`active`/`paused` → interrupted with no history and progress kept;
   `ready`/`interrupted`/`completed` unchanged with no write), NAV_BACK ≡ LEAVE, RESET_CONFIRMED twice with the same token → one effect with
   other games untouched and a new seed, DIALOG_CANCEL from every cancel path, RESTORE active → paused, stale events → same object and no
   PersistOps — files: src/domain/lifecycle.test.ts — AC: AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-16 — check: `npx vitest run
   src/domain/lifecycle` (expected FAIL)
-- [ ] T-019 Implementation: the pure lifecycle machine, the PersistOps derivation and the seeded deterministic PRNG — files:
+- [x] T-019 Implementation: the pure lifecycle machine, the PersistOps derivation and the seeded deterministic PRNG — files:
   src/domain/lifecycle.ts, src/domain/persist-ops.ts, src/domain/rng.ts — AC: AC-4, AC-5, AC-6, AC-7, AC-8, AC-16 — check: `npx vitest
   run src/domain` PASS; `npm run check` green
 - [ ] T-020 Test: the check module passes `assertGeneratorContract(module, { seeds: 1000, levels: [1,2,10,100], settingsSamples: [{}] })`;
