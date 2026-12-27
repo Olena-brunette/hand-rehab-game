@@ -123,7 +123,7 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   `reset`, `openCheckTask`, `input`, `completeTask`, `loseTracking`, `restoreTracking` (the storage methods come in T-077) — files:
   src/test-mode/install.ts, src/test-mode/rehab-test-api.ts — AC: AC-14 — check: `npm run check` green; dev server `/?input=sim` →
   `typeof __rehabTest.getState === 'function'`
-- [ ] T-034 Implementation: base e2e fixtures: a network guard that fails on any non-localhost request, sim helpers (`openSim`,
+- [x] T-034 Implementation: base e2e fixtures: a network guard that fails on any non-localhost request, sim helpers (`openSim`,
   `state()`, `whenIdle`), the viewport list, and an axe helper with tags wcag2a/2aa/21a/21aa/22aa — files: e2e/fixtures.ts — AC: AC-12,
   AC-13, AC-14 (infrastructure) — check: `npm run typecheck && npx playwright test --list` exit 0
 
