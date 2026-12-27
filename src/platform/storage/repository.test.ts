@@ -1,10 +1,13 @@
 // AC-6: a completion is one atomic store write (history put + game save); repeated completions of one task id store one entry.
 // AC-9: PersistOps are applied in order through a serial queue; `whenIdle` resolves only after pending writes; saved records load back.
+// AC-9/AC-10 (IndexedDB, fake-indexeddb): saved records survive a reopen; a write abort is reported (write-failed) and the queue goes on;
+// an open failure falls back to the memory store (storage-unavailable); a database at a newer version (VersionError) falls back to
+// the memory store (unsupported-version) and is left untouched.
 import { describe, expect, test } from 'vitest';
 
 import type { HistoryEntry, PersistOp, StoredGameRecord } from '../../domain/persist-ops';
 import { createMemoryStore } from './memory-store';
-import { createRepository, type RecordStore, type StorePut } from './repository';
+import { createRepository, openRecordStore, type RecordStore, type StorePut } from './repository';
 
 const AT = '2026-12-27T10:00:00.000Z';
 
@@ -158,5 +161,126 @@ describe('createRepository', () => {
     repo.enqueue([complete('t-1')]);
     await repo.whenIdle();
     expect((await repo.load()).history).toEqual([history('t-1')]);
+  });
+});
+
+let dbCounter = 0;
+const dbName = () => `repo-test-${String(++dbCounter)}-${String(Date.now())}`;
+
+/** Opens `name` at `version` without the app schema, puts `value` into a new store `legacy`, and closes it. */
+function precreate(name: string, version: number, value: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, version);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('legacy', { keyPath: 'key' }).put(value);
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error('open failed'));
+    };
+  });
+}
+
+/** Opens `name` at its current version and returns its version and the contents of `legacy`. */
+function inspect(name: string): Promise<{ version: number; stores: string[]; legacy: unknown[] }> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(name);
+    request.onsuccess = () => {
+      const db = request.result;
+      const stores = [...db.objectStoreNames];
+      const read = db.transaction('legacy', 'readonly').objectStore('legacy').getAll();
+      read.onsuccess = () => {
+        db.close();
+        resolve({ version: db.version, stores, legacy: read.result });
+      };
+      read.onerror = () => {
+        reject(read.error ?? new Error('read failed'));
+      };
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error('open failed'));
+    };
+  });
+}
+
+describe('openRecordStore', () => {
+  test('AC-9: an IndexedDB repository loads the saved records after the database is reopened', async () => {
+    const name = dbName();
+    const opened = await openRecordStore(name, indexedDB);
+    expect(opened.notice).toBeNull();
+    expect(opened.store.kind).toBe('indexeddb');
+    const repo = createRepository(opened.store);
+    expect(repo.backend).toBe('indexeddb');
+    repo.enqueue([putGame(1), complete('t-1'), putGame(2)]);
+    await repo.whenIdle();
+    opened.close();
+
+    const reopened = await openRecordStore(name, indexedDB);
+    expect(reopened.notice).toBeNull();
+    const loaded = await createRepository(reopened.store).load();
+    expect(loaded.games).toEqual([record(2)]);
+    expect(loaded.history).toEqual([history('t-1')]);
+    expect(loaded.app).toEqual([]);
+    reopened.close();
+  });
+
+  test('AC-10: a write abort is reported as write-failed, saved data is kept and the next write lands', async () => {
+    const opened = await openRecordStore(dbName(), indexedDB);
+    const failures: Array<{ error: unknown; op: PersistOp }> = [];
+    const repo = createRepository(opened.store, { onError: (error, op) => failures.push({ error, op }) });
+    repo.enqueue([putGame(1)]);
+    await repo.whenIdle();
+    const bad: PersistOp = {
+      type: 'completeTask',
+      record: { ...record(2), settings: { fn: () => 1 } },
+      history: history('t-2'),
+    };
+    repo.enqueue([bad, putGame(3)]);
+    await repo.whenIdle();
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.op).toBe(bad);
+    const loaded = await repo.load();
+    expect(loaded.games).toEqual([record(3)]);
+    expect(loaded.history).toEqual([]);
+    opened.close();
+  });
+
+  test('AC-10: an open failure falls back to the memory store with storage-unavailable', async () => {
+    const throwing = {
+      open: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    } as unknown as IDBFactory;
+    const opened = await openRecordStore(dbName(), throwing);
+    expect(opened.notice).toBe('storage-unavailable');
+    expect(opened.store.kind).toBe('memory');
+    const repo = createRepository(opened.store);
+    repo.enqueue([putGame(2)]);
+    await repo.whenIdle();
+    expect((await repo.load()).games).toEqual([record(2)]);
+    opened.close();
+  });
+
+  test('AC-10: no IndexedDB at all falls back to the memory store with storage-unavailable', async () => {
+    const opened = await openRecordStore(dbName(), undefined);
+    expect(opened.notice).toBe('storage-unavailable');
+    expect(opened.store.kind).toBe('memory');
+  });
+
+  test('AC-10: a database pre-created at version 2 → memory store, unsupported-version, database untouched', async () => {
+    const name = dbName();
+    const original = { key: 'k', note: 'from a newer app' };
+    await precreate(name, 2, original);
+    const opened = await openRecordStore(name, indexedDB);
+    expect(opened.notice).toBe('unsupported-version');
+    expect(opened.store.kind).toBe('memory');
+    const repo = createRepository(opened.store);
+    repo.enqueue([putGame(1)]);
+    await repo.whenIdle();
+    opened.close();
+    expect(await inspect(name)).toEqual({ version: 2, stores: ['legacy'], legacy: [original] });
   });
 });

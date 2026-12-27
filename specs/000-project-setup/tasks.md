@@ -225,12 +225,12 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
 Slice check: `npm run build && npx playwright test e2e/persistence.spec.ts e2e/storage-failure.spec.ts` is green;
 `npx vitest run src/platform/storage` is green.
 
-- [ ] T-070 [US3] Test unit (fake-indexeddb): schema v1 creates 4 stores + the `byGame` index; save → reopen → same records; COMPLETE
+- [x] T-070 [US3] Test unit (fake-indexeddb): schema v1 creates 4 stores + the `byGame` index; save → reopen → same records; COMPLETE
   writes history + game in one atomic tx and is idempotent by id; a write abort → `write-failed` notice with in-memory state kept; an
   open failure → memory store + `storage-unavailable`; a DB pre-created at version 2 → `VersionError` → memory + `unsupported-version`,
   DB untouched — files: src/platform/storage/idb.test.ts, src/platform/storage/repository.test.ts — AC: AC-6, AC-9, AC-10 — check: `npx
   vitest run src/platform/storage` (expected FAIL)
-- [ ] T-071 [US3] Implementation: own IndexedDB wrapper, schema v1 with `upgrades` and `migrateRecord`, repository on IDB with fallback to
+- [x] T-071 [US3] Implementation: own IndexedDB wrapper, schema v1 with `upgrades` and `migrateRecord`, repository on IDB with fallback to
   the memory store — files: src/platform/storage/schema.ts, src/platform/storage/idb.ts, src/platform/storage/repository.ts — AC: AC-6,
   AC-9, AC-10 — check: `npx vitest run src/platform/storage` PASS; `npm run check` green
 - [ ] T-072 [US3] Test unit: record validation (GameRecord, ActiveTask restore rule via the module guards, HistoryEntry, AppRecord, `v > 1`

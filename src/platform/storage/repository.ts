@@ -1,9 +1,13 @@
 // The repository applies PersistOps (plan "Architecture") one at a time through a serial queue to a `RecordStore`
-// (the memory store now, IndexedDB in T-071). A completion is one store write, so history and game land atomically (AC-6).
+// (IndexedDB, or the memory store when IndexedDB cannot be used: `openRecordStore`). A completion is one store write, so history and game land atomically (AC-6).
 // A failed write is reported through `onError` and the queue moves on; `whenIdle` resolves once every pending write has
 // committed or failed (contracts/rehab-test-api.md `whenIdle`). Saved records load back for HYDRATE (AC-9).
+import type { NoticeKind } from '../../domain/app-state';
 import type { PersistOp } from '../../domain/persist-ops';
 import { warn } from '../log';
+import { createIdbStore, openDb } from './idb';
+import { createMemoryStore } from './memory-store';
+import { DB_VERSION, upgrades } from './schema';
 
 export type StoreName = 'games' | 'history' | 'app';
 
@@ -91,4 +95,49 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
       return { games, history, app };
     },
   };
+}
+
+/** The backend for a session and the notice to show when it is not IndexedDB (data-model.md "Notices"). */
+export interface OpenedStore {
+  readonly store: RecordStore;
+  readonly notice: Extract<NoticeKind, 'storage-unavailable' | 'unsupported-version'> | null;
+  /** Closes the database connection, if any. */
+  close(): void;
+}
+
+function isVersionError(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === 'VersionError';
+}
+
+/**
+ * Opens the database `name` at schema v1. No IndexedDB or a failing open → memory store + `storage-unavailable`; a database at a
+ * newer version (`VersionError`) → memory store + `unsupported-version`, the database itself is never written or deleted (AC-10).
+ */
+export async function openRecordStore(name: string, factory: IDBFactory | undefined): Promise<OpenedStore> {
+  const memory = (notice: OpenedStore['notice']): OpenedStore => ({
+    store: createMemoryStore(),
+    notice,
+    close: () => undefined,
+  });
+  if (factory === undefined) {
+    warn('storage: IndexedDB unavailable, using memory');
+    return memory('storage-unavailable');
+  }
+  try {
+    const db = await openDb(factory, name, DB_VERSION, upgrades);
+    return {
+      store: createIdbStore(db),
+      notice: null,
+      close: () => {
+        db.close();
+      },
+    };
+  } catch (error) {
+    if (isVersionError(error)) {
+      warn('storage: database version is newer than this app, using memory');
+      return memory('unsupported-version');
+    }
+    warn('storage: IndexedDB open failed, using memory');
+    return memory('storage-unavailable');
+  }
 }
