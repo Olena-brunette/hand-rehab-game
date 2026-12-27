@@ -174,11 +174,11 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
   controls in contract order for both layouts — files: src/view/frame/GameFrame.tsx, src/view/frame/FrameControls.tsx,
   src/view/frame/GameFrame.module.css — AC: AC-4, AC-6 — check: `npm run build && npx playwright test e2e/frame.spec.ts` PASS; `npm run
   check` green
-- [ ] T-052 [US2] Test e2e: one click on pause from `active` → pause screen; «Продовжити», «Назад» and «Почати з першого рівня» each act
+- [x] T-052 [US2] Test e2e: one click on pause from `active` → pause screen; «Продовжити», «Назад» and «Почати з першого рівня» each act
   in one activation, by click and by keyboard; pause-screen frame metrics at 390×844 (header 60 px with «Назад», footer ≤ 112 px with row 1
   «Продовжити» and row 2 reset group + «До станції») and at 844×390 (same controls in the 240 px control column, in contract order) —
   files: e2e/frame.spec.ts — AC: AC-16, AC-4 (pinned metrics) — check: `npm run build && npx playwright test e2e/frame.spec.ts` (expected FAIL on the new cases)
-- [ ] T-053 [US2] Implementation: `PauseScreen` (heading «Пауза»; stacked: «Назад» in the 60 px header, footer row 1 «Продовжити», row 2
+- [x] T-053 [US2] Implementation: `PauseScreen` (heading «Пауза»; stacked: «Назад» in the 60 px header, footer row 1 «Продовжити», row 2
   «Почати з першого рівня» in its outlined container + «До станції»; two columns: the same controls in the control column per the pinned
   metrics) — files: src/view/frame/PauseScreen.tsx, src/view/frame/GameFrame.module.css — AC: AC-16, AC-4 — check: `npm run build && npx
   playwright test e2e/frame.spec.ts` PASS; `npm run check` green

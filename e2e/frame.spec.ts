@@ -23,6 +23,8 @@ const PAUSE = 'Пауза';
 const REPEAT = 'Повторити';
 const NEXT_LEVEL = 'Наступний рівень';
 const RESET = 'Почати з першого рівня';
+const RESUME = 'Продовжити';
+const PAUSE_HEADING = 'Пауза';
 const REMINDER_CLOSE = 'Зрозуміло';
 const MODE_NAME = 'Перевірочне завдання';
 const TASK_TEXT = 'Тестове завдання: зроби 3 кроки';
@@ -154,7 +156,7 @@ interface FrameMetrics {
   fieldColumn: Box | null;
 }
 
-const LABELS = [BACK, TO_STATION, START, PAUSE, REPEAT, NEXT_LEVEL, RESET, STEP];
+const LABELS = [BACK, TO_STATION, START, PAUSE, REPEAT, NEXT_LEVEL, RESET, STEP, RESUME];
 
 async function measure(page: Page): Promise<FrameMetrics> {
   return page.evaluate(
@@ -775,4 +777,232 @@ test.describe('common game frame (check task)', () => {
       );
     });
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Pause screen (T-052; spec AC-16, AC-4; contracts/game-module.md "Frame controls by state" row `paused`, "Frame layout",
+// "Pinned frame metrics" pause-screen composition; plan v3 "AC traceability" row AC-16).
+
+type Activation = 'click' | 'Enter' | 'Space';
+const ACTIVATIONS: readonly Activation[] = ['click', 'Enter', 'Space'];
+
+/** One activation of a control: a pointer click, or keyboard focus on it plus one key press. */
+async function activate(page: Page, name: string, how: Activation): Promise<void> {
+  const target = button(page, name);
+  if (how === 'click') {
+    await target.click();
+    return;
+  }
+  await target.focus();
+  await page.keyboard.press(how);
+}
+
+function pauseHeading(page: Page) {
+  return page.getByRole('heading', { name: PAUSE_HEADING, exact: true });
+}
+
+/** From a fresh `active` task, one activation of pause → the pause screen. */
+async function toPauseScreen(page: Page, how: Activation = 'click'): Promise<void> {
+  await openIn(page, 'active');
+  await activate(page, PAUSE, how);
+  await waitLifecycle(page, 'paused', `AC-16: one «${PAUSE}» activation (${how}) pauses the task`);
+  await expect(
+    pauseHeading(page),
+    `AC-16: the pause screen shows the heading «${PAUSE_HEADING}»`,
+  ).toBeVisible();
+}
+
+test.describe('pause screen (check task)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(STACKED);
+  });
+
+  for (const how of ACTIVATIONS) {
+    test(`AC-16: one «${PAUSE}» activation (${how}) from an active task opens the pause screen with resume, «${BACK}» and «${RESET}»`, async ({
+      page,
+    }) => {
+      await toPauseScreen(page, how);
+      const s = await state(page);
+      expect(s.screen, 'AC-16: the pause screen is part of the game frame').toEqual({
+        name: 'game',
+        gameId: 'plata',
+      });
+      expect(s.reminderOpen, 'AC-5: the reminder is shown on pause').toBe(true);
+
+      for (const name of [RESUME, BACK, RESET, TO_STATION]) {
+        const b = button(page, name);
+        await expect(b, `AC-16: one «${name}» on the pause screen`).toHaveCount(1);
+        await expect(b, `AC-16: «${name}» is enabled`).toBeEnabled();
+        await expect(b, `AC-16: «${name}» is in view without scrolling`).toBeInViewport();
+      }
+      await expect(button(page, PAUSE), 'AC-16: no pause button on the pause screen').toHaveCount(0);
+
+      // Pause-screen composition (contract row `paused`): only these controls plus the reminder close button are actionable.
+      const names = await enabledButtonNames(page);
+      expect([...names].sort(), 'AC-4: the pause screen shows exactly its contract controls').toEqual(
+        [BACK, RESUME, RESET, TO_STATION, REMINDER_CLOSE].sort(),
+      );
+    });
+  }
+
+  type PauseCheck = (before: RehabTestState, after: RehabTestState) => void;
+  const PAUSE_ACTIONS: Record<string, PauseCheck> = {
+    [RESUME]: (b, a) => {
+      expect(a.screen.name, `AC-16: «${RESUME}» stays in the game`).toBe('game');
+      expect(a.task?.lifecycle, `AC-16: «${RESUME}» resumes the task`).toBe('active');
+      expect(a.task?.taskId, 'AC-16: the same task resumes').toBe(b.task?.taskId);
+      expect(a.task?.progress, 'AC-16: in-task progress is kept on resume').toEqual(b.task?.progress);
+    },
+    [BACK]: (b, a) => {
+      expect(a.screen.name, `AC-16: «${BACK}» returns to the station`).toBe('station');
+      expect(a.games.plata.lifecycle, `AC-16: the task is interrupted after «${BACK}»`).toBe('interrupted');
+      expect(a.games.plata.historyCount, 'AC-16: leaving records no history').toBe(
+        b.games.plata.historyCount,
+      );
+    },
+    [RESET]: (_b, a) => {
+      expect(a.dialog, `AC-16: «${RESET}» asks for confirmation`).toEqual({
+        kind: 'reset-confirm',
+        gameId: 'plata',
+      });
+    },
+  };
+
+  for (const [name, check] of Object.entries(PAUSE_ACTIONS)) {
+    for (const how of ACTIVATIONS) {
+      test(`AC-16: on the pause screen «${name}» acts in one activation (${how}) with the reminder open`, async ({
+        page,
+      }) => {
+        await toPauseScreen(page);
+        const before = await state(page);
+        expect(before.reminderOpen, 'AC-16: the reminder is open while acting').toBe(true);
+        await activate(page, name, how);
+        await whenIdle(page);
+        await expect
+          .poll(
+            async () => {
+              try {
+                check(before, await state(page));
+                return true;
+              } catch {
+                return false;
+              }
+            },
+            { message: `AC-16: «${name}» (${how}) performs its action in one activation` },
+          )
+          .toBe(true);
+        check(before, await state(page));
+      });
+    }
+  }
+
+  test('AC-4: pinned pause-screen metrics at 390×844 (stacked)', async ({ page }) => {
+    await toPauseScreen(page);
+    const m = await measure(page);
+
+    const header = present(m.header, `AC-4: «${BACK}» is in a header row`);
+    expectPx(header.height, 60, 'AC-4: pause-screen header height');
+    expect(header.contains, `AC-4: the pause-screen header holds «${BACK}» only`).toEqual([BACK]);
+    const progress = present(m.progress, 'AC-4: progress text is shown on the pause screen');
+    expect(inside(progress, header), 'AC-4: progress text is inside the header box').toBe(true);
+
+    const footer = present(m.footer, `AC-4: «${TO_STATION}» is in a footer`);
+    expect(footer.clientHeight, 'AC-4: footer clientHeight ≤ 112 px (max 2 rows)').toBeLessThanOrEqual(112);
+    expect(
+      [...footer.contains].sort(),
+      'AC-4: pause-screen footer holds «Продовжити», reset and «До станції»',
+    ).toEqual([RESUME, RESET, TO_STATION].sort());
+
+    const resume = present(m.buttons[RESUME], `AC-4: «${RESUME}» box`);
+    const st = present(m.buttons[TO_STATION], `AC-4: «${TO_STATION}» box`);
+    expect(resume.bottom, `AC-4: «${RESUME}» is on footer row 1, above row 2`).toBeLessThanOrEqual(
+      st.top + TOLERANCE,
+    );
+    expectPx(st.right, footer.contentRight, `AC-4: «${TO_STATION}» is at the end of footer row 2`);
+    const group = present(m.resetGroup, 'AC-4: reset group on the pause screen');
+    expect(group.isRowContainer, `AC-4: «${RESET}» has its own container`).toBe(false);
+    expect(group.buttonCount, `AC-4: the reset container holds only «${RESET}»`).toBe(1);
+    expect(group.outlined, 'AC-4: the reset container is outlined').toBe(true);
+    expectPx(group.left, footer.contentLeft, 'AC-4: reset group is at the start of footer row 2');
+    expectPx(
+      (group.top + group.bottom) / 2,
+      (st.top + st.bottom) / 2,
+      `AC-4: reset group shares row 2 with «${TO_STATION}»`,
+    );
+    expect(st.left - group.right, `AC-4: reset group ≥ 16 px from «${TO_STATION}»`).toBeGreaterThanOrEqual(
+      16 - TOLERANCE,
+    );
+
+    for (const label of [BACK, RESUME, RESET, TO_STATION]) {
+      expectPx(m.buttons[label]?.height, 44, `AC-4: service button «${label}» height`);
+    }
+    const headingBox = present(await pauseHeading(page).boundingBox(), 'AC-16: pause heading box');
+    expect(headingBox.y, 'AC-4: the pause heading is in the middle, below the header').toBeGreaterThanOrEqual(
+      header.bottom - TOLERANCE,
+    );
+    expect(
+      headingBox.y + headingBox.height,
+      'AC-4: the pause heading is above the footer',
+    ).toBeLessThanOrEqual(footer.top + TOLERANCE);
+  });
+
+  test('AC-4: pinned pause-screen metrics at 844×390 (two columns)', async ({ page }) => {
+    await page.setViewportSize(TWO_COLUMNS);
+    await toPauseScreen(page);
+    const m = await measure(page);
+
+    const col = present(m.controlColumn, `AC-4: control column holding «${BACK}» and «${TO_STATION}»`);
+    expectPx(col.width, 240, 'AC-4: control column width');
+    expect(col.scrollHeight, 'AC-4: the control column never scrolls').toBe(col.clientHeight);
+    const headingBox = present(await pauseHeading(page).boundingBox(), 'AC-16: pause heading box');
+    const headingInColumn = inside(
+      {
+        top: headingBox.y,
+        bottom: headingBox.y + headingBox.height,
+        left: headingBox.x,
+        right: headingBox.x + headingBox.width,
+        width: headingBox.width,
+        height: headingBox.height,
+      },
+      col,
+    );
+    expect(headingInColumn, 'AC-4: the pause heading is in the field column, not the control column').toBe(
+      false,
+    );
+    expect(m.buttons[PAUSE] ?? null, 'AC-4: no pause button on the pause screen').toBeNull();
+
+    // Items top to bottom: marker, «Назад», «Продовжити», reset group (16 px before), «До станції» at the bottom.
+    const marker = present(m.marker, `AC-4: test-mode marker «${MARKER}» is shown`);
+    expectPx(marker.top, col.top, 'AC-4: the marker is at the top of the control column');
+    const rows: Array<{ label: string; box: Box }> = [
+      { label: 'marker', box: marker },
+      { label: BACK, box: present(m.buttons[BACK], `AC-4: «${BACK}» box`) },
+      { label: RESUME, box: present(m.buttons[RESUME], `AC-4: «${RESUME}» box`) },
+      { label: 'reset group', box: present(m.resetGroup, 'AC-4: reset group on the pause screen') },
+    ];
+    for (let i = 1; i < rows.length; i++) {
+      const prev = rows[i - 1];
+      const cur = rows[i];
+      if (prev === undefined || cur === undefined) continue;
+      expect(inside(cur.box, col), `AC-4: «${cur.label}» is inside the control column`).toBe(true);
+      const expectedGap = cur.label === 'reset group' ? 16 : 8;
+      expectPx(cur.box.top - prev.box.bottom, expectedGap, `AC-4: gap «${prev.label}» → «${cur.label}»`);
+    }
+    const st = present(m.buttons[TO_STATION], `AC-4: «${TO_STATION}» box`);
+    const lastRow = rows.at(-1);
+    if (lastRow)
+      expect(st.top, `AC-4: «${TO_STATION}» is the last item`).toBeGreaterThanOrEqual(
+        lastRow.box.bottom + 8 - TOLERANCE,
+      );
+    expectPx(
+      st.bottom,
+      col.contentBottom,
+      `AC-4: «${TO_STATION}» is pushed to the bottom of the control column`,
+    );
+
+    for (const label of [BACK, RESUME, RESET, TO_STATION]) {
+      expectPx(m.buttons[label]?.height, 44, `AC-4: service button «${label}» height`);
+      await expect(button(page, label), `AC-16: «${label}» is in view without scrolling`).toBeInViewport();
+    }
+  });
 });

@@ -18,6 +18,7 @@ import { ScreenHeading } from '../components/ScreenHeading';
 import { restoreFocus, useScreenFocus } from '../focus';
 import { FrameControls, type FrameAction } from './FrameControls';
 import styles from './GameFrame.module.css';
+import { PauseScreen } from './PauseScreen';
 
 export interface FrameFieldProps {
   readonly disabled: boolean;
@@ -151,6 +152,43 @@ export function GameFrame() {
     }
   };
 
+  const titleRow = (
+    <div className={styles.titleRow}>
+      <ScreenHeading
+        ref={headingRef}
+        className={styles.title}
+        text={t(module.nameKey.key, module.nameKey.params)}
+      />
+      <span className={styles.level}>{t('frame.level', { level: task.level })}</span>
+      <span className={styles.progress}>
+        {t('frame.progress', { done: task.progress.done, total: task.progress.total })}
+      </span>
+    </div>
+  );
+  const reminder = state.reminderOpen ? (
+    <Reminder
+      onClose={() => {
+        send({ type: 'REMINDER_CLOSE' });
+      }}
+    />
+  ) : null;
+
+  if (lifecycle === 'paused') {
+    return (
+      <div className={styles.container}>
+        <PauseScreen
+          testMode={testMode}
+          titleRow={titleRow}
+          reminder={reminder}
+          onBack={() => {
+            send({ type: 'BACK' });
+          }}
+          onAction={onAction}
+        />
+      </div>
+    );
+  }
+
   const taskText = module.taskText(task);
   const field = module.renderField(task, {
     disabled: lifecycle !== 'active' || state.reminderOpen,
@@ -187,27 +225,11 @@ export function GameFrame() {
           <FrameControls lifecycle={lifecycle} onAction={onAction} />
         </div>
         <div className={styles.middle}>
-          <div className={styles.titleRow}>
-            <ScreenHeading
-              ref={headingRef}
-              className={styles.title}
-              text={t(module.nameKey.key, module.nameKey.params)}
-            />
-            <span className={styles.level}>{t('frame.level', { level: task.level })}</span>
-            <span className={styles.progress}>
-              {t('frame.progress', { done: task.progress.done, total: task.progress.total })}
-            </span>
-          </div>
+          {titleRow}
           {taskText === null ? null : <p className={styles.text}>{t(taskText.key, taskText.params)}</p>}
           {lifecycle === 'completed' ? <p className={styles.text}>{t('frame.completed')}</p> : null}
           {lifecycle === 'interrupted' ? <p className={styles.text}>{t('frame.interrupted')}</p> : null}
-          {state.reminderOpen ? (
-            <Reminder
-              onClose={() => {
-                send({ type: 'REMINDER_CLOSE' });
-              }}
-            />
-          ) : null}
+          {reminder}
           <div ref={fieldSlotRef} className={styles.fieldSlot}>
             {field}
           </div>

@@ -124,6 +124,13 @@
   line-height: var(--text-line-height);
 }
 
+/* Pause screen heading «Пауза» in the middle, under the title row (AC-16). */
+.pauseHeading {
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+  font-weight: var(--font-weight-strong);
+}
+
 .reminder {
   display: flex;
   flex-direction: column;
