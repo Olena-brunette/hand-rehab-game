@@ -295,7 +295,7 @@ Slice check: `npm run build && npx playwright test e2e/history-settings.spec.ts`
 ## Phase 8: US5 — Works on phone, tablet and desktop, for keyboard and touch (P1)
 Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.spec.ts e2e/focus.spec.ts` is green in all 3 projects.
 
-- [ ] T-100 [US5] Implementation (test infrastructure): extend the fixtures with a walker over state set S (plan "AC traceability"), a
+- [x] T-100 [US5] Implementation (test infrastructure): extend the fixtures with a walker over state set S (plan "AC traceability"), a
   target-size query (checkbox/radio = union with its label), a pairwise overlap check, a 200% root-font helper, and a focus-indicator
   contrast measurement (WCAG relative luminance against the nearest opaque background) — files: e2e/fixtures.ts — AC: AC-12, AC-13 —
   check: `npm run typecheck && npx playwright test --list` exit 0
