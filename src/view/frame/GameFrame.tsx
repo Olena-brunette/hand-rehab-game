@@ -19,6 +19,7 @@ import { restoreFocus, useScreenFocus } from '../focus';
 import { FrameControls, type FrameAction } from './FrameControls';
 import styles from './GameFrame.module.css';
 import { PauseScreen } from './PauseScreen';
+import { ReminderCard } from './ReminderCard';
 
 export interface FrameFieldProps {
   readonly disabled: boolean;
@@ -55,27 +56,12 @@ function fresh(): { taskId: string; seed: number } {
   return { taskId: newTaskId(), seed: newSeed() };
 }
 
-/** Minimal non-modal pain/fatigue reminder (AC-5); the full ReminderCard comes with T-055. */
-function Reminder({ onClose }: { readonly onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
-  return (
-    <section role="region" aria-labelledby="reminder-title" className={styles.reminder}>
-      <h2 id="reminder-title" className={styles.reminderTitle}>
-        {t('reminder.title')}
-      </h2>
-      <p className={styles.text}>{t('reminder.text')}</p>
-      <Button ref={closeRef} variant="primary" label={t('reminder.close')} onClick={onClose} />
-    </section>
-  );
-}
-
 export function GameFrame() {
   const { state, dispatch, frameModules, input, testMode } = useApp();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fieldSlotRef = useRef<HTMLDivElement>(null);
+  /** On the pause screen: the footer wrapper, so «Продовжити» is the first restore candidate. */
+  const pauseControlsRef = useRef<HTMLDivElement>(null);
   const gameId: GameId | null = state.screen.gameId;
   useScreenFocus(`game:${gameId ?? ''}`, headingRef);
 
@@ -93,7 +79,11 @@ export function GameFrame() {
     const was = reminderWasOpen.current;
     reminderWasOpen.current = state.reminderOpen;
     if (was && !state.reminderOpen)
-      restoreFocus({ opener: null, fieldSlot: fieldSlotRef.current, heading: headingRef.current });
+      restoreFocus({
+        opener: null,
+        fieldSlot: pauseControlsRef.current ?? fieldSlotRef.current,
+        heading: headingRef.current,
+      });
   }, [state.reminderOpen]);
 
   const task = gameId === null ? null : (state.games[gameId]?.activeTask ?? null);
@@ -166,7 +156,7 @@ export function GameFrame() {
     </div>
   );
   const reminder = state.reminderOpen ? (
-    <Reminder
+    <ReminderCard
       onClose={() => {
         send({ type: 'REMINDER_CLOSE' });
       }}
@@ -180,6 +170,7 @@ export function GameFrame() {
           testMode={testMode}
           titleRow={titleRow}
           reminder={reminder}
+          controlsRef={pauseControlsRef}
           onBack={() => {
             send({ type: 'BACK' });
           }}

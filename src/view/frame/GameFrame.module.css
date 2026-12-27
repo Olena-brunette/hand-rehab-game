@@ -32,6 +32,11 @@
   display: contents;
 }
 
+/* Pause screen: wrapper of the footer, a focus-restore scope only (no box of its own in either layout). */
+.pauseControls {
+  display: contents;
+}
+
 /* Test-mode marker: the shell row is T-081; on the frame it is the first item of the control column (wide only). */
 .marker {
   display: none;

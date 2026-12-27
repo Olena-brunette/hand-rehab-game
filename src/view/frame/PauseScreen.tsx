@@ -2,7 +2,7 @@
 // "Pinned frame metrics"). The game frame in `paused`: «Назад» alone in the header (no pause button), the title row and the
 // heading «Пауза» with the reminder in the scrolling middle, and the footer row 1 «Продовжити», row 2 «Почати з першого рівня»
 // in its outlined group + «До станції». In the two-column layout the same DOM stacks into the control column in contract order.
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { t } from '../../i18n/t';
 import { Button } from '../components/Button';
@@ -16,11 +16,20 @@ export interface PauseScreenProps {
   readonly titleRow: ReactNode;
   /** The reminder card, when it is open. */
   readonly reminder: ReactNode;
+  /** Wrapper of the pause controls; the frame restores focus to its first control («Продовжити») when the reminder closes. */
+  readonly controlsRef?: Ref<HTMLDivElement>;
   readonly onBack: () => void;
   readonly onAction: (action: FrameAction) => void;
 }
 
-export function PauseScreen({ testMode, titleRow, reminder, onBack, onAction }: PauseScreenProps) {
+export function PauseScreen({
+  testMode,
+  titleRow,
+  reminder,
+  controlsRef,
+  onBack,
+  onAction,
+}: PauseScreenProps) {
   return (
     <main className={styles.frame}>
       <div className={styles.controls}>
@@ -32,7 +41,9 @@ export function PauseScreen({ testMode, titleRow, reminder, onBack, onAction }: 
         <header className={styles.header}>
           <Button label={t('nav.back')} onClick={onBack} />
         </header>
-        <FrameControls lifecycle="paused" onAction={onAction} />
+        <div ref={controlsRef} className={styles.pauseControls}>
+          <FrameControls lifecycle="paused" onAction={onAction} />
+        </div>
       </div>
       <div className={styles.middle}>
         {titleRow}

@@ -182,12 +182,12 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
   «Почати з першого рівня» in its outlined container + «До станції»; two columns: the same controls in the control column per the pinned
   metrics) — files: src/view/frame/PauseScreen.tsx, src/view/frame/GameFrame.module.css — AC: AC-16, AC-4 — check: `npm run build && npx
   playwright test e2e/frame.spec.ts` PASS; `npm run check` green
-- [ ] T-054 [US2] Test e2e: the reminder appears on start and on pause; it is a named `role=region`, not a dialog; its text has no digits;
+- [x] T-054 [US2] Test e2e: the reminder appears on start and on pause; it is a named `role=region`, not a dialog; its text has no digits;
   one close button; focus moves to «Зрозуміло» on open; no Tab trap (Shift+Tab reaches «Назад», Enter → station with the task
   interrupted); its box does not intersect «Назад» or the pause controls; on close focus goes to «Зробити крок» after START and to
   «Продовжити» after PAUSE; resume keeps progress — files: e2e/reminder.spec.ts — AC: AC-5, AC-17 — check: `npm run build && npx
   playwright test e2e/reminder.spec.ts` (expected FAIL)
-- [ ] T-055 [US2] Implementation: `ReminderCard` (non-modal region in the scrolling middle, or in the field column when wide; Escape
+- [x] T-055 [US2] Implementation: `ReminderCard` (non-modal region in the scrolling middle, or in the field column when wide; Escape
   closes; field gets `disabled` while it is open) wired into GameFrame and PauseScreen with focus restore — files:
   src/view/frame/ReminderCard.tsx, src/view/frame/GameFrame.tsx, src/view/frame/PauseScreen.tsx — AC: AC-5, AC-17 — check: `npm run
   build && npx playwright test e2e/reminder.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
