@@ -265,6 +265,13 @@ export function appReducer(state: AppState, event: AppEvent, modules: Modules): 
       };
     }
 
+    case 'START': {
+      // The started game becomes the preferred «Продовжити ремонт» target (data-model.md `lastActiveGameId`, AC-2).
+      const started = delegate(state, event.gameId, event, modules);
+      if (started === state || started.app.lastActiveGameId === event.gameId) return started;
+      return { ...started, app: { ...started.app, lastActiveGameId: event.gameId } };
+    }
+
     default:
       return delegate(state, event.gameId, event, modules);
   }

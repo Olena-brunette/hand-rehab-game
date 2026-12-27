@@ -9,6 +9,7 @@ import type { AppContextValue } from '../app/AppProvider';
 import type { AppEvent, AppState, Modules, NoticeKind, ScreenName } from '../domain/app-state';
 import type { InputEvent } from '../domain/game-module';
 import { GAME_IDS, type GameId, type LifecycleState, type ModuleId } from '../domain/ids';
+import { repairOf } from '../domain/progress';
 import { t } from '../i18n/t';
 import type { SimInputSource } from '../platform/input/input-source';
 import { newSeed } from '../platform/seed';
@@ -133,17 +134,10 @@ function focusSnapshot(): RehabTestState['focus'] {
   return { role: roleOf(active), name: nameOf(active) };
 }
 
-/** A-6 (data-model.md "Derived values"): Σ over games of the best completed level; 0 is stated in words. */
-function repairOf(state: AppState): RehabTestState['repair'] {
-  const best = new Map<GameId, number>();
-  for (const entry of state.history)
-    best.set(entry.gameId, Math.max(best.get(entry.gameId) ?? 0, entry.level));
-  let points = 0;
-  for (const level of best.values()) points += level;
-  return {
-    points,
-    text: points === 0 ? t('station.repair.none') : t('station.repair.restored', { count: points }),
-  };
+/** A-6 via `domain/progress`: the points and the text the station shows. */
+function repairFor(state: AppState): RehabTestState['repair'] {
+  const { points, text } = repairOf(state);
+  return { points, text: t(text.key, text.params) };
 }
 
 function prefersReducedMotion(): boolean {
@@ -189,7 +183,7 @@ function snapshot(app: AppContextValue, modules: Modules): RehabTestState {
             progress: { done: active.progress.done, total: active.progress.total },
           },
     games,
-    repair: repairOf(state),
+    repair: repairFor(state),
     notices: { visible: [...state.notices.visible], dismissed: [...state.notices.dismissed] },
     storage: {
       db: dbNameFor('sim'),

@@ -131,10 +131,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 Slice check: `npm run build && npx playwright test e2e/station.spec.ts e2e/room.spec.ts` is green. In `/?input=sim` every room opens
 its "under repair" screen and returns.
 
-- [ ] T-040 [US1] Test: repair derivation (fresh = words, never "0%", never decreasing after reset or easing, no max or percent);
+- [x] T-040 [US1] Test: repair derivation (fresh = words, never "0%", never decreasing after reset or easing, no max or percent);
   CTA label; continue target (only `interrupted`/`paused`, `lastActiveGameId` preferred, otherwise first in station order, otherwise
   Плата) — files: src/domain/progress.test.ts — AC: AC-2 — check: `npx vitest run src/domain/progress` (expected FAIL)
-- [ ] T-041 [US1] Implementation: `progress.ts` (repair points and text key, continue target, CTA label) and its use in `app-state.ts` —
+- [x] T-041 [US1] Implementation: `progress.ts` (repair points and text key, continue target, CTA label) and its use in `app-state.ts` —
   files: src/domain/progress.ts, src/domain/app-state.ts — AC: AC-2 — check: `npx vitest run src/domain` PASS; `npm run check` green
 - [ ] T-042 [P] [US1] Implementation: room registry (5 rooms in station order, no modules in 000) and original inline SVG room icons
   (`aria-hidden`) — files: src/games/registry.ts, src/view/components/RoomIcon.tsx — AC: AC-2 — check: `npm run check` green
