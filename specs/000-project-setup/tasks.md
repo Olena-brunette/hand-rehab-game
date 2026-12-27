@@ -119,7 +119,7 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   `main.tsx` boot (mode → store → HYDRATE → render). Add a minimal `StationScreen` with only its heading, completed in T-044 — files:
   src/app/AppProvider.tsx, src/app/App.tsx, src/app/screens.tsx, src/main.tsx, src/view/screens/StationScreen.tsx — AC: AC-1 — check: `npm
   run check && npm run build` green
-- [ ] T-033 Implementation: test-mode install via dynamic import (DEV + sim only) and `window.__rehabTest` v1 with `getState`, `whenIdle`,
+- [x] T-033 Implementation: test-mode install via dynamic import (DEV + sim only) and `window.__rehabTest` v1 with `getState`, `whenIdle`,
   `reset`, `openCheckTask`, `input`, `completeTask`, `loseTracking`, `restoreTracking` (the storage methods come in T-077) — files:
   src/test-mode/install.ts, src/test-mode/rehab-test-api.ts — AC: AC-14 — check: `npm run check` green; dev server `/?input=sim` →
   `typeof __rehabTest.getState === 'function'`
