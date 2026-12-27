@@ -1,0 +1,64 @@
+/*
+ * Confirm dialog in the top layer (plan "Key mechanisms" → Dialogs; AC-8, AC-12, AC-13). The top layer is outside the app
+ * shell, so the shell's safe-area padding does not apply: the dialog keeps at least 1rem (or the safe-area inset, if larger)
+ * from every viewport edge and scrolls inside itself when the viewport is short. It stays centred within those margins.
+ * The dialog box has no padding of its own, so a click whose target is the dialog element is a backdrop click.
+ */
+.dialog {
+  --dialog-top: max(1rem, env(safe-area-inset-top));
+  --dialog-right: max(1rem, env(safe-area-inset-right));
+  --dialog-bottom: max(1rem, env(safe-area-inset-bottom));
+  --dialog-left: max(1rem, env(safe-area-inset-left));
+
+  position: fixed;
+  inset: var(--dialog-top) var(--dialog-right) var(--dialog-bottom) var(--dialog-left);
+  box-sizing: border-box;
+  width: 28rem;
+  max-width: calc(100vw - var(--dialog-left) - var(--dialog-right));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.marker {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--marker-height);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+}
+
+.text {
+  margin: 0;
+  line-height: var(--line-height-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}

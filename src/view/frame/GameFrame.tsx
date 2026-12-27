@@ -9,11 +9,13 @@ import { useApp } from '../../app/AppProvider';
 import type { AppEvent } from '../../domain/app-state';
 import type { GameModule, InputEvent } from '../../domain/game-module';
 import type { GameId, MessageRef } from '../../domain/ids';
-import type { ActiveTask } from '../../domain/lifecycle';
+import type { ActiveTask, CancelVia } from '../../domain/lifecycle';
 import { t } from '../../i18n/t';
+import { roomById } from '../../games/registry';
 import { newTaskId } from '../../platform/ids';
 import { newSeed } from '../../platform/seed';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ScreenHeading } from '../components/ScreenHeading';
 import { restoreFocus, useScreenFocus } from '../focus';
 import { FrameControls, type FrameAction } from './FrameControls';
@@ -62,6 +64,8 @@ export function GameFrame() {
   const fieldSlotRef = useRef<HTMLDivElement>(null);
   /** On the pause screen: the footer wrapper, so «Продовжити» is the first restore candidate. */
   const pauseControlsRef = useRef<HTMLDivElement>(null);
+  /** The control that opened the current confirm dialog; focus returns to it on close (AC-17). */
+  const dialogOpenerRef = useRef<HTMLElement | null>(null);
   const gameId: GameId | null = state.screen.gameId;
   useScreenFocus(`game:${gameId ?? ''}`, headingRef);
 
@@ -85,6 +89,22 @@ export function GameFrame() {
         heading: headingRef.current,
       });
   }, [state.reminderOpen]);
+
+  // Focus restore when a confirm dialog closes: opener → first field control → heading (contracts/game-module.md "Focus restore").
+  const dialogWasOpen = useRef(state.dialog !== null);
+  useEffect(() => {
+    const was = dialogWasOpen.current;
+    dialogWasOpen.current = state.dialog !== null;
+    if (was && state.dialog === null) {
+      const opener = dialogOpenerRef.current;
+      dialogOpenerRef.current = null;
+      restoreFocus({
+        opener,
+        fieldSlot: pauseControlsRef.current ?? fieldSlotRef.current,
+        heading: headingRef.current,
+      });
+    }
+  }, [state.dialog]);
 
   const task = gameId === null ? null : (state.games[gameId]?.activeTask ?? null);
   const module = task === null ? undefined : frameModules[task.moduleId];
@@ -118,7 +138,7 @@ export function GameFrame() {
   const onInput = (e: InputEvent): void => {
     send({ type: 'INPUT', gameId, input: e, at: new Date().toISOString() });
   };
-  const onAction = (action: FrameAction): void => {
+  const onAction = (action: FrameAction, opener: HTMLElement): void => {
     switch (action) {
       case 'start':
         send({ type: 'START', gameId });
@@ -128,12 +148,16 @@ export function GameFrame() {
         return;
       case 'repeat':
         if (lifecycle === 'completed') send({ type: 'REPEAT', gameId, taskId: task.taskId, fresh: fresh() });
-        else send({ type: 'REPEAT_REQUEST', gameId, token: newTaskId() });
+        else {
+          dialogOpenerRef.current = opener;
+          send({ type: 'REPEAT_REQUEST', gameId, token: newTaskId() });
+        }
         return;
       case 'nextLevel':
         send({ type: 'NEXT_LEVEL', gameId, taskId: task.taskId, fresh: fresh() });
         return;
       case 'reset':
+        dialogOpenerRef.current = opener;
         send({ type: 'RESET_REQUEST', gameId, token: newTaskId() });
         return;
       case 'toStation':
@@ -163,6 +187,39 @@ export function GameFrame() {
     />
   ) : null;
 
+  const openDialog = state.dialog?.gameId === gameId ? state.dialog : null;
+  const cancelDialog = (via: CancelVia): void => {
+    send({ type: 'DIALOG_CANCEL', via });
+  };
+  const dialog =
+    openDialog === null ? null : openDialog.kind === 'reset' ? (
+      <ConfirmDialog
+        key={openDialog.token}
+        title={t('dialog.reset.title')}
+        text={t('dialog.reset.text', { game: t(roomById(gameId).nameKey) })}
+        confirmLabel={t('dialog.reset.confirm')}
+        cancelLabel={t('dialog.reset.cancel')}
+        testMode={testMode}
+        onConfirm={() => {
+          send({ type: 'RESET_CONFIRMED', gameId, token: openDialog.token, fresh: fresh() });
+        }}
+        onCancel={cancelDialog}
+      />
+    ) : (
+      <ConfirmDialog
+        key={openDialog.token}
+        title={t('dialog.repeat.title')}
+        text={t('dialog.repeat.text')}
+        confirmLabel={t('dialog.repeat.confirm')}
+        cancelLabel={t('dialog.repeat.cancel')}
+        testMode={testMode}
+        onConfirm={() => {
+          send({ type: 'REPEAT_CONFIRMED', gameId, token: openDialog.token });
+        }}
+        onCancel={cancelDialog}
+      />
+    );
+
   if (lifecycle === 'paused') {
     return (
       <div className={styles.container}>
@@ -176,6 +233,7 @@ export function GameFrame() {
           }}
           onAction={onAction}
         />
+        {dialog}
       </div>
     );
   }
@@ -226,6 +284,7 @@ export function GameFrame() {
           </div>
         </div>
       </main>
+      {dialog}
     </div>
   );
 }

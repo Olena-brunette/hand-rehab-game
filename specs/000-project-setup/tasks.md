@@ -191,12 +191,12 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
   closes; field gets `disabled` while it is open) wired into GameFrame and PauseScreen with focus restore — files:
   src/view/frame/ReminderCard.tsx, src/view/frame/GameFrame.tsx, src/view/frame/PauseScreen.tsx — AC: AC-5, AC-17 — check: `npm run
   build && npx playwright test e2e/reminder.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
-- [ ] T-056 [US2] Test e2e: the reset dialog names the game and says the level becomes 1 and history is kept, with verb labels and focus
+- [x] T-056 [US2] Test e2e: the reset dialog names the game and says the level becomes 1 and history is kept, with verb labels and focus
   on cancel; Escape, backdrop click and `dialog.close()` without a value each cancel with `getState()` unchanged; confirm (also
   double-clicked) → that game only at level 1 with a new seed; mid-task «Повторити» → dialog, cancel keeps progress, confirm resets
   progress to 0; Tab ×10 stays inside the dialog; on close focus returns to the opener — files: e2e/reset.spec.ts, e2e/frame.spec.ts —
   AC: AC-4, AC-8, AC-17 — check: `npm run build && npx playwright test e2e/reset.spec.ts e2e/frame.spec.ts` (expected FAIL)
-- [ ] T-057 [US2] Implementation: `ConfirmDialog` (native `<dialog>` + `showModal`, cancel/backdrop/close → `DIALOG_CANCEL`, top-layer
+- [x] T-057 [US2] Implementation: `ConfirmDialog` (native `<dialog>` + `showModal`, cancel/backdrop/close → `DIALOG_CANCEL`, top-layer
   safe-area margins and `max-height`, initial focus on cancel) used for reset and repeat — files:
   src/view/components/ConfirmDialog.tsx, src/view/components/ConfirmDialog.module.css, src/view/frame/FrameControls.tsx — AC: AC-4, AC-8,
   AC-17 — check: `npm run build && npx playwright test e2e/reset.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green

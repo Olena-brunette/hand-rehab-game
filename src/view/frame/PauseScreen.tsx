@@ -6,7 +6,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { t } from '../../i18n/t';
 import { Button } from '../components/Button';
-import { FrameControls, type FrameAction } from './FrameControls';
+import { FrameControls, type FrameControlsProps } from './FrameControls';
 import styles from './GameFrame.module.css';
 
 export interface PauseScreenProps {
@@ -19,7 +19,7 @@ export interface PauseScreenProps {
   /** Wrapper of the pause controls; the frame restores focus to its first control («Продовжити») when the reminder closes. */
   readonly controlsRef?: Ref<HTMLDivElement>;
   readonly onBack: () => void;
-  readonly onAction: (action: FrameAction) => void;
+  readonly onAction: FrameControlsProps['onAction'];
 }
 
 export function PauseScreen({

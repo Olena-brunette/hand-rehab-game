@@ -1006,3 +1006,98 @@ test.describe('pause screen (check task)', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mid-task «Повторити» confirmation (T-056; spec AC-4, AC-17; contracts/game-module.md rows REPEAT_REQUEST / REPEAT_CONFIRMED /
+// DIALOG_CANCEL, "Focus restore"; plan v3 "AC traceability" row AC-4: mid-task «Повторити» → dialog, cancel → progress unchanged,
+// confirm → progress 0).
+
+const REPEAT_TITLE = 'Почати завдання знову?';
+const REPEAT_TEXT = 'Поступ у цьому завданні буде скинуто, рівень не зміниться.';
+const REPEAT_CONFIRM = 'Почати знову';
+const REPEAT_CANCEL = 'Продовжити завдання';
+
+function repeatDialog(page: Page) {
+  return page.getByRole('dialog', { name: REPEAT_TITLE, exact: true });
+}
+
+/** From a fresh `active` task: one «Зробити крок» (progress 1 of 3), then one click on «Повторити» → the repeat dialog. */
+async function openRepeatDialogMidTask(page: Page): Promise<RehabTestState> {
+  await openIn(page, 'active');
+  await button(page, STEP).click();
+  await expect.poll(async () => (await state(page)).task?.progress.done).toBe(1);
+  await whenIdle(page);
+  const before = await state(page);
+  await button(page, REPEAT).click();
+  await expect
+    .poll(async () => (await state(page)).dialog, {
+      message: `AC-4: mid-task «${REPEAT}» asks for confirmation`,
+    })
+    .toEqual({ kind: 'repeat-confirm', gameId: 'plata' });
+  await expect(repeatDialog(page), `AC-4: a dialog named «${REPEAT_TITLE}» is shown`).toBeVisible();
+  return before;
+}
+
+test.describe('mid-task «Повторити» confirmation (check task)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(STACKED);
+  });
+
+  test(`AC-4: mid-task «${REPEAT}» opens a modal confirmation with verb labels and focus on «${REPEAT_CANCEL}»`, async ({
+    page,
+  }) => {
+    await openRepeatDialogMidTask(page);
+    const dialog = repeatDialog(page);
+    await expect(page.locator('dialog[open]'), 'AC-4: an open native <dialog>').toHaveCount(1);
+    await expect(dialog, 'AC-4: the dialog says in-task progress is discarded').toContainText(REPEAT_TEXT);
+    await expect(dialog.getByRole('button'), 'AC-4: only confirm and cancel').toHaveCount(2);
+    await expect(dialog.getByRole('button', { name: REPEAT_CONFIRM, exact: true })).toBeVisible();
+    const cancel = dialog.getByRole('button', { name: REPEAT_CANCEL, exact: true });
+    await expect(cancel, `AC-17: initial focus on «${REPEAT_CANCEL}»`).toBeFocused();
+    expect((await state(page)).focus.name, 'AC-17: getState().focus names the cancel button').toBe(
+      REPEAT_CANCEL,
+    );
+  });
+
+  test(`AC-4: cancelling mid-task «${REPEAT}» keeps the task and its progress; focus returns to «${REPEAT}»`, async ({
+    page,
+  }) => {
+    const before = await openRepeatDialogMidTask(page);
+    await repeatDialog(page).getByRole('button', { name: REPEAT_CANCEL, exact: true }).click();
+    await expect
+      .poll(async () => (await state(page)).dialog, { message: 'AC-4: cancel closes the dialog' })
+      .toBeNull();
+    await expect(page.locator('dialog[open]'), 'AC-4: no dialog is open after cancel').toHaveCount(0);
+    await whenIdle(page);
+    const after = await state(page);
+    expect(after.task, 'AC-4: cancel changes nothing (same task, lifecycle, progress)').toEqual(before.task);
+    expect(after.games, 'AC-4: cancel changes no game record').toEqual(before.games);
+    await expect(frameText(page, progressText(1)), 'AC-4: the player still sees the progress').toBeVisible();
+    await expect(button(page, REPEAT), `AC-17: focus returns to the opener «${REPEAT}»`).toBeFocused();
+  });
+
+  test(`AC-4: Escape on the mid-task «${REPEAT}» dialog cancels with the progress kept`, async ({ page }) => {
+    const before = await openRepeatDialogMidTask(page);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await state(page)).dialog).toBeNull();
+    await whenIdle(page);
+    expect((await state(page)).task, 'AC-4: Escape changes nothing').toEqual(before.task);
+  });
+
+  test(`AC-4: confirming mid-task «${REPEAT}» restarts the same level with progress 0`, async ({ page }) => {
+    const before = await openRepeatDialogMidTask(page);
+    await repeatDialog(page).getByRole('button', { name: REPEAT_CONFIRM, exact: true }).click();
+    await waitLifecycle(page, 'ready', `AC-4: «${REPEAT_CONFIRM}» → ready`);
+    await whenIdle(page);
+    const after = await state(page);
+    expect(after.dialog, 'AC-4: the dialog closes on confirm').toBeNull();
+    await expect(page.locator('dialog[open]'), 'AC-4: no dialog is open after confirm').toHaveCount(0);
+    expect(after.task?.level, 'AC-4: same level').toBe(before.task?.level);
+    expect(after.task?.progress.done, 'AC-4: in-task progress is discarded').toBe(0);
+    expect(after.games.plata.historyCount, 'AC-4: repeat records no history').toBe(
+      before.games.plata.historyCount,
+    );
+    await expect(frameText(page, progressText(0)), 'AC-4: the player sees progress 0').toBeVisible();
+    await expect(button(page, START), `AC-4: «${START}» is offered again`).toBeVisible();
+  });
+});

@@ -12,7 +12,8 @@ export type FrameAction = 'start' | 'resume' | 'repeat' | 'nextLevel' | 'reset' 
 
 export interface FrameControlsProps {
   readonly lifecycle: LifecycleState;
-  readonly onAction: (action: FrameAction) => void;
+  /** `opener` is the control that was activated; the frame restores focus to it when a dialog it opened closes (AC-17). */
+  readonly onAction: (action: FrameAction, opener: HTMLElement) => void;
 }
 
 interface Control {
@@ -49,8 +50,8 @@ export function FrameControls({ lifecycle, onAction }: FrameControlsProps) {
             key={action}
             label={label}
             variant={primary === true ? 'primary' : 'default'}
-            onClick={() => {
-              onAction(action);
+            onClick={(e) => {
+              onAction(action, e.currentTarget);
             }}
           />
         ))}
@@ -60,8 +61,8 @@ export function FrameControls({ lifecycle, onAction }: FrameControlsProps) {
           <div className={styles.resetGroup}>
             <Button
               label={t('frame.resetLevel')}
-              onClick={() => {
-                onAction('reset');
+              onClick={(e) => {
+                onAction('reset', e.currentTarget);
               }}
             />
           </div>
@@ -69,8 +70,8 @@ export function FrameControls({ lifecycle, onAction }: FrameControlsProps) {
         <Button
           className={styles.toStation}
           label={t('nav.toStation')}
-          onClick={() => {
-            onAction('toStation');
+          onClick={(e) => {
+            onAction('toStation', e.currentTarget);
           }}
         />
       </div>

@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  // Per-test budget. Several frame tests reload the unbundled dev server once per checked control (up to ~7 full page loads);
+  // on WebKit under parallel load one load takes 1–2 s, which exhausted the 30 s default (seen as a timeout inside openReady).
+  timeout: 60_000,
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: 0,
