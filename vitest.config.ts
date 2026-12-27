@@ -5,7 +5,5 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     setupFiles: ['fake-indexeddb/auto'],
-    // Temporary: the skeleton has no tests yet. Removed in T-120.
-    passWithNoTests: true,
   },
 });

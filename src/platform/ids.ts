@@ -1,5 +1,5 @@
 // Task ids (data-model.md "Identifiers"): 22-char base64url from 16 random bytes. `crypto.getRandomValues` works in an
-// insecure LAN context, unlike `crypto.randomUUID` (ADR 0005).
+// insecure LAN context, unlike the crypto UUID helper (ADR 0005).
 import type { TaskId } from '../domain/ids';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

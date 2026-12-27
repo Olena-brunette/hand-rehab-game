@@ -344,7 +344,7 @@ Slice check: T-111 output recorded.
   AC-15 — check: all five commands exit 0 in the clean clone
 
 ## Phase 10: Polish
-- [ ] T-120 Harden: remove `passWithNoTests` from the Vitest config; confirm no `alert(`, `confirm(`, `prompt(`, `randomUUID`,
+- [x] T-120 Harden: remove `passWithNoTests` from the Vitest config; confirm no `alert(`, `confirm(`, `prompt(`, `randomUUID`,
   `orientation.lock` or `requestFullscreen` in `src/` (grep) and no external URLs in `src/`/`index.html` — files: vitest.config.ts — AC:
   AC-15, AC-12, AC-14 — check: `npm run check` green; grep commands return no matches
 - [ ] T-121 Final: run the full Judge suite locally exactly as `.claude/harness.json` defines it: `npm ci && npx playwright install
