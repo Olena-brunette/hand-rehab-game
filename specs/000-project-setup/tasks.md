@@ -138,11 +138,11 @@ its "under repair" screen and returns.
   files: src/domain/progress.ts, src/domain/app-state.ts — AC: AC-2 — check: `npx vitest run src/domain` PASS; `npm run check` green
 - [x] T-042 [P] [US1] Implementation: room registry (5 rooms in station order, no modules in 000) and original inline SVG room icons
   (`aria-hidden`) — files: src/games/registry.ts, src/view/components/RoomIcon.tsx — AC: AC-2 — check: `npm run check` green
-- [ ] T-043 [US1] Test e2e: station `h1` is «Космічна майстерня»; the rendered text has no Latin words, placeholders, `undefined` or
+- [x] T-043 [US1] Test e2e: station `h1` is «Космічна майстерня»; the rendered text has no Latin words, placeholders, `undefined` or
   `NaN`; 5 rooms each show name + icon + «Рівень 1» + «Ремонтується»; repair is stated in words (no "0%"); «Почати ремонт» opens the
   Плата room; history and settings entries are present; no room is locked — files: e2e/station.spec.ts — AC: AC-1, AC-2 — check: `npm
   run build && npx playwright test e2e/station.spec.ts` (expected FAIL)
-- [ ] T-044 [US1] Implementation: the full `StationScreen`. History and settings entries lead to minimal screens (heading + working
+- [x] T-044 [US1] Implementation: the full `StationScreen`. History and settings entries lead to minimal screens (heading + working
   «Назад»), completed in T-093, so no button is dead — files: src/view/screens/StationScreen.tsx,
   src/view/screens/StationScreen.module.css, src/app/screens.tsx — AC: AC-1, AC-2 — check: `npm run build && npx playwright test
   e2e/station.spec.ts` PASS; `npm run check` green
