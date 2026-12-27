@@ -395,3 +395,20 @@ run and the Judge suite.
   return). Also check for any other user-visible string outside JSX (aria/title attributes, `index.html`, manifest) that bypasses `t()`
   — files: src/main.tsx (or src/app/App.tsx), index.html, a test file — AC: AC-1 — check: the new test FAILS before the fix and PASSES
   after; `npm run check` green; `npm run build && npx playwright test` green
+
+## Fixes, attempt 3
+- [ ] T-902 Fix (verification a2, AC-10, D-2): `src/platform/storage/repository.ts` `apply()` swallows a failed write, so a completion
+  made while saving fails loses its history entry permanently, contrary to `data-model.md` ("in-memory state kept; next write retried;
+  nothing deleted") and the `write-failed` notice text. Keep the failed puts and replay them, in their original order and before the
+  next write, once a write succeeds again (or on the next write attempt); never let a replayed older put overwrite a newer value of the
+  same key; nothing deleted; `storageHealth.pendingWrites` reflects queued retries. Tests first: unit test in the repository suite (fail
+  one write → later write succeeds → the failed history entry is persisted; ordering and no-stale-overwrite cases) and promote the
+  Verifier's repro `specs/000-project-setup/evidence/qa/negative-d2.spec.ts` into `e2e/storage-failure.spec.ts` — files:
+  src/platform/storage/repository.ts, its test, e2e/storage-failure.spec.ts — AC: AC-10 — check: new tests FAIL before and PASS after;
+  `npm run check` green; `npm run build && npx playwright test` green
+- [ ] T-903 Fix (verification a2, UX note, AC-6/AC-8 idempotency): during a fast multi-click on «Наступний рівень» the extra clicks land
+  on the controls that replace it (one started the task, one opened the repeat dialog). A click must only activate a control if its
+  pointer press began on that control after it was rendered (e.g. ignore a `click` whose `pointerdown` preceded the control's mount);
+  keyboard activation unaffected; no timing constants. Test first: e2e that triple-clicks «Наступний рівень» and asserts the level rose
+  by one, no task started and no dialog opened — files: src/view/components/Button.tsx (or the frame controls), an e2e spec — AC: AC-6,
+  AC-8 — check: the new test FAILS before and PASSES after; full e2e green
