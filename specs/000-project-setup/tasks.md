@@ -86,10 +86,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-021 Implementation: the test-only check module and its field (a «Зробити крок» button ≥ 44×44, text via `t()`) — files:
   src/games/check/index.ts, src/games/check/CheckField.tsx — AC: AC-4, AC-14 — check: `npx vitest run src/games/check` PASS; `npm run
   check` green
-- [ ] T-022 Test: `appReducer`: screen navigation events; START and PAUSE open the reminder; INPUT is ignored while the reminder is open;
+- [x] T-022 Test: `appReducer`: screen navigation events; START and PAUSE open the reminder; INPUT is ignored while the reminder is open;
   HYDRATE restores `active` as `paused`; dialog state and tokens; a notice is dismissed once per session — files:
   src/domain/app-state.test.ts — AC: AC-5, AC-9, AC-10, AC-17 — check: `npx vitest run src/domain/app-state` (expected FAIL)
-- [ ] T-023 Implementation: app state shape and `appReducer` delegating to the lifecycle — files: src/domain/app-state.ts — AC: AC-5,
+- [x] T-023 Implementation: app state shape and `appReducer` delegating to the lifecycle — files: src/domain/app-state.ts — AC: AC-5,
   AC-9, AC-10 — check: `npx vitest run src/domain` PASS; `npm run check` green
 - [ ] T-024 Test: the repository applies PersistOps through a serial queue to a store interface; the memory store round-trips;
   `whenIdle` resolves after pending writes — files: src/platform/storage/repository.test.ts,
