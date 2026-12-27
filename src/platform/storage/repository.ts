@@ -110,8 +110,12 @@ function putsFor(op: PersistOp): StorePut[] {
         { store: 'history', value: op.history },
         { store: 'games', value: op.record },
       ];
+    case 'putApp':
+      return [{ store: 'app', value: op.record }];
   }
 }
+
+const targetOf = (op: PersistOp): string => (op.type === 'putApp' ? 'app' : op.record.gameId);
 
 export function createRepository(store: RecordStore, options: RepositoryOptions = {}): Repository {
   let tail: Promise<void> = Promise.resolve();
@@ -126,10 +130,10 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     try {
       const puts = putsFor(op);
       const allowed = puts.filter((put) => !isSuspended(put));
-      if (allowed.length < puts.length) warn(`write skipped: ${op.record.gameId} is suspended`);
+      if (allowed.length < puts.length) warn(`write skipped: ${targetOf(op)} is suspended`);
       if (allowed.length > 0) await store.write(allowed);
     } catch (error) {
-      warn(`write failed: ${op.type} ${op.record.gameId}`);
+      warn(`write failed: ${op.type} ${targetOf(op)}`);
       options.onError?.(error, op);
     } finally {
       pending -= 1;

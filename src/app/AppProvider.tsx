@@ -4,7 +4,18 @@
 // The same effect mirrors the screen into browser history (ADR 0009); hiding the page pauses an active task (AC-7).
 // Boot (plan "Boot") creates the repository on the mode's store and restores the saved records before the first render; notices
 // from storage (open, safe recovery, failed writes) reach the state through a `NoticePort` the provider connects to.
-import { createContext, use, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from 'react';
+// Reduced motion (AC-11, AC-13): the effective value `override ?? device preference` is mirrored to `<html data-reduced-motion>`
+// and given to components as `reducedMotion`.
+import {
+  createContext,
+  use,
+  useEffect,
+  useReducer,
+  useRef,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { appReducer, type AppEvent, type AppState, type Modules, type NoticeKind } from '../domain/app-state';
@@ -12,6 +23,12 @@ import type { ModuleId } from '../domain/ids';
 import { derivePersistOps } from '../domain/persist-ops';
 import type { InputSource } from '../platform/input/input-source';
 import type { NavHistory } from '../platform/nav-history';
+import {
+  applyReducedMotion,
+  deviceReducedMotion,
+  effectiveReducedMotion,
+  subscribeDeviceReducedMotion,
+} from '../platform/reduced-motion';
 import type { Repository } from '../platform/storage/repository';
 import { installVisibility } from '../platform/visibility';
 import type { FrameModule } from '../view/frame/GameFrame';
@@ -28,6 +45,8 @@ export interface AppContextValue {
   readonly input: InputSource | null;
   /** Test mode (`?input=sim`, dev build): the frame shows the test-mode marker. */
   readonly testMode: boolean;
+  /** Effective reduced motion: the in-app override, else the device preference (AC-11). */
+  readonly reducedMotion: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -97,6 +116,11 @@ export interface AppProviderProps {
 
 const NO_FRAME_MODULES: FrameModules = {};
 
+const subscribeDevice = (onChange: () => void): (() => void) =>
+  subscribeDeviceReducedMotion(window, onChange);
+const readDevice = (): boolean => deviceReducedMotion(window);
+const readDeviceOnServer = (): boolean => false;
+
 export function AppProvider({
   repository,
   notices,
@@ -114,6 +138,12 @@ export function AppProvider({
   );
 
   useEffect(() => notices.connect(dispatch), [notices]);
+
+  const deviceReduce = useSyncExternalStore(subscribeDevice, readDevice, readDeviceOnServer);
+  const reducedMotion = effectiveReducedMotion(state.app.reducedMotionOverride, deviceReduce);
+  useEffect(() => {
+    applyReducedMotion(document.documentElement, reducedMotion);
+  }, [reducedMotion]);
 
   const previous = useRef(state);
   useEffect(() => {
@@ -148,7 +178,9 @@ export function AppProvider({
   );
 
   return (
-    <AppContext value={{ state, dispatch, repository, frameModules, input, testMode }}>{children}</AppContext>
+    <AppContext value={{ state, dispatch, repository, frameModules, input, testMode, reducedMotion }}>
+      {children}
+    </AppContext>
   );
 }
 

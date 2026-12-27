@@ -134,7 +134,8 @@ input {
 
 /*
  * Reduced motion (AC-11, AC-13): effective value = in-app override ?? device preference.
- * The view sets <html data-reduced-motion="true|false"> when the override exists; without it the media query decides.
+ * AppProvider sets <html data-reduced-motion="true|false"> to that effective value (platform/reduced-motion); before it is
+ * set (first paint) the media query decides. An explicit in-app "false" therefore keeps motion on a "reduce" device.
  */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-reduced-motion='false']) *,

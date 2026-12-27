@@ -61,7 +61,7 @@ function fresh(): { taskId: string; seed: number } {
 }
 
 export function GameFrame() {
-  const { state, dispatch, frameModules, input, testMode } = useApp();
+  const { state, dispatch, frameModules, input, testMode, reducedMotion } = useApp();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fieldSlotRef = useRef<HTMLDivElement>(null);
   /** On the pause screen: the footer wrapper, so «Продовжити» is the first restore candidate. */
@@ -246,8 +246,7 @@ export function GameFrame() {
   const taskText = module.taskText(task);
   const field = module.renderField(task, {
     disabled: lifecycle !== 'active' || state.reminderOpen,
-    // The platform reduced-motion source arrives with the settings tasks; until then only the in-app override counts.
-    reducedMotion: state.app.reducedMotionOverride ?? false,
+    reducedMotion,
     onInput,
   });
 

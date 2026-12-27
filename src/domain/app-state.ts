@@ -90,7 +90,9 @@ export type AppEvent =
       readonly app: AppRecord;
     }
   | { readonly type: 'NOTICE'; readonly kind: NoticeKind }
-  | { readonly type: 'NOTICE_DISMISS'; readonly kind: NoticeKind };
+  | { readonly type: 'NOTICE_DISMISS'; readonly kind: NoticeKind }
+  /** In-app reduced-motion override; `null` follows the device again (AC-11, data-model.md `AppRecord`). */
+  | { readonly type: 'SET_REDUCED_MOTION'; readonly override: boolean | null };
 
 const STATION: Screen = { name: 'station', gameId: null };
 
@@ -264,6 +266,10 @@ export function appReducer(state: AppState, event: AppEvent, modules: Modules): 
         },
       };
     }
+
+    case 'SET_REDUCED_MOTION':
+      if (state.app.reducedMotionOverride === event.override) return state;
+      return { ...state, app: { ...state.app, reducedMotionOverride: event.override } };
 
     case 'START': {
       // The started game becomes the preferred «Продовжити ремонт» target (data-model.md `lastActiveGameId`, AC-2).

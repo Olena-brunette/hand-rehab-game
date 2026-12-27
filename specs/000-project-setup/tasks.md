@@ -279,9 +279,9 @@ Slice check: `npm run build && npx playwright test e2e/test-mode.spec.ts e2e/pro
 Placed before US5 because the AC-12/AC-13 state walker includes history and settings (see "Dependencies").
 Slice check: `npm run build && npx playwright test e2e/history-settings.spec.ts` is green.
 
-- [ ] T-090 [US4] Test unit: effective reduced motion = override ?? media query; override persisted in AppRecord — files:
+- [x] T-090 [US4] Test unit: effective reduced motion = override ?? media query; override persisted in AppRecord — files:
   src/platform/reduced-motion.test.ts — AC: AC-11, AC-13 — check: `npx vitest run src/platform/reduced-motion` (expected FAIL)
-- [ ] T-091 [US4] Implementation: reduced-motion module and the `data-reduced-motion` attribute on `<html>` — files:
+- [x] T-091 [US4] Implementation: reduced-motion module and the `data-reduced-motion` attribute on `<html>` — files:
   src/platform/reduced-motion.ts, src/app/AppProvider.tsx — AC: AC-11, AC-13 — check: `npx vitest run src/platform` PASS; `npm run check`
   green
 - [ ] T-092 [US4] Test e2e: fresh history → calm empty-state text with no digits; settings shows the "complements, does not replace the

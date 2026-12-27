@@ -1,6 +1,8 @@
 // PersistOps derived from accepted lifecycle transitions (plan "Architecture"; data-model.md "Idempotency rules").
 // A rejected event returns the same model, so it yields no op. Dialog state is session-only and is never persisted.
 // A completion is one op that the repository applies in one transaction: history `put(id = taskId)` + game save (AC-6).
+// A changed `AppRecord` (reduced-motion override, last active game) is saved as a whole by `putApp` (AC-11, data-model.md).
+import type { AppRecord } from './app-state';
 import type { GameId, ModuleId, Seed, TaskId } from './ids';
 import type { GameRecord, LifecycleModel } from './lifecycle';
 import { GAME_IDS } from './ids';
@@ -25,7 +27,11 @@ export interface HistoryEntry {
 
 export type PersistOp =
   | { readonly type: 'putGame'; readonly record: StoredGameRecord }
-  | { readonly type: 'completeTask'; readonly record: StoredGameRecord; readonly history: HistoryEntry };
+  | { readonly type: 'completeTask'; readonly record: StoredGameRecord; readonly history: HistoryEntry }
+  | { readonly type: 'putApp'; readonly record: AppRecord };
+
+/** A lifecycle model, optionally with the app record of the full app state. */
+type PersistedModel = LifecycleModel & { readonly app?: AppRecord };
 
 function isNewCompletion(before: GameRecord | undefined, after: GameRecord): boolean {
   const task = after.activeTask;
@@ -35,9 +41,11 @@ function isNewCompletion(before: GameRecord | undefined, after: GameRecord): boo
 }
 
 /** Ops for the transition `before → after`; `at` is the ISO-8601 time of the transition. */
-export function derivePersistOps(before: LifecycleModel, after: LifecycleModel, at: string): PersistOp[] {
-  if (before === after || before.games === after.games) return [];
+export function derivePersistOps(before: PersistedModel, after: PersistedModel, at: string): PersistOp[] {
+  if (before === after) return [];
   const ops: PersistOp[] = [];
+  if (after.app !== undefined && before.app !== after.app) ops.push({ type: 'putApp', record: after.app });
+  if (before.games === after.games) return ops;
   for (const gameId of GAME_IDS) {
     const prev = before.games[gameId];
     const next = after.games[gameId];
