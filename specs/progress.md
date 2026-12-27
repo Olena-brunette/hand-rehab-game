@@ -55,3 +55,8 @@ Done: dictionary + t(), game-module contract + shared contract helpers, ease acc
 Check: npm run check → 11 files, 162 tests pass; npm run build green; grep __rehabTest dist/ → no match.
 Carry-over notes for later tasks: (1) the sim→INPUT bridge lives in the test API; when GameFrame (T-051) subscribes to input it must move there or inputs double; (2) repair text is computed inside the test API until T-041 progress.ts; (3) acceptEase returns its log line, the caller logs it; (4) boot HYDRATE is empty until T-073/T-075.
 Next: T-034 e2e fixtures, then US1.
+
+## 2026-12-27 — 000-project-setup — US1 station + rooms (attempt 1, SHA 337ae34)
+Done: T-034 e2e fixtures; T-040/041 repair progress (A-6); T-042 room registry + original SVG icons; T-043/044 StationScreen (+ minimal history/settings screens); T-045/046 RoomRepairScreen. Playwright chromium + webkit installed locally (same as judge.setup).
+Check: npm run build && npx playwright test e2e/room.spec.ts e2e/station.spec.ts → 63 passed; npm run check → 173 unit tests pass.
+Next: US2 game frame (T-050…).
