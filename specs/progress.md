@@ -88,3 +88,9 @@ Done: trace of the failed click shows no "element is not stable" retries and no 
 Check: T-111 all exit 0; T-121 Judge suite: e2e run 2 → 871 passed (run 1 had the single WebKit stall).
 Next: submit candidate; if the Judge fails on the same stall twice → helper round / owner decision (e.g. WebKit build or retries policy).
 Open questions: environment-level WebKit (Windows build 2413) frame stall.
+
+## 2026-12-27 — 000-project-setup — rework attempt 3 (SHA 57c5711)
+Done: verification a2 → AC-10 FAIL (D-2: failed write swallowed, history entry lost). Fixes: T-902 retry kept puts with next write (f218edb), T-904 replay kept puts when page hidden (dab9773), T-903 ignore stale pointer presses on Button (57c5711, Verifier UX note on fast multi-click).
+Check: npm run check → 298 passed; npm run build && npx playwright test → 880 passed, 23 skipped.
+Next: candidate → Judge → Verifier (live Chrome, no downloads) → reviewers. Attempt 3 is the last: any FAIL → BLOCKED for the owner.
+Open questions: owner asked that browser agents download nothing in her Chrome (no GIF export).
