@@ -156,7 +156,7 @@ its "under repair" screen and returns.
 ## Phase 4: US2 — Common game frame and its lifecycle (P1)
 Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminder.spec.ts e2e/reset.spec.ts e2e/back.spec.ts` is green.
 
-- [ ] T-050 [US2] Test e2e (sim check task): frame elements per state (header «Назад» · progress · pause, footer state controls +
+- [x] T-050 [US2] Test e2e (sim check task): frame elements per state (header «Назад» · progress · pause, footer state controls +
   «До станції», mode name, level, task text, field, progress as text); every visible button changes state; reset group visually separated
   (own outlined container, ≥ 16 px from «До станції»); completion feedback text is visible with `reducedMotion:'reduce'`; 5 rapid
   «Наступний рівень» clicks → level +1 and historyCount 1; «Повторити» after completion → `ready` at the same level. **Pinned frame
@@ -168,7 +168,7 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
   before the reset group), column `scrollHeight === clientHeight`, progress at the end of the title row and still visible (sticky) after
   scrolling the field column — files: e2e/frame.spec.ts — AC: AC-4, AC-6 — check: `npm run build && npx playwright test e2e/frame.spec.ts`
   (expected FAIL)
-- [ ] T-051 [US2] Implementation: `GameFrame` (field slot; stacked: fixed 60 px header with «Назад» · progress · pause and a 2-row
+- [x] T-051 [US2] Implementation: `GameFrame` (field slot; stacked: fixed 60 px header with «Назад» · progress · pause and a 2-row
   footer ≤ 112 px with the contract row composition; ≥ 620 px container: 240 px control column + 12 px gap and a sticky title row carrying
   progress; title row 28 px, 22 px text lines, 8 px before the field; metrics as rem tokens) and `FrameControls` by state, emitting the
   controls in contract order for both layouts — files: src/view/frame/GameFrame.tsx, src/view/frame/FrameControls.tsx,

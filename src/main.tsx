@@ -34,6 +34,8 @@ async function boot(): Promise<void> {
   const store = testMode?.store ?? createMemoryStore();
   // No game modules in 000 player mode; test mode registers the test-only check module.
   const modules: Modules = testMode?.modules ?? {};
+  const frameModules = testMode?.frameModules ?? {};
+  const input = testMode?.source ?? null;
   const Bridge = testMode?.Bridge ?? null;
 
   function render(): void {
@@ -45,7 +47,15 @@ async function boot(): Promise<void> {
     );
     root.render(
       <StrictMode>
-        <AppProvider key={generation} store={store} modules={modules} initialState={initialState}>
+        <AppProvider
+          key={generation}
+          store={store}
+          modules={modules}
+          frameModules={frameModules}
+          input={input}
+          testMode={testMode !== null}
+          initialState={initialState}
+        >
           <App />
           {Bridge === null ? null : <Bridge />}
         </AppProvider>

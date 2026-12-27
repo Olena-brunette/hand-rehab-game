@@ -4,7 +4,7 @@
 // Until IndexedDB arrives (T-071/T-075) the sim "database" is a memory store that `reset()` replaces with an empty one.
 import { useLayoutEffect } from 'react';
 
-import { useApp } from '../app/AppProvider';
+import { useApp, type FrameModules } from '../app/AppProvider';
 import { lifecycleStep, type Modules } from '../domain/app-state';
 import { checkModule } from '../games/check';
 import type { SimInputSource } from '../platform/input/input-source';
@@ -12,6 +12,7 @@ import { createSimInputSource } from '../platform/input/sim-source';
 import { log } from '../platform/log';
 import { createMemoryStore } from '../platform/storage/memory-store';
 import type { RecordStore } from '../platform/storage/repository';
+import { toFrameModule } from '../view/frame/GameFrame';
 import { createRehabTestApi, type AppConnection } from './rehab-test-api';
 
 export interface TestModeOptions {
@@ -22,6 +23,7 @@ export interface TestModeOptions {
 export interface TestMode {
   readonly store: RecordStore;
   readonly modules: Modules;
+  readonly frameModules: FrameModules;
   readonly source: SimInputSource;
   /** Rendered inside `AppProvider`: connects the live app to `window.__rehabTest`. Renders nothing. */
   readonly Bridge: () => null;
@@ -46,6 +48,7 @@ export function installTestMode({ remount }: TestModeOptions): TestMode {
   const { store, clear } = createResettableStore();
   const source = createSimInputSource();
   const modules: Modules = { check: lifecycleStep(checkModule) };
+  const frameModules: FrameModules = { check: toFrameModule(checkModule) };
   const connection: AppConnection = { current: null };
   let mounted: (() => void) | null = null;
 
@@ -78,5 +81,5 @@ export function installTestMode({ remount }: TestModeOptions): TestMode {
   }
 
   log('test: sim mode');
-  return { store, modules, source, Bridge };
+  return { store, modules, frameModules, source, Bridge };
 }

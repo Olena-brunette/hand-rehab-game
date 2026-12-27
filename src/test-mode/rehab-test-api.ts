@@ -225,15 +225,15 @@ export function createRehabTestApi({
   }
 
   // The sim source feeds the shown game the same INPUT event a field button produces (contracts/input-source.md).
-  source.subscribe((input) => {
-    const current = connection.current;
-    const gameId = current?.state.screen.name === 'game' ? current.state.screen.gameId : null;
-    if (gameId === null) {
+  /** Emits through the SimInputSource; the game frame's own subscription dispatches it as one INPUT. Flushed so
+   *  `getState()` right after the call already shows the result. */
+  function emit(input: InputEvent): void {
+    if (connection.current?.state.screen.name !== 'game')
       report(`input ignored: no game frame (${input.type})`);
-      return;
-    }
-    dispatch({ type: 'INPUT', gameId, input, at: new Date().toISOString() });
-  });
+    flushSync(() => {
+      source.emit(input);
+    });
+  }
 
   return {
     version: 1,
@@ -265,7 +265,7 @@ export function createRehabTestApi({
       if (!opened) report(`openCheckTask(${gameId}) rejected on screen ${screen.name}`);
     },
     input(e) {
-      source.emit(e);
+      emit(e);
     },
     completeTask() {
       const current = app();
@@ -284,13 +284,13 @@ export function createRehabTestApi({
         return;
       }
       const remaining = task.progress.total - task.progress.done;
-      for (let i = 0; i < remaining; i++) source.emit({ type: 'action', name: 'step' });
+      for (let i = 0; i < remaining; i++) emit({ type: 'action', name: 'step' });
     },
     loseTracking() {
-      source.emit({ type: 'tracking', status: 'lost' });
+      emit({ type: 'tracking', status: 'lost' });
     },
     restoreTracking() {
-      source.emit({ type: 'tracking', status: 'ok' });
+      emit({ type: 'tracking', status: 'ok' });
     },
   };
 }

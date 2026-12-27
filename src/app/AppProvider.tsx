@@ -13,13 +13,24 @@ import {
 } from 'react';
 
 import { appReducer, type AppEvent, type AppState, type Modules } from '../domain/app-state';
+import type { ModuleId } from '../domain/ids';
 import { derivePersistOps } from '../domain/persist-ops';
+import type { InputSource } from '../platform/input/input-source';
 import { createRepository, type RecordStore, type Repository } from '../platform/storage/repository';
+import type { FrameModule } from '../view/frame/GameFrame';
+
+/** Frame views of the registered game modules, keyed by module id. */
+export type FrameModules = Readonly<Partial<Record<ModuleId, FrameModule>>>;
 
 export interface AppContextValue {
   readonly state: AppState;
   readonly dispatch: Dispatch<AppEvent>;
   readonly repository: Repository;
+  readonly frameModules: FrameModules;
+  /** The mode's input source; null when input comes only from the field's own controls. */
+  readonly input: InputSource | null;
+  /** Test mode (`?input=sim`, dev build): the frame shows the test-mode marker. */
+  readonly testMode: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -31,10 +42,24 @@ export interface AppProviderProps {
   readonly modules: Modules;
   /** The state after boot `HYDRATE`. */
   readonly initialState: AppState;
+  /** Frame views of the registered modules (same ids as `modules`). */
+  readonly frameModules?: FrameModules;
+  readonly input?: InputSource | null;
+  readonly testMode?: boolean;
   readonly children: ReactNode;
 }
 
-export function AppProvider({ store, modules, initialState, children }: AppProviderProps) {
+const NO_FRAME_MODULES: FrameModules = {};
+
+export function AppProvider({
+  store,
+  modules,
+  initialState,
+  frameModules = NO_FRAME_MODULES,
+  input = null,
+  testMode = false,
+  children,
+}: AppProviderProps) {
   const [state, dispatch] = useReducer(
     (current: AppState, event: AppEvent) => appReducer(current, event, modules),
     initialState,
@@ -55,7 +80,9 @@ export function AppProvider({ store, modules, initialState, children }: AppProvi
     repository.enqueue(derivePersistOps(before, state, new Date().toISOString()));
   }, [state, repository]);
 
-  return <AppContext value={{ state, dispatch, repository }}>{children}</AppContext>;
+  return (
+    <AppContext value={{ state, dispatch, repository, frameModules, input, testMode }}>{children}</AppContext>
+  );
 }
 
 /** State, `dispatch` and the repository of the enclosing `AppProvider`. */
