@@ -389,7 +389,7 @@ run and the Judge suite.
 - US7 and Polish go last: T-111 and T-121 need everything committed.
 
 ## Fixes, attempt 2
-- [ ] T-901 Fix (verification a1, AC-1): the browser tab title is hard-coded in `index.html:6` instead of coming from the shared
+- [x] T-901 Fix (verification a1, AC-1): the browser tab title is hard-coded in `index.html:6` instead of coming from the shared
   dictionary (`src/i18n/uk.ts` key `app.title`). Set `document.title = t('app.title')` at boot and add a test that fails if the title
   does not come from the dictionary (e.g. e2e: `page.title()` equals the dictionary value; unit or lint guard so a hard-coded title can't
   return). Also check for any other user-visible string outside JSX (aria/title attributes, `index.html`, manifest) that bypasses `t()`

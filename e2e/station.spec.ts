@@ -61,6 +61,8 @@ test.describe('station screen', () => {
     expect(text.match(/[A-Za-z]+/g) ?? [], 'AC-1: no Latin words in the rendered text').toEqual([]);
     expect(text, 'AC-1: no unfilled {param} placeholders').not.toMatch(/[{}]/);
     expect(text, 'AC-1: no "undefined"').not.toContain('undefined');
+    // T-901: the tab title is the dictionary value app.title, set at boot (index.html carries no text of its own).
+    await expect(page, 'AC-1: the document title comes from the dictionary').toHaveTitle(TITLE);
     expect(text, 'AC-1: no "NaN"').not.toContain('NaN');
   });
 

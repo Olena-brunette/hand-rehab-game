@@ -9,6 +9,7 @@ import { App } from './app/App';
 import { AppProvider, createNoticePort, type NoticePort } from './app/AppProvider';
 import { appReducer, initialAppState, type AppState, type Modules } from './domain/app-state';
 import type { RestoreModules } from './domain/validation';
+import { t } from './i18n/t';
 import { log, warn } from './platform/log';
 import { createNavHistory } from './platform/nav-history';
 import { newSeed } from './platform/seed';
@@ -29,6 +30,8 @@ function idbFactory(): IDBFactory | undefined {
 }
 
 async function boot(): Promise<void> {
+  // The tab title comes from the shared dictionary like every other interface text (AC-1); index.html carries none.
+  document.title = t('app.title');
   const mode = detectMode({ dev: import.meta.env.DEV, search: window.location.search });
   log(`boot: mode ${mode}`);
 

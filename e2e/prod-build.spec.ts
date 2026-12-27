@@ -16,6 +16,10 @@ test.describe('production build (vite preview)', () => {
       page.getByRole('heading', { level: 1, name: APP_TITLE }),
       'AC-14: the production station renders',
     ).toBeVisible();
+    // T-901 (AC-1): the production tab title is the dictionary value app.title, set at boot.
+    await expect(page, 'AC-1: the production document title comes from the dictionary').toHaveTitle(
+      APP_TITLE,
+    );
     await expect(page.getByText(MARKER), 'AC-14: no test-mode marker in production').toHaveCount(0);
     await expect(
       page.getByRole('button', { name: CHECK_ENTRY, exact: true }),
