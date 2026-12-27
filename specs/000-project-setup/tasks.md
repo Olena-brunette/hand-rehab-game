@@ -108,7 +108,7 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-029 Implementation: mode detection, the `InputSource` interface and `SimInputSource` per contracts/input-source.md — files:
   src/test-mode/mode.ts, src/platform/input/input-source.ts, src/platform/input/sim-source.ts — AC: AC-14 — check: `npx vitest run
   src/test-mode` PASS; `npm run check` green
-- [ ] T-030 [P] Implementation: design tokens from the Appendix A palette and global styles (rem only, safe-area shell padding, `100dvh`
+- [x] T-030 [P] Implementation: design tokens from the Appendix A palette and global styles (rem only, safe-area shell padding, `100dvh`
   header/middle/footer grid, solid focus outline with offset, `touch-action: manipulation` on buttons, links and control labels,
   `-apple-system-body` under `@supports`, reduced-motion rules) — files: src/view/styles/tokens.css, src/view/styles/global.css — AC:
   AC-12, AC-13 (verified in US5) — check: `npm run check && npm run build` green

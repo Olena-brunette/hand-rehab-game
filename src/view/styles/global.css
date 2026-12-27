@@ -1,0 +1,155 @@
+/*
+ * Global styles: reset, app shell, screen grid, focus, touch-action and reduced motion.
+ * Component styles live in CSS Modules. Sizes in rem only; values come from tokens.css.
+ */
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-family);
+  font-size: 100%;
+  line-height: var(--line-height-text);
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS: follow the system text size setting (Dynamic Type). */
+@supports (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-family);
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* App shell: full dynamic viewport height, safe-area padding per side (AC-12). */
+#root,
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell {
+  padding-top: max(var(--shell-padding), env(safe-area-inset-top));
+  padding-right: max(var(--shell-padding), env(safe-area-inset-right));
+  padding-bottom: max(var(--shell-padding), env(safe-area-inset-bottom));
+  padding-left: max(var(--shell-padding), env(safe-area-inset-left));
+}
+
+/*
+ * Every screen: header / middle / footer. Header and footer are fixed rows of the grid,
+ * only the middle scrolls. At 200% text header and footer wrap, never scroll.
+ */
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header'
+    'middle'
+    'footer';
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.screen-header {
+  grid-area: header;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-item-gap);
+  min-height: var(--header-height);
+  padding-block: var(--header-padding-block);
+}
+
+.screen-middle {
+  grid-area: middle;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.screen-footer {
+  grid-area: footer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--footer-row-gap);
+  padding-block: var(--footer-padding-block);
+}
+
+/* Visible focus: solid outline with offset, >= 3:1 against every background (AC-13). */
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+[tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* No double-tap zoom delay on controls; never on the root, so pinch zoom is kept (AC-13). */
+button,
+[role='button'],
+a,
+label,
+summary,
+select,
+input {
+  touch-action: manipulation;
+}
+
+/*
+ * Reduced motion (AC-11, AC-13): effective value = in-app override ?? device preference.
+ * The view sets <html data-reduced-motion="true|false"> when the override exists; without it the media query decides.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduced-motion='false']) *,
+  html:not([data-reduced-motion='false']) *::before,
+  html:not([data-reduced-motion='false']) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
