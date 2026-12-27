@@ -46,10 +46,10 @@ Execution rules for this feature:
 Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the station heading «Космічна майстерня»;
 `__rehabTest.getState().screen.name === 'station'`; `npm run check` is green.
 
-- [ ] T-010 Test: dictionary values are non-empty and contain no `TODO`, `lorem`, `{{`, `undefined` or Latin-only words; `t()` resolves
+- [x] T-010 Test: dictionary values are non-empty and contain no `TODO`, `lorem`, `{{`, `undefined` or Latin-only words; `t()` resolves
   params; an unknown key is a type error — files: src/i18n/uk.test.ts — AC: AC-1 — check: `npx vitest run src/i18n` (expected FAIL:
   module missing)
-- [ ] T-011 Implementation: Ukrainian dictionary with all keys for 000 (station, rooms, room-repair, frame, pause, reminder, dialogs,
+- [x] T-011 Implementation: Ukrainian dictionary with all keys for 000 (station, rooms, room-repair, frame, pause, reminder, dialogs,
   notices, history, settings, test mode, repair text per A-6; the short frame progress label used in the fixed header / title row, e.g.
   «Крок {done} з {total}», with a param-resolution test case in T-010) and the typed `t()` helper — files: src/i18n/uk.ts, src/i18n/t.ts — AC:
   AC-1 — check: `npx vitest run src/i18n` PASS; `npm run check` green
