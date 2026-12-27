@@ -3,7 +3,7 @@
 // Strings are the real dictionary values of src/i18n/uk.ts, copied here so the test checks what the player sees.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, type GameId, openSim, resetSim, state, test } from './fixtures';
+import { expect, type GameId, openSim, resetSim, state, test, whenIdle } from './fixtures';
 
 const TITLE = 'Космічна майстерня';
 const REPAIR_FRESH = 'Станцію ще не відремонтовано';
@@ -13,6 +13,16 @@ const SETTINGS = 'Налаштування';
 const BACK = 'Назад';
 const LEVEL_1 = 'Рівень 1';
 const UNDER_REPAIR = 'Ремонтується';
+const CONTINUE = 'Продовжити ремонт';
+const REPAIR_ONE = 'Відновлено 1 рівень станції';
+// Frame and dialog strings (T-062: station after frame use).
+const FRAME_START = 'Почати';
+const REMINDER_CLOSE = 'Зрозуміло';
+const STEP = 'Зробити крок';
+const TO_STATION = 'До станції';
+const NEXT_LEVEL = 'Наступний рівень';
+const RESET = 'Почати з першого рівня';
+const RESET_CONFIRM = 'Скинути рівень';
 
 /** The five rooms in station order (AC-2). */
 const ROOMS: ReadonlyArray<{ id: GameId; name: string }> = [
@@ -175,4 +185,119 @@ test.describe('station screen', () => {
         .toEqual({ name: 'room', gameId: room.id });
     }
   });
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // T-062: the station after the frame was used (AC-2 continue button and repair text; AC-8 reset keeps repair).
+
+  test('AC-2: after completing the sim task in «Пульт керування» the CTA reads «Продовжити ремонт» and repair text changes, never "0%"', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await expect(page.locator('main'), 'AC-2: fresh repair text before playing').toContainText(REPAIR_FRESH);
+
+    await openPultTask(page);
+    await startTask(page);
+    await completeTask(page);
+    await whenIdle(page);
+    await button(page, TO_STATION).click();
+    await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+
+    const main = page.locator('main');
+    await expect(button(page, CONTINUE), 'AC-2: CTA after a completed task').toBeVisible();
+    await expect(button(page, START), 'AC-2: «Почати ремонт» is gone after real results').toHaveCount(0);
+    await expect(main, 'AC-2: repair text reflects the completed level').toContainText(REPAIR_ONE);
+    await expect(main, 'AC-2: fresh repair text is replaced').not.toContainText(REPAIR_FRESH);
+    const text = await main.innerText();
+    expect(text, 'AC-2: no percentage on the station').not.toMatch(/%/);
+    expect(text, 'AC-2: never "0"-based repair wording').not.toMatch(/\b0\b/);
+
+    const s = await state(page);
+    expect(s.repair.points, 'AC-2: repair points derive from the saved result').toBe(1);
+    expect(s.repair.text, 'AC-2: test API repair text equals what the station shows').toBe(REPAIR_ONE);
+  });
+
+  test('AC-2: an interrupted check task in «Пульт керування» → «Продовжити ремонт» resumes it', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await openPultTask(page);
+    await startTask(page);
+    await button(page, STEP).click();
+    await expect.poll(async () => (await state(page)).task?.progress.done).toBe(1);
+    const before = await state(page);
+    const taskId = before.task?.taskId;
+
+    await button(page, TO_STATION).click();
+    await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+    await expect.poll(async () => (await state(page)).games.pult.lifecycle).toBe('interrupted');
+
+    const cta = button(page, CONTINUE);
+    await expect(cta, 'AC-2: CTA offers to continue the interrupted task').toBeVisible();
+    await cta.click();
+    await expect
+      .poll(async () => (await state(page)).screen, { message: 'AC-2: CTA reopens the Пульт task' })
+      .toEqual({ name: 'game', gameId: 'pult' });
+    const after = await state(page);
+    expect(after.task?.gameId, 'AC-2: resumed task belongs to Пульт').toBe('pult');
+    expect(after.task?.taskId, 'AC-2: the same task is resumed, not a new one').toBe(taskId);
+    expect(after.task?.progress.done, 'AC-2: progress of the interrupted task is kept').toBe(1);
+  });
+
+  test('AC-8: reset of «Пульт керування» to level 1 keeps the station repair text', async ({ page }) => {
+    await openFreshStation(page);
+    await openPultTask(page);
+    await startTask(page);
+    await completeTask(page);
+    await button(page, NEXT_LEVEL).click();
+    await expect.poll(async () => (await state(page)).task?.level).toBe(2);
+    await whenIdle(page);
+    const repairBefore = (await state(page)).repair;
+    expect(repairBefore.text, 'AC-8: repair text before reset').toBe(REPAIR_ONE);
+
+    await button(page, RESET).click();
+    await expect.poll(async () => (await state(page)).dialog?.kind ?? null).toBe('reset-confirm');
+    await button(page, RESET_CONFIRM).click();
+    await expect
+      .poll(async () => (await state(page)).games.pult.level, { message: 'AC-8: Пульт returns to level 1' })
+      .toBe(1);
+    await whenIdle(page);
+
+    await button(page, TO_STATION).click();
+    await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+    const main = page.locator('main');
+    await expect(main, 'AC-8: repair text unchanged after reset').toContainText(REPAIR_ONE);
+    await expect(button(page, CONTINUE), 'AC-8: CTA still continues after reset').toBeVisible();
+    expect((await state(page)).repair, 'AC-8: repair progress unchanged after reset').toEqual(repairBefore);
+  });
 });
+
+function button(page: Page, name: string): Locator {
+  return page.getByRole('button', { name, exact: true });
+}
+
+async function openPultTask(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.__rehabTest?.openCheckTask('pult');
+  });
+  await expect
+    .poll(async () => (await state(page)).screen, { message: 'check task opens in Пульт' })
+    .toEqual({ name: 'game', gameId: 'pult' });
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('ready');
+}
+
+async function startTask(page: Page): Promise<void> {
+  await button(page, FRAME_START).click();
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('active');
+  if ((await state(page)).reminderOpen) {
+    await button(page, REMINDER_CLOSE).click();
+    await expect.poll(async () => (await state(page)).reminderOpen).toBe(false);
+  }
+}
+
+async function completeTask(page: Page): Promise<void> {
+  for (let i = 1; i <= 3; i++) {
+    await button(page, STEP).click();
+    await expect.poll(async () => (await state(page)).task?.progress.done).toBe(i);
+  }
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+}

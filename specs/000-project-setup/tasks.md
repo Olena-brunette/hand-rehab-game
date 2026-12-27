@@ -216,7 +216,7 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
 - [x] T-061 [US2] Integration: wire nav-history and visibility into the provider and boot (apply navOps after each accepted transition;
   register listeners) — files: src/app/AppProvider.tsx, src/main.tsx — AC: AC-7, AC-8, AC-17 — check: `npm run build && npx playwright
   test e2e/back.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
-- [ ] T-062 [US2] e2e: station after frame use: after completing the sim task in `pult`, the CTA reads «Продовжити ремонт» and repair
+- [x] T-062 [US2] e2e: station after frame use: after completing the sim task in `pult`, the CTA reads «Продовжити ремонт» and repair
   text changes (never "0%"); an interrupted check task in `pult` → CTA resumes it; reset keeps the repair text — files:
   e2e/station.spec.ts — AC: AC-2, AC-8 — check: `npm run build && npx playwright test e2e/station.spec.ts` PASS (if it fails, fix only
   StationScreen/progress inside this task)
