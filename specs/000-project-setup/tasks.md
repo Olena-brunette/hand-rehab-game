@@ -397,7 +397,7 @@ run and the Judge suite.
   after; `npm run check` green; `npm run build && npx playwright test` green
 
 ## Fixes, attempt 3
-- [ ] T-902 Fix (verification a2, AC-10, D-2): `src/platform/storage/repository.ts` `apply()` swallows a failed write, so a completion
+- [x] T-902 Fix (verification a2, AC-10, D-2): `src/platform/storage/repository.ts` `apply()` swallows a failed write, so a completion
   made while saving fails loses its history entry permanently, contrary to `data-model.md` ("in-memory state kept; next write retried;
   nothing deleted") and the `write-failed` notice text. Keep the failed puts and replay them, in their original order and before the
   next write, once a write succeeds again (or on the next write attempt); never let a replayed older put overwrite a newer value of the

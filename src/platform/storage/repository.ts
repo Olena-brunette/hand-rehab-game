@@ -2,6 +2,11 @@
 // (IndexedDB, or the memory store when IndexedDB cannot be used: `openRecordStore`). A completion is one store write, so history and game land atomically (AC-6).
 // A failed write is reported through `onError` and the queue moves on; `whenIdle` resolves once every pending write has
 // committed or failed (contracts/rehab-test-api.md `whenIdle`). Saved records load back for HYDRATE (AC-9).
+// Retry (data-model.md "Notices" write-failed: "next write retried; nothing deleted", AC-10, T-902): the puts of a failed write are
+// kept and replayed, in their original order, in the same transaction as the next write, ahead of its own puts. A kept put whose
+// key a newer put has replaced is dropped, so a replay never overwrites a newer value. If that combined write fails, the next op
+// is still tried on its own, so a kept put can never block later saves. Puts to suspended keys are never kept or replayed. A value
+// that can never be stored (`DataCloneError`, `DataError`) is reported and not kept. `pendingWrites` = queued ops + kept puts.
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -82,6 +87,7 @@ export interface Restored {
 
 export interface Repository {
   readonly backend: RecordStore['kind'];
+  /** Queued ops plus the records of failed writes that wait for a retry (`storageHealth.pendingWrites`). */
   readonly pendingWrites: number;
   /** Keys `<store>:<key>` that no write may touch (safe recovery). */
   readonly suspendedKeys: readonly string[];
@@ -97,6 +103,16 @@ const keyOf = (store: StoreName, value: unknown): unknown =>
   (value as Record<string, unknown> | null)?.[KEY_PATHS[store]];
 
 const suspendKey = (store: StoreName, key: unknown): string => `${store}:${String(key)}`;
+
+/** `<store>:<key>` of a put (quarantine entries have no key of their own and are never kept for a retry). */
+const putKey = (put: StorePut): string =>
+  put.store === 'quarantine' ? 'quarantine:' : suspendKey(put.store, keyOf(put.store, put.value));
+
+/** Errors a retry cannot fix: the value itself cannot be stored (structured clone or key failure). */
+const neverStorable = (error: unknown): boolean => {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'DataCloneError' || name === 'DataError';
+};
 
 const validGameId = (x: unknown): x is GameId =>
   typeof x === 'string' && (GAME_IDS as readonly string[]).includes(x);
@@ -126,14 +142,37 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
   const isSuspended = (put: StorePut): boolean =>
     put.store !== 'quarantine' && suspended.has(suspendKey(put.store, keyOf(put.store, put.value)));
 
+  /** Puts that failed to save, oldest first, at most one per key; replayed with the next write. */
+  let retry: StorePut[] = [];
+
+  const allowedOf = (puts: readonly StorePut[]): StorePut[] => puts.filter((put) => !isSuspended(put));
+
+  /** The kept puts whose key is not replaced by `newer`. */
+  const notReplacedBy = (kept: readonly StorePut[], newer: readonly StorePut[]): StorePut[] => {
+    const keys = new Set(newer.map(putKey));
+    return kept.filter((put) => !keys.has(putKey(put)));
+  };
+
   async function apply(op: PersistOp): Promise<void> {
+    const puts = putsFor(op);
+    const allowed = allowedOf(puts);
+    if (allowed.length < puts.length) warn(`write skipped: ${targetOf(op)} is suspended`);
+    const replay = allowedOf(notReplacedBy(retry, allowed));
     try {
-      const puts = putsFor(op);
-      const allowed = puts.filter((put) => !isSuspended(put));
-      if (allowed.length < puts.length) warn(`write skipped: ${targetOf(op)} is suspended`);
+      if (replay.length > 0) {
+        try {
+          await store.write([...replay, ...allowed]);
+          retry = [];
+          return;
+        } catch {
+          warn(`retry failed: ${String(replay.length)} record(s) kept for the next write`);
+        }
+      }
       if (allowed.length > 0) await store.write(allowed);
+      retry = replay;
     } catch (error) {
       warn(`write failed: ${op.type} ${targetOf(op)}`);
+      retry = neverStorable(error) ? replay : [...replay, ...allowed];
       options.onError?.(error, op);
     } finally {
       pending -= 1;
@@ -217,7 +256,7 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
   return {
     backend: store.kind,
     get pendingWrites() {
-      return pending;
+      return pending + retry.length;
     },
     get suspendedKeys() {
       return [...suspended];

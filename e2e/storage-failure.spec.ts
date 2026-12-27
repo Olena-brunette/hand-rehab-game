@@ -26,6 +26,7 @@ const STEP = 'Зробити крок';
 const TO_STATION = 'До станції';
 const BACK = 'Назад';
 const RESUME = 'Продовжити';
+const NEXT_LEVEL = 'Наступний рівень';
 
 const NOTICE_ICON = 'Увага';
 const NOTICE_DISMISS = 'Закрити повідомлення';
@@ -358,6 +359,46 @@ test.describe('storage failure notices and safe recovery', () => {
     await expectAppUsable(page, 'pult');
 
     await simulateStorageFailure(page, 'none');
+  });
+
+  // T-902 / Verifier a2 case N10 (defect D-2): data-model.md "Notices" write-failed: "in-memory state kept; next write retried".
+  test('AC-10: a completion made while saving fails is saved by the next write and survives a reload', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await openTask(page, 'plata');
+    await startTask(page);
+
+    await simulateStorageFailure(page, 'write');
+    await page.evaluate(() => {
+      window.__rehabTest?.completeTask();
+    });
+    await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+    await whenIdle(page);
+    await expectNoticeShown(page, 'write-failed');
+    await expect(page.getByText(NOTICE_TEXT['write-failed']), 'AC-10: one write-failed notice').toHaveCount(
+      1,
+    );
+    const during = await state(page);
+    expect(during.games.plata.historyCount, 'AC-10: the completion is kept in memory').toBe(1);
+    expect(during.storage.pendingWrites, 'AC-10: the failed save waits for a retry').toBeGreaterThan(0);
+
+    await simulateStorageFailure(page, 'none');
+    await button(page, NEXT_LEVEL).click();
+    await expect.poll(async () => (await state(page)).games.plata.level).toBe(2);
+    await whenIdle(page);
+    expect((await state(page)).storage.pendingWrites, 'AC-10: nothing is left to retry').toBe(0);
+    await expect(
+      page.getByText(NOTICE_TEXT['write-failed']),
+      'AC-10: still one write-failed notice',
+    ).toHaveCount(1);
+    const history = (await dumpDb(page, SIM_DB)).stores.history;
+    expect(history?.keys, 'AC-10: the history entry reached the database').toHaveLength(1);
+
+    await reload(page);
+    const after = await state(page);
+    expect(after.games.plata.level, 'AC-10: the level saved by the later write').toBe(2);
+    expect(after.games.plata.historyCount, 'D-2: the completion made during the failure is not lost').toBe(1);
   });
 
   test('AC-10: an invalid saved record shows the read notice after reload and is kept aside, not deleted', async ({

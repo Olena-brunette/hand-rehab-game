@@ -597,3 +597,212 @@ describe('restore (validation and safe recovery)', () => {
     opened.close();
   });
 });
+
+// T-902 (verification a2, D-2; AC-10, data-model.md "Notices" write-failed: "in-memory state kept; next write retried; nothing
+// deleted"): a failed write is kept and replayed before the next write, in its original order; a replayed older put never
+// overwrites a newer value of the same key; suspended keys stay untouched; `pendingWrites` counts the records waiting for a retry.
+describe('retry of failed writes', () => {
+  const appRecord = (lastActiveGameId: 'pult' | 'plata' | null): PersistOp => ({
+    type: 'putApp',
+    record: { v: 1, key: 'app', reducedMotionOverride: null, lastActiveGameId },
+  });
+  const plataPut = (level: number): PersistOp => ({
+    type: 'putGame',
+    record: { ...record(level), gameId: 'plata' },
+  });
+
+  /** Wraps a memory store: while `failing` is on every write rejects like an aborted transaction; every attempt is recorded. */
+  function flaky(inner: RecordStore = createMemoryStore()) {
+    const attempts: Array<{ readonly puts: readonly StorePut[]; readonly ok: boolean }> = [];
+    const control = { failing: false };
+    const store: RecordStore = {
+      kind: inner.kind,
+      getAll: (s) => inner.getAll(s),
+      async write(puts) {
+        attempts.push({ puts, ok: !control.failing });
+        if (control.failing) throw new DOMException('simulated abort', 'AbortError');
+        await inner.write(puts);
+      },
+    };
+    return { store, attempts, control };
+  }
+
+  test('AC-10: a completion that failed to save is written with the next successful write (D-2)', async () => {
+    const { store, control } = flaky();
+    const failures: PersistOp[] = [];
+    const repo = createRepository(store, { onError: (_error, op) => failures.push(op) });
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    expect(failures).toEqual([complete('t-1')]);
+    control.failing = false;
+    repo.enqueue([putGame(2)]);
+    await repo.whenIdle();
+    const loaded = await repo.load();
+    expect(loaded.history, 'AC-10: the history entry of the failed completion is kept').toEqual([
+      history('t-1'),
+    ]);
+    expect(loaded.games, 'AC-10: the newer game record wins').toEqual([record(2)]);
+    expect(repo.pendingWrites).toBe(0);
+  });
+
+  test('AC-10: several failed ops are replayed in their original order, before the next write', async () => {
+    const { store, attempts, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([complete('t-1'), plataPut(3), appRecord('pult')]);
+    await repo.whenIdle();
+    control.failing = false;
+    const before = attempts.length;
+    repo.enqueue([putGame(4)]);
+    await repo.whenIdle();
+    const succeeded = attempts.slice(before).filter((a) => a.ok);
+    expect(succeeded, 'one successful write carries the replay and the new op').toHaveLength(1);
+    expect(succeeded[0]?.puts).toEqual([
+      { store: 'history', value: history('t-1') },
+      { store: 'games', value: { ...record(3), gameId: 'plata' } },
+      { store: 'app', value: appRecord('pult').record },
+      { store: 'games', value: record(4) },
+    ]);
+    const loaded = await repo.load();
+    expect(loaded.history).toEqual([history('t-1')]);
+    expect(loaded.games).toEqual(expect.arrayContaining([record(4), { ...record(3), gameId: 'plata' }]));
+    expect(loaded.app).toEqual([appRecord('pult').record]);
+  });
+
+  test('AC-10: of two failed puts of one key only the newer is replayed', async () => {
+    const { store, attempts, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([putGame(2), putGame(3)]);
+    await repo.whenIdle();
+    control.failing = false;
+    const before = attempts.length;
+    repo.enqueue([appRecord(null)]);
+    await repo.whenIdle();
+    const written = attempts.slice(before).flatMap((a) => (a.ok ? a.puts : []));
+    expect(written).toEqual([
+      { store: 'games', value: record(3) },
+      { store: 'app', value: appRecord(null).record },
+    ]);
+    expect((await repo.load()).games).toEqual([record(3)]);
+  });
+
+  test('AC-10: a replayed older put never overwrites a newer value of the same key', async () => {
+    const { store, attempts, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    control.failing = false;
+    const before = attempts.length;
+    repo.enqueue([putGame(5)]);
+    await repo.whenIdle();
+    const written = attempts.slice(before).flatMap((a) => (a.ok ? a.puts : []));
+    expect(
+      written.filter((put) => put.store === 'games'),
+      'the stale record(1) of the failed completion is not written',
+    ).toEqual([{ store: 'games', value: record(5) }]);
+    repo.enqueue([appRecord('pult')]);
+    await repo.whenIdle();
+    const loaded = await repo.load();
+    expect(loaded.games).toEqual([record(5)]);
+    expect(loaded.history).toEqual([history('t-1')]);
+  });
+
+  test('AC-10: an older failed put is dropped once a newer value of its key has been saved', async () => {
+    const inner = createMemoryStore();
+    const { store, control } = flaky(inner);
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([putGame(1), appRecord('pult')]);
+    await repo.whenIdle();
+    expect(repo.pendingWrites, 'two records wait for a retry').toBe(2);
+    control.failing = false;
+    repo.enqueue([putGame(6)]);
+    await repo.whenIdle();
+    expect(repo.pendingWrites).toBe(0);
+    expect((await repo.load()).games).toEqual([record(6)]);
+    expect((await repo.load()).app).toEqual([appRecord('pult').record]);
+  });
+
+  test('AC-10: pendingWrites counts the records waiting for a retry until they are saved', async () => {
+    const { store, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    expect(repo.pendingWrites, 'history entry + game record wait for a retry').toBe(2);
+    repo.enqueue([plataPut(2)]);
+    await repo.whenIdle();
+    expect(repo.pendingWrites, 'a later failed op adds its record').toBe(3);
+    control.failing = false;
+    repo.enqueue([appRecord(null)]);
+    await repo.whenIdle();
+    expect(repo.pendingWrites).toBe(0);
+    const loaded = await repo.load();
+    expect(loaded.history).toEqual([history('t-1')]);
+    expect(loaded.games).toEqual(expect.arrayContaining([record(1), { ...record(2), gameId: 'plata' }]));
+  });
+
+  test('AC-10: each failed op is reported once; replays that fail again are not reported again', async () => {
+    const { store, control } = flaky();
+    const failures: PersistOp[] = [];
+    const repo = createRepository(store, { onError: (_error, op) => failures.push(op) });
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    repo.enqueue([plataPut(2)]);
+    await repo.whenIdle();
+    expect(failures).toEqual([complete('t-1'), plataPut(2)]);
+    control.failing = false;
+    repo.enqueue([appRecord(null)]);
+    await repo.whenIdle();
+    expect(failures).toHaveLength(2);
+  });
+
+  test('AC-10: a value that can never be stored is not retried and does not block later writes', async () => {
+    const { store, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = false;
+    const bad: PersistOp = { type: 'putGame', record: { ...record(2), settings: { fn: () => 1 } } };
+    repo.enqueue([bad]);
+    await repo.whenIdle();
+    expect(repo.pendingWrites).toBe(0);
+    repo.enqueue([appRecord('pult')]);
+    await repo.whenIdle();
+    expect((await repo.load()).app).toEqual([appRecord('pult').record]);
+  });
+
+  test('AC-10: a replay never touches a suspended key; nothing is deleted', async () => {
+    const inner = createMemoryStore();
+    const future = { v: 2, gameId: 'pult', shape: 'from a newer app' };
+    await inner.write([{ store: 'games', value: future }]);
+    const { store, attempts, control } = flaky(inner);
+    const repo = createRepository(store);
+    const restored = await repo.restore({
+      modules: { plata: makeDoubleModule() },
+      newSeed: () => 7,
+      notify: () => undefined,
+    });
+    await restored.recovery;
+    expect(repo.suspendedKeys).toEqual(['games:pult']);
+    control.failing = true;
+    repo.enqueue([complete('t-1'), plataPut(2)]);
+    await repo.whenIdle();
+    control.failing = false;
+    const before = attempts.length;
+    repo.enqueue([appRecord('plata')]);
+    await repo.whenIdle();
+    const written = attempts.slice(before).flatMap((a) => (a.ok ? a.puts : []));
+    expect(written.some((put) => put.store === 'games' && keyOfGame(put.value) === 'pult')).toBe(false);
+    const loaded = await repo.load();
+    expect(loaded.games).toEqual(expect.arrayContaining([future, { ...record(2), gameId: 'plata' }]));
+    expect(loaded.games).toHaveLength(2);
+    expect(loaded.history).toEqual([history('t-1')]);
+    expect(repo.suspendedKeys).toEqual(['games:pult']);
+    expect(repo.pendingWrites).toBe(0);
+  });
+
+  const keyOfGame = (value: unknown): unknown => (value as { gameId?: unknown } | null)?.gameId;
+});
