@@ -138,6 +138,13 @@ async function reload(page: Page): Promise<void> {
   await expect.poll(async () => (await state(page)).screen.name).toBe('station');
 }
 
+/** Reloads at once, without waiting for any pending write (a player pressing reload), then waits for the test API again. */
+async function reloadAtOnce(page: Page): Promise<void> {
+  await page.reload();
+  await page.waitForFunction(() => window.__rehabTest?.version === 1);
+  await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+}
+
 /** AC-10 "app usable": a room opens from the station and «Назад» returns to it. */
 async function expectAppUsable(page: Page, gameId: GameId): Promise<void> {
   await roomControl(page, gameId).first().click();
@@ -444,6 +451,76 @@ test.describe('storage failure notices and safe recovery', () => {
       (await state(page)).games.plata.historyCount,
       'L4: the completion made during the failure is not lost',
     ).toBe(1);
+  });
+
+  // T-905 / Verifier a3 defect D-3: storage recovers and the player reloads at once. No later write, no emulated hide and no wait
+  // for any write before the reload: the kept puts must survive through the write journal.
+  test('AC-10: a completion made while saving fails survives a real reload right after storage recovers (D-3)', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await openTask(page, 'plata');
+    await startTask(page);
+
+    await simulateStorageFailure(page, 'write');
+    await page.evaluate(() => {
+      window.__rehabTest?.completeTask();
+    });
+    await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+    await whenIdle(page);
+    await expectNoticeShown(page, 'write-failed');
+    expect(
+      (await state(page)).storage.pendingWrites,
+      'AC-10: the failed save waits for a retry',
+    ).toBeGreaterThan(0);
+
+    await simulateStorageFailure(page, 'none');
+    await reloadAtOnce(page);
+
+    const after = await state(page);
+    expect(after.games.plata.historyCount, 'D-3: the completion made during the failure is not lost').toBe(1);
+    expect(after.games.plata.lifecycle, 'D-3: the task is not back to an earlier state').not.toBe('paused');
+    await whenIdle(page);
+    expect(
+      (await state(page)).storage.pendingWrites,
+      'AC-10: nothing is left to retry after the boot replay',
+    ).toBe(0);
+    expect(
+      (await dumpDb(page, SIM_DB)).stores.history?.keys,
+      'AC-10: the history entry reached the database',
+    ).toHaveLength(1);
+
+    // A second reload finds it again: it is in the database now, not only replayed into memory.
+    await reloadAtOnce(page);
+    expect((await state(page)).games.plata.historyCount, 'AC-10: still saved after another reload').toBe(1);
+  });
+
+  // Verifier a3 repro R1 (specs/000-project-setup/evidence/qa/negative-a3.spec.ts), promoted: fail → complete → recover → the page
+  // reloads itself at once (`location.reload()` in the same evaluate as the recovery).
+  test('AC-10: R1 completion during failure survives recovery + immediate real reload', async ({ page }) => {
+    await openFreshStation(page);
+    await openTask(page, 'plata');
+    await startTask(page);
+    await page.evaluate(async () => {
+      const t = window.__rehabTest;
+      t?.simulateStorageFailure?.('write');
+      t?.completeTask();
+      await t?.whenIdle();
+    });
+    const during = await state(page);
+    expect(during.games.plata.historyCount, 'precondition: the completion is in memory').toBe(1);
+    expect(during.storage.pendingWrites, 'precondition: the failed save is kept').toBeGreaterThan(0);
+
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.evaluate(() => {
+        window.__rehabTest?.simulateStorageFailure?.('none');
+        window.location.reload();
+      }),
+    ]);
+    await page.waitForFunction(() => window.__rehabTest?.version === 1);
+    await expect.poll(async () => (await state(page)).screen.name).toBe('station');
+    expect((await state(page)).games.plata.historyCount, 'R1: the completion survives the reload').toBe(1);
   });
 
   test('AC-10: an invalid saved record shows the read notice after reload and is kept aside, not deleted', async ({

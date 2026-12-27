@@ -860,3 +860,218 @@ describe('retry of failed writes', () => {
 
   const keyOfGame = (value: unknown): unknown => (value as { gameId?: unknown } | null)?.gameId;
 });
+
+// T-905 (verification a3, D-3; AC-10, data-model.md "Write journal"): kept puts are mirrored synchronously into a write journal that
+// survives a real reload. The journal holds only puts not yet committed (updated when they are written or superseded). At boot
+// `restore` validates the journal puts like stored records, writes the valid ones to the store in their original order and clears
+// the journal only after that write has committed; invalid entries are ignored and logged; suspended keys are never written.
+describe('write journal (T-905)', () => {
+  /** A journal in memory that records every save. */
+  function memoryJournal(initial: unknown[] = []) {
+    const state = { current: [...initial], saves: 0 };
+    return {
+      state,
+      journal: {
+        read: () => [...state.current],
+        save(puts: readonly unknown[]) {
+          state.current = structuredClone([...puts]);
+          state.saves += 1;
+        },
+      },
+    };
+  }
+
+  /** A memory store that rejects a write when `fails(puts)` says so; every attempt is recorded. */
+  function failingWhen(
+    fails: (puts: readonly StorePut[]) => boolean,
+    inner: RecordStore = createMemoryStore(),
+  ) {
+    const attempts: Array<{ readonly puts: readonly StorePut[]; readonly ok: boolean }> = [];
+    const store: RecordStore = {
+      kind: inner.kind,
+      getAll: (s) => inner.getAll(s),
+      async write(puts) {
+        const fail = fails(puts);
+        attempts.push({ puts, ok: !fail });
+        if (fail) throw new DOMException('simulated abort', 'AbortError');
+        await inner.write(puts);
+      },
+    };
+    return { store, attempts, inner };
+  }
+
+  const restoreOptions = { modules: {}, newSeed: () => 9, notify: () => undefined };
+  const historyPut = (id: string): StorePut => ({ store: 'history', value: history(id) });
+  const gamePut = (level: number): StorePut => ({ store: 'games', value: record(level) });
+
+  test('AC-10: the puts of a failed write are in the journal as soon as the failure is handled, in order', async () => {
+    const { journal, state } = memoryJournal();
+    const control = { failing: true };
+    const { store } = failingWhen(() => control.failing);
+    const repo = createRepository(store, { journal });
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    expect(state.current).toEqual([historyPut('t-1'), gamePut(1)]);
+    expect(repo.pendingWrites).toBe(2);
+  });
+
+  test('AC-10: once the kept puts are written by the next write, the journal is empty', async () => {
+    const { journal, state } = memoryJournal();
+    const control = { failing: true };
+    const { store } = failingWhen(() => control.failing);
+    const repo = createRepository(store, { journal });
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    control.failing = false;
+    repo.enqueue([putGame(2)]);
+    await repo.whenIdle();
+    expect(state.current).toEqual([]);
+    expect(repo.pendingWrites).toBe(0);
+  });
+
+  test('AC-10: once replayKept has written the kept puts, the journal is empty', async () => {
+    const { journal, state } = memoryJournal();
+    const control = { failing: true };
+    const { store } = failingWhen(() => control.failing);
+    const repo = createRepository(store, { journal });
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    control.failing = false;
+    repo.replayKept();
+    await repo.whenIdle();
+    expect(state.current).toEqual([]);
+  });
+
+  test('AC-10: a kept put superseded by a newer committed put of its key leaves the journal', async () => {
+    const { journal, state } = memoryJournal();
+    const control = { failing: true };
+    // After recovery, writes with the history entry still fail; the game record alone saves.
+    const { store } = failingWhen((puts) => control.failing || puts.some((put) => put.store === 'history'));
+    const repo = createRepository(store, { journal });
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    control.failing = false;
+    repo.enqueue([putGame(2)]);
+    await repo.whenIdle();
+    expect(state.current, 'only the history put is still not committed').toEqual([historyPut('t-1')]);
+    expect(repo.pendingWrites).toBe(1);
+  });
+
+  test('AC-10: at boot the journal puts are written in their original order, restored, and the journal is cleared', async () => {
+    const inner = createMemoryStore();
+    await inner.write([historyPut('t-0'), historyPut('t-1')]);
+    const { journal, state } = memoryJournal([historyPut('t-1'), gamePut(2), historyPut('t-2')]);
+    const { store, attempts } = failingWhen(() => false, inner);
+    const repo = createRepository(store, { journal });
+    const restored = await repo.restore(restoreOptions);
+    expect(attempts.map((a) => a.puts)).toEqual([[historyPut('t-1'), gamePut(2), historyPut('t-2')]]);
+    expect(state.current).toEqual([]);
+    expect(restored.games.pult).toEqual(record(2));
+    expect(restored.history.map((h) => h.id).sort(), 'no duplicate of an entry already stored').toEqual([
+      't-0',
+      't-1',
+      't-2',
+    ]);
+    const loaded = await repo.load();
+    expect(loaded.games).toEqual([record(2)]);
+    expect(loaded.history).toHaveLength(3);
+    expect(repo.pendingWrites).toBe(0);
+  });
+
+  test('AC-10: the journal is cleared only after the boot write has committed', async () => {
+    const store = manualStore();
+    const { journal, state } = memoryJournal([historyPut('t-1'), gamePut(1)]);
+    const repo = createRepository(store, { journal });
+    const restoring = repo.restore(restoreOptions);
+    await tick();
+    expect(store.calls).toHaveLength(1);
+    expect(store.calls[0]?.puts).toEqual([historyPut('t-1'), gamePut(1)]);
+    expect(state.current, 'still journaled while the write is pending').toHaveLength(2);
+    store.calls[0]?.resolve();
+    await restoring;
+    expect(state.current).toEqual([]);
+  });
+
+  test('AC-10: invalid journal entries are ignored and logged, never applied, and stored data is not deleted', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const inner = createMemoryStore();
+    await inner.write([historyPut('t-0'), gamePut(4)]);
+    const { journal, state } = memoryJournal([
+      'garbage',
+      null,
+      { store: 'games', value: { v: 1, gameId: 'nope' } },
+      { store: 'games', value: { ...record(1), v: 2 } },
+      { store: 'quarantine', value: { store: 'games', key: 'pult', raw: 1, reason: 'invalid', at: AT } },
+      { store: 'nowhere', value: history('t-9') },
+      { store: 'history', value: { ...history('t-8'), outcome: 'lost' } },
+      historyPut('t-1'),
+    ]);
+    const { store, attempts } = failingWhen(() => false, inner);
+    const repo = createRepository(store, { journal });
+    const restored = await repo.restore(restoreOptions);
+    await restored.recovery;
+    expect(
+      attempts.map((a) => a.puts),
+      'only the valid entry is written',
+    ).toEqual([[historyPut('t-1')]]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('journal'));
+    const loaded = await repo.load();
+    expect(loaded.games).toEqual([record(4)]);
+    expect(loaded.history).toEqual(expect.arrayContaining([history('t-0'), history('t-1')]));
+    expect(loaded.history).toHaveLength(2);
+    expect(restored.games.pult).toEqual(record(4));
+    expect(state.current).toEqual([]);
+    expect(repo.quarantined, 'journal entries are never quarantined').toBe(0);
+    warn.mockRestore();
+  });
+
+  test('AC-10: a journal put to a suspended key is never written; the stored original stays', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const inner = createMemoryStore();
+    const future = { v: 2, gameId: 'pult', shape: 'from a newer app' };
+    await inner.write([{ store: 'games', value: future }]);
+    const { journal } = memoryJournal([gamePut(3), historyPut('t-1')]);
+    const { store, attempts } = failingWhen(() => false, inner);
+    const repo = createRepository(store, { journal });
+    const restored = await repo.restore(restoreOptions);
+    await restored.recovery;
+    const written = attempts.flatMap((a) => a.puts).filter((put) => put.store !== 'quarantine');
+    expect(written).toEqual([historyPut('t-1')]);
+    expect((await repo.load()).games).toEqual([future]);
+    expect(repo.suspendedKeys).toEqual(['games:pult']);
+    expect(restored.games.pult?.level, 'the suspended key is not restored from the journal').not.toBe(3);
+    warn.mockRestore();
+  });
+
+  test('AC-10: a failing boot write keeps the journal, counts it as pending and replays it with the next write', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const control = { failing: true };
+    const { journal, state } = memoryJournal([historyPut('t-1'), gamePut(1)]);
+    const { store } = failingWhen(() => control.failing);
+    const repo = createRepository(store, { journal });
+    const restored = await repo.restore(restoreOptions);
+    expect(
+      restored.history.map((h) => h.id),
+      'kept in memory like any kept put',
+    ).toEqual(['t-1']);
+    expect(state.current).toEqual([historyPut('t-1'), gamePut(1)]);
+    expect(repo.pendingWrites).toBe(2);
+    control.failing = false;
+    repo.enqueue([putGame(2)]);
+    await repo.whenIdle();
+    expect(state.current).toEqual([]);
+    const loaded = await repo.load();
+    expect(loaded.history).toEqual([history('t-1')]);
+    expect(loaded.games).toEqual([record(2)]);
+    warn.mockRestore();
+  });
+
+  test('AC-10: an empty journal writes nothing at boot', async () => {
+    const { journal, state } = memoryJournal();
+    const { store, attempts } = failingWhen(() => false);
+    const repo = createRepository(store, { journal });
+    await repo.restore(restoreOptions);
+    expect(attempts).toEqual([]);
+    expect(state.saves).toBe(0);
+  });
+});

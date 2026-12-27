@@ -1,6 +1,9 @@
 // Boot (plan "Boot"): mode → open the mode's IndexedDB (or memory) → load + validate records (safe recovery) → HYDRATE → render.
 // Player mode uses `kosmichna-maisternia`, test mode `kosmichna-maisternia-sim` (data-model.md "Databases"). Test mode (ADR 0008)
 // is a dynamic import behind `import.meta.env.DEV`, so the production build drops it together with `window.__rehabTest`.
+// Write journal (T-905, data-model.md "Write journal"): each mode's database has its own `localStorage` journal of kept puts; it is
+// used only on IndexedDB (a memory store does not outlive the page, and replaying into it would lose the journal). A test-mode
+// `reset()` clears the sim journal with the sim database, and a repository of an earlier mount no longer writes to it.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -13,6 +16,12 @@ import { t } from './i18n/t';
 import { log, warn } from './platform/log';
 import { createNavHistory } from './platform/nav-history';
 import { newSeed } from './platform/seed';
+import {
+  browserStorage,
+  createWriteJournal,
+  journalKey,
+  type WriteJournal,
+} from './platform/storage/journal';
 import {
   createRepository,
   openRecordStore,
@@ -39,6 +48,7 @@ async function boot(): Promise<void> {
   if (container === null) return;
   const root = createRoot(container);
   let generation = 0;
+  const journal = createWriteJournal(journalKey(dbNameFor(mode)), browserStorage);
 
   const testMode =
     import.meta.env.DEV && mode === 'sim'
@@ -47,6 +57,7 @@ async function boot(): Promise<void> {
         ).installTestMode({
           remount: () => {
             generation += 1;
+            journal.save([]);
             void mount();
           },
         })
@@ -93,10 +104,20 @@ async function boot(): Promise<void> {
     if (store === undefined) return;
     const mountGeneration = generation;
     const notices = createNoticePort();
+    const mountJournal: WriteJournal | undefined =
+      store.kind === 'indexeddb'
+        ? {
+            read: () => (mountGeneration === generation ? journal.read() : []),
+            save: (puts) => {
+              if (mountGeneration === generation) journal.save(puts);
+            },
+          }
+        : undefined;
     const repository = createRepository(store, {
       onError: () => {
         void notices.notify('write-failed');
       },
+      ...(mountJournal === undefined ? {} : { journal: mountJournal }),
     });
     const openNotice = testMode === null ? (opened?.notice ?? null) : testMode.notice;
     if (openNotice !== null) void notices.notify(openNotice);

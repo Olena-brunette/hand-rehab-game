@@ -9,6 +9,11 @@
 // that can never be stored (`DataCloneError`, `DataError`) is reported and not kept. `pendingWrites` = queued ops + kept puts.
 // `replayKept` (T-904) queues a replay of the kept puts with no new op, for when no later write may come (the page is hidden);
 // it runs after the writes already queued and does nothing when nothing is kept. A failing replay keeps the puts, unreported.
+// Write journal (T-905, D-3): with a `journal`, the kept puts are mirrored into it synchronously whenever they change (kept after a
+// failure, written, or superseded by a newer put of their key), so it only ever holds puts not yet committed and survives a real
+// reload. At boot `restore` validates the journal puts with the same validators as stored records, drops invalid ones and those of
+// suspended keys (logged), writes the rest in their original order in one transaction and clears the journal only after that
+// write has committed; the restored state includes them. If that write fails they stay kept (and journaled) for the next write.
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -26,8 +31,9 @@ import {
   type RestoreModules,
   type Validated,
 } from '../../domain/validation';
-import { warn } from '../log';
+import { log, warn } from '../log';
 import { createIdbStore, openDb } from './idb';
+import type { WriteJournal } from './journal';
 import { createMemoryStore } from './memory-store';
 import { DB_VERSION, upgrades } from './schema';
 
@@ -65,6 +71,8 @@ export interface RawSnapshot {
 
 export interface RepositoryOptions {
   readonly onError?: (error: unknown, op: PersistOp) => void;
+  /** Mirrors the kept puts so they survive a reload (T-905); omit it for a store that does not outlive the page. */
+  readonly journal?: WriteJournal;
 }
 
 export interface RestoreOptions {
@@ -149,6 +157,13 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
   /** Puts that failed to save, oldest first, at most one per key; replayed with the next write. */
   let retry: StorePut[] = [];
 
+  /** Sets the kept puts and mirrors them into the journal in the same task (T-905); no journal write when nothing changes. */
+  function keep(next: StorePut[]): void {
+    const unchanged = next.length === retry.length && next.every((put, i) => put === retry[i]);
+    retry = next;
+    if (!unchanged) options.journal?.save(retry);
+  }
+
   const allowedOf = (puts: readonly StorePut[]): StorePut[] => puts.filter((put) => !isSuspended(put));
 
   /** The kept puts whose key is not replaced by `newer`. */
@@ -166,17 +181,17 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
       if (replay.length > 0) {
         try {
           await store.write([...replay, ...allowed]);
-          retry = [];
+          keep([]);
           return;
         } catch {
           warn(`retry failed: ${String(replay.length)} record(s) kept for the next write`);
         }
       }
       if (allowed.length > 0) await store.write(allowed);
-      retry = replay;
+      keep(replay);
     } catch (error) {
       warn(`write failed: ${op.type} ${targetOf(op)}`);
-      retry = neverStorable(error) ? replay : [...replay, ...allowed];
+      keep(neverStorable(error) ? replay : [...replay, ...allowed]);
       options.onError?.(error, op);
     } finally {
       pending -= 1;
@@ -189,10 +204,65 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     if (kept.length === 0) return;
     try {
       await store.write(kept);
-      retry = [];
+      keep([]);
     } catch {
       warn(`retry failed: ${String(kept.length)} record(s) kept for the next write`);
     }
+  }
+
+  /** A journal entry as a put, when it is well formed and passes the same validation as a stored record; else `null`. */
+  function journalPut(entry: unknown, modules: RestoreModules): StorePut | null {
+    const store = (entry as { store?: unknown } | null)?.store;
+    const value = (entry as { value?: unknown } | null)?.value;
+    const verdict =
+      store === 'games'
+        ? validateGameRecord(value, modules)
+        : store === 'history'
+          ? validateHistoryEntry(value)
+          : store === 'app'
+            ? validateAppRecord(value)
+            : null;
+    return verdict?.ok === true ? { store: store as StoreName, value: verdict.value } : null;
+  }
+
+  /**
+   * Boot replay of the journal (T-905): the valid puts not on a suspended key, in their original order (the last put of a key wins),
+   * written in one transaction through the queue. The journal is cleared after the commit; on failure the puts stay kept and journaled.
+   * Returns the puts to merge into the restored state.
+   */
+  async function replayJournal(modules: RestoreModules): Promise<StorePut[]> {
+    const journal = options.journal;
+    const entries = journal?.read() ?? [];
+    if (journal === undefined || entries.length === 0) return [];
+    let puts: StorePut[] = [];
+    for (const entry of entries) {
+      const put = journalPut(entry, modules);
+      if (put === null) warn('storage: write journal entry ignored (invalid)');
+      else if (isSuspended(put)) warn(`storage: write journal entry ignored (${putKey(put)} is suspended)`);
+      else puts = [...notReplacedBy(puts, [put]), put];
+    }
+    if (puts.length === 0) {
+      journal.save([]);
+      return [];
+    }
+    pending += 1;
+    const step = tail.then(async () => {
+      try {
+        await store.write(puts);
+        retry = [];
+        journal.save([]);
+        log(`storage: ${String(puts.length)} journaled record(s) saved`);
+      } catch {
+        warn(`retry failed: ${String(puts.length)} journaled record(s) kept for the next write`);
+        retry = puts;
+        journal.save(puts);
+      } finally {
+        pending -= 1;
+      }
+    });
+    tail = step;
+    await step;
+    return puts;
   }
 
   /** Steps 2–4 of the safe recovery order; runs in the write queue so later writes see the key states it leaves. */
@@ -255,6 +325,19 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     }
     let app: AppRecord | null = null;
     for (const value of raw.app) app = setAside('app', value, validateAppRecord(value)) ?? app;
+
+    // T-905: the journal puts of the previous page, validated, written before the state is used, then merged into it.
+    for (const put of await replayJournal(options.modules)) {
+      if (put.store === 'games') {
+        const record = put.value as GameRecord;
+        games[record.gameId] = record;
+      } else if (put.store === 'history') {
+        const entry = put.value as HistoryEntry;
+        const at = history.findIndex((h) => h.id === entry.id);
+        if (at >= 0) history[at] = entry;
+        else history.push(entry);
+      } else if (put.store === 'app') app = put.value as AppRecord;
+    }
 
     let recovery: Promise<void> = Promise.resolve();
     if (entries.length > 0) {

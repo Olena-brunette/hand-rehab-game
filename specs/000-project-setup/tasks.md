@@ -420,7 +420,7 @@ run and the Judge suite.
   `npm run check` green; full e2e green
 
 ## Fixes, attempt 4 (owner granted one more attempt, 2026-12-27; owner chose the localStorage journal)
-- [ ] T-905 Fix (verification a3, AC-10, D-3): kept failed writes are lost on a real reload, because the replay on hide is an async
+- [x] T-905 Fix (verification a3, AC-10, D-3): kept failed writes are lost on a real reload, because the replay on hide is an async
   IndexedDB write that the page doesn't live long enough to commit. Owner decision: keep a synchronous journal of kept puts in
   `localStorage`. Requirements: (a) whenever puts are kept after a failed write, the journal is written synchronously in the same task;
   (b) whenever kept puts are written successfully or dropped because a newer put of the same key superseded them, the journal is updated

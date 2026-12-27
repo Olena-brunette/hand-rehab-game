@@ -134,11 +134,25 @@ is in state; with a failing quarantine tx the original is still byte-for-byte pr
 | Kind | Trigger | Data effect |
 |---|---|---|
 | `storage-unavailable` | `indexedDB.open` throws/errors (private mode, blocked) | app runs on memory store for the session |
-| `write-failed` | a transaction aborts/errors (incl. `QuotaExceededError`) | in-memory state kept; next write retried; nothing deleted |
+| `write-failed` | a transaction aborts/errors (incl. `QuotaExceededError`) | in-memory state kept; the failed puts are kept (and mirrored in the write journal) and retried with the next write, on page hide and at the next boot; nothing deleted |
 | `read-failed` | a record fails validation / unknown module | defaults for that key; original kept until the quarantine copy has committed and this notice is shown (safe recovery order) |
 | `unsupported-version` | IDB `VersionError` or record `v > 1` | DB not written (memory store) / record quarantined |
 
 Each notice: icon + plain Ukrainian text + dismiss button; dismissal hides that kind for the session (AC-10).
+
+### Write journal (T-905, AC-10)
+An IndexedDB write started while the page is being closed or reloaded may never commit, so the puts kept after a failed write are
+also mirrored, synchronously, in `localStorage` under `<database name>:write-journal` (separate keys for the player and the sim
+database), as `{ v: 1, puts: [{ store, value }, …] }`, oldest first, at most one put per key.
+- Written in the same task as the puts are kept; updated whenever kept puts are written or dropped because a newer put of the same key
+  superseded them, so it holds only puts not yet committed; removed when none are left.
+- At boot, before the restored state is used: each journal put is validated with the same validator as a stored record of its store;
+  invalid ones and those on a suspended (quarantined) key are ignored and logged, never applied, and never delete stored data. The rest
+  are written in their original order in one transaction; only after it commits is the journal removed. If it fails, they stay kept and
+  journaled (counted in `storageHealth.pendingWrites`) and go with the next write. The restored state includes them.
+- Used only on the IndexedDB backend. No `localStorage`, or one that throws (private mode, quota): behaviour is as without the journal,
+  with no new notice; a journal update that cannot be stored removes the older journal, so a stale put is never replayed. No timers.
+- Test-mode `reset()` clears the sim journal together with the sim database.
 
 ## Migrations
 `schema.ts` exports `upgrades: Array<(db, tx) => void>` indexed by target version; v1 = create the four stores and the index.
@@ -158,3 +172,4 @@ A unit test opens a v1 database, re-opens it with the same code (no-op upgrade),
 - 2026-12-26 — v2 (plan reviews): safe recovery order (original never overwritten before the quarantine copy has committed and the notice
   is shown; unsupported versions never overwritten); restore rule uses contract names and the disabled-movement check; continue target
   excludes left `ready`/`completed` tasks; session `nav` state for ADR 0009.
+- 2026-12-27 — v3 (T-905, verification a3 D-3, owner decision): write journal in `localStorage` for kept puts; write-failed row updated.
