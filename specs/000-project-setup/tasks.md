@@ -1,0 +1,389 @@
+---
+feature: 000-project-setup
+plan_version: 3
+---
+
+# Tasks: Project skeleton — station shell, common game frame, local saving, test mode, quality checks
+
+Format: `- [ ] T-NNN [P?] [USn?] <action> — files: … — AC: … — check: …`
+`[P]` = could run in parallel (different files, no dependency on unfinished tasks). This is for information only: the run has one
+writer and tasks are executed in order.
+
+Execution rules for this feature:
+- **A test task and its implementation task form a pair (T-0x0 → T-0x1) and are one commit.** The test task's check is "FAIL for the
+  right reason" (missing export or a failing assertion that names the AC, not a syntax or config error). The implementation task's check
+  is green, and so is `npm run check`. A unit-test pair must be done in **one implementer session**: the Stop hook runs `npm run check`
+  and will not end a turn while it is red. A red e2e test task does not affect `npm run check`, but it is still committed together with
+  its implementation.
+- Quick check = `npm run check` (typecheck + lint + unit). After every pair and every standalone task it must be green.
+- e2e checks need a production build because Playwright `webServer` also starts `vite preview`. Every e2e check is therefore written as
+  `npm run build && npx playwright test <spec>`.
+- Test names start with the AC id (`AC-4: …`), per `.claude/rules/stack.md`.
+- All user-visible text comes from `src/i18n/uk.ts` via `t()` (AC-1). New keys are added in the task that needs them.
+
+## Phase 1: Setup
+- [ ] T-001 Scaffold the project per ADR 0002–0005 and research.md, then wire the harness. (1) `package.json` with the exact pinned
+  versions and the exact scripts from plan "Harness commands", plus `package-lock.json` from `npm install`. (2) `.nvmrc` (Node 24).
+  (3) `tsconfig.json`, `tsconfig.app.json` (src, strict) and `tsconfig.node.json`, which must include `e2e/**` and `*.config.ts`.
+  (4) `vite.config.ts` (port 5173, strictPort, React plugin), the Vitest config (node env, fake-indexeddb setup, temporary
+  `passWithNoTests: true`, removed in T-120) and `playwright.config.ts` (projects chromium, webkit, webkit-touch = iPhone 13 390×844;
+  webServer dev on 5180 and preview on 4180, `reuseExistingServer: false`). (5) `eslint.config.js` (ADR 0004: layer
+  `no-restricted-imports`, no JSX literal text, ban `crypto.randomUUID`, `alert/confirm/prompt`, `screen.orientation.lock`,
+  `requestFullscreen`) and `.prettierrc.json`. (6) `.prettierignore` excluding `specs/`, `docs/`, `.claude/`, `*.md`. (7) `index.html`
+  (`lang="uk"`, `viewport-fit=cover`, zoom not disabled). (8) Minimal `src/main.tsx` that mounts an empty root. (9) `.gitignore`
+  additions (`dist/`, `test-results/`, `playwright-report/`). (10) `.claude/harness.json`: set `verify.command`, `judge.setup`,
+  `judge.commands`, `devServer.command` and `devServer.url` exactly as in plan "Harness commands". (11) "Project commands" section in
+  `CLAUDE.md` (dev, build, preview, typecheck, lint, format, test, e2e, check; dev URL and `?input=sim`). (12)
+  `.claude/rules/stack.md` with `paths:` `src/**`, `e2e/**`, `*.config.*`, covering layer import rules, no JSX literals (use `t()`),
+  `[rehab]` logging, no `alert/confirm/prompt`, CSS in rem + tokens, service controls ≥ 44×44, `crypto.getRandomValues` for ids, unit
+  tests next to code, e2e in `e2e/`, AC-N test naming. The orchestrator confirms the edits to harness.json and CLAUDE.md, which are
+  under `ask`. — files: package.json, package-lock.json, .nvmrc, tsconfig*.json, vite.config.ts, vitest.config.ts,
+  playwright.config.ts, eslint.config.js, .prettierrc.json, .prettierignore, index.html, src/main.tsx, .gitignore,
+  .claude/harness.json, CLAUDE.md, .claude/rules/stack.md — AC: AC-15, AC-1 (lint rule) — check: `npm ci && npm run check && npm run
+  build` all exit 0 on the empty skeleton; `npx playwright test --list` exits 0 (no tests yet is acceptable)
+
+## Phase 2: Foundational (blocks all scenarios)
+Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the station heading «Космічна майстерня»;
+`__rehabTest.getState().screen.name === 'station'`; `npm run check` is green.
+
+- [ ] T-010 Test: dictionary values are non-empty and contain no `TODO`, `lorem`, `{{`, `undefined` or Latin-only words; `t()` resolves
+  params; an unknown key is a type error — files: src/i18n/uk.test.ts — AC: AC-1 — check: `npx vitest run src/i18n` (expected FAIL:
+  module missing)
+- [ ] T-011 Implementation: Ukrainian dictionary with all keys for 000 (station, rooms, room-repair, frame, pause, reminder, dialogs,
+  notices, history, settings, test mode, repair text per A-6; the short frame progress label used in the fixed header / title row, e.g.
+  «Крок {done} з {total}», with a param-resolution test case in T-010) and the typed `t()` helper — files: src/i18n/uk.ts, src/i18n/t.ts — AC:
+  AC-1 — check: `npx vitest run src/i18n` PASS; `npm run check` green
+- [ ] T-012 [P] Test: the shared contract helpers `assertGeneratorContract` and `assertEaseContract` pass on a compliant test double (two
+  movements + ease) and fail on each violating double (disabled movement generated, fallback uses a disabled movement, ease raises the
+  level, harder settings, re-enabled movement, larger `total`) — files: src/domain/testing/generator-contract.test.ts,
+  src/domain/testing/doubles.ts — AC: AC-4 (FR-11) — check: `npx vitest run src/domain/testing` (expected FAIL: helpers missing)
+- [ ] T-013 Implementation: domain ids, `GameModule` contract types, and the shared contract helpers per contracts/game-module.md —
+  files: src/domain/ids.ts, src/domain/game-module.ts, src/domain/testing/generator-contract.ts — AC: AC-4 (FR-11) — check: `npx vitest
+  run src/domain/testing` PASS; `npm run check` green
+- [ ] T-014 Test: the ease acceptance rule (rules 1–4) rejects a raised level, harder settings, a re-enabled movement and a larger task
+  (state object unchanged, no PersistOps) and accepts a compliant result — files: src/domain/ease.test.ts — AC: AC-4 (FR-11) — check:
+  `npx vitest run src/domain/ease` (expected FAIL)
+- [ ] T-015 Implementation: frame ease acceptance, logging `[rehab] ease rejected <gameId>` on rejection — files: src/domain/ease.ts — AC:
+  AC-4 — check: `npx vitest run src/domain/ease` PASS; `npm run check` green
+- [ ] T-016 [P] Test: platform ids (TaskId is 22-char base64url from 16 random bytes, unique over 10k samples) and seed (integer in
+  `0…2^32-1`) — files: src/platform/ids.test.ts — AC: AC-6, AC-8 (unique taskId and seed underpin idempotency and the new variant) —
+  check: `npx vitest run src/platform/ids` (expected FAIL)
+- [ ] T-017 Implementation: `crypto.getRandomValues`-based ids and seed, plus the `[rehab]` logger — files: src/platform/ids.ts,
+  src/platform/seed.ts, src/platform/log.ts — AC: AC-6, AC-8 — check: `npx vitest run src/platform` PASS; `npm run check` green
+- [ ] T-018 Test: the full lifecycle table of contracts/game-module.md: OPEN, START, INPUT → COMPLETE once, PAUSE (player, hidden,
+  input-lost), RESUME keeps taskState, REPEAT_REQUEST/REPEAT_CONFIRMED, REPEAT after completion (same level and seed, new taskId),
+  NEXT_LEVEL ×5 → +1 and one history op, LEAVE from every state (`active`/`paused` → interrupted with no history and progress kept;
+  `ready`/`interrupted`/`completed` unchanged with no write), NAV_BACK ≡ LEAVE, RESET_CONFIRMED twice with the same token → one effect with
+  other games untouched and a new seed, DIALOG_CANCEL from every cancel path, RESTORE active → paused, stale events → same object and no
+  PersistOps — files: src/domain/lifecycle.test.ts — AC: AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-16 — check: `npx vitest run
+  src/domain/lifecycle` (expected FAIL)
+- [ ] T-019 Implementation: the pure lifecycle machine, the PersistOps derivation and the seeded deterministic PRNG — files:
+  src/domain/lifecycle.ts, src/domain/persist-ops.ts, src/domain/rng.ts — AC: AC-4, AC-5, AC-6, AC-7, AC-8, AC-16 — check: `npx vitest
+  run src/domain` PASS; `npm run check` green
+- [ ] T-020 Test: the check module passes `assertGeneratorContract(module, { seeds: 1000, levels: [1,2,10,100], settingsSamples: [{}] })`;
+  3 `step` inputs → complete; progress `done/3`; no ease, no skip — files: src/games/check/check.test.ts — AC: AC-4, AC-14 — check: `npx
+  vitest run src/games/check` (expected FAIL)
+- [ ] T-021 Implementation: the test-only check module and its field (a «Зробити крок» button ≥ 44×44, text via `t()`) — files:
+  src/games/check/index.ts, src/games/check/CheckField.tsx — AC: AC-4, AC-14 — check: `npx vitest run src/games/check` PASS; `npm run
+  check` green
+- [ ] T-022 Test: `appReducer`: screen navigation events; START and PAUSE open the reminder; INPUT is ignored while the reminder is open;
+  HYDRATE restores `active` as `paused`; dialog state and tokens; a notice is dismissed once per session — files:
+  src/domain/app-state.test.ts — AC: AC-5, AC-9, AC-10, AC-17 — check: `npx vitest run src/domain/app-state` (expected FAIL)
+- [ ] T-023 Implementation: app state shape and `appReducer` delegating to the lifecycle — files: src/domain/app-state.ts — AC: AC-5,
+  AC-9, AC-10 — check: `npx vitest run src/domain` PASS; `npm run check` green
+- [ ] T-024 Test: the repository applies PersistOps through a serial queue to a store interface; the memory store round-trips;
+  `whenIdle` resolves after pending writes — files: src/platform/storage/repository.test.ts,
+  src/platform/storage/memory-store.test.ts — AC: AC-6, AC-9 — check: `npx vitest run src/platform/storage` (expected FAIL)
+- [ ] T-025 Implementation: the store interface, the memory store and the repository queue (IndexedDB is added in T-071) — files:
+  src/platform/storage/memory-store.ts, src/platform/storage/repository.ts — AC: AC-6, AC-9 — check: `npx vitest run
+  src/platform/storage` PASS; `npm run check` green
+- [ ] T-026 [P] Test: `pickRestoreTarget` picks the opener if it is connected, visible and enabled, else the first field control or
+  «Продовжити», else the `h1` — files: src/view/focus-target.test.ts — AC: AC-17 — check: `npx vitest run src/view` (expected FAIL)
+- [ ] T-027 Implementation: pure `pickRestoreTarget` and the focus manager (focus the screen `h1` on screen change unless the screen
+  declares an initial target) — files: src/view/focus-target.ts, src/view/focus.ts — AC: AC-17 — check: `npx vitest run src/view` PASS;
+  `npm run check` green
+- [ ] T-028 [P] Test: mode parsing (sim only when DEV and `input=sim`; nothing is written to localStorage, sessionStorage or cookies) and
+  SimInputSource emitting events in order — files: src/test-mode/mode.test.ts — AC: AC-14 — check: `npx vitest run src/test-mode`
+  (expected FAIL)
+- [ ] T-029 Implementation: mode detection, the `InputSource` interface and `SimInputSource` per contracts/input-source.md — files:
+  src/test-mode/mode.ts, src/platform/input/input-source.ts, src/platform/input/sim-source.ts — AC: AC-14 — check: `npx vitest run
+  src/test-mode` PASS; `npm run check` green
+- [ ] T-030 [P] Implementation: design tokens from the Appendix A palette and global styles (rem only, safe-area shell padding, `100dvh`
+  header/middle/footer grid, solid focus outline with offset, `touch-action: manipulation` on buttons, links and control labels,
+  `-apple-system-body` under `@supports`, reduced-motion rules) — files: src/view/styles/tokens.css, src/view/styles/global.css — AC:
+  AC-12, AC-13 (verified in US5) — check: `npm run check && npm run build` green
+- [ ] T-031 Implementation: `Button` (≥ 44×44, text or accessible name required) and `ScreenHeading` (`h1 tabindex="-1"`) — files:
+  src/view/components/Button.tsx, src/view/components/Button.module.css, src/view/components/ScreenHeading.tsx — AC: AC-13, AC-17 — check:
+  `npm run check` green
+- [ ] T-032 Implementation: the app shell. `AppProvider` (`useReducer` + repository on the memory store), `App` + screen map, and
+  `main.tsx` boot (mode → store → HYDRATE → render). Add a minimal `StationScreen` with only its heading, completed in T-044 — files:
+  src/app/AppProvider.tsx, src/app/App.tsx, src/app/screens.tsx, src/main.tsx, src/view/screens/StationScreen.tsx — AC: AC-1 — check: `npm
+  run check && npm run build` green
+- [ ] T-033 Implementation: test-mode install via dynamic import (DEV + sim only) and `window.__rehabTest` v1 with `getState`, `whenIdle`,
+  `reset`, `openCheckTask`, `input`, `completeTask`, `loseTracking`, `restoreTracking` (the storage methods come in T-077) — files:
+  src/test-mode/install.ts, src/test-mode/rehab-test-api.ts — AC: AC-14 — check: `npm run check` green; dev server `/?input=sim` →
+  `typeof __rehabTest.getState === 'function'`
+- [ ] T-034 Implementation: base e2e fixtures: a network guard that fails on any non-localhost request, sim helpers (`openSim`,
+  `state()`, `whenIdle`), the viewport list, and an axe helper with tags wcag2a/2aa/21a/21aa/22aa — files: e2e/fixtures.ts — AC: AC-12,
+  AC-13, AC-14 (infrastructure) — check: `npm run typecheck && npx playwright test --list` exit 0
+
+## Phase 3: US1 — Station: see all rooms and enter any of them (P1) — MVP
+Slice check: `npm run build && npx playwright test e2e/station.spec.ts e2e/room.spec.ts` is green. In `/?input=sim` every room opens
+its "under repair" screen and returns.
+
+- [ ] T-040 [US1] Test: repair derivation (fresh = words, never "0%", never decreasing after reset or easing, no max or percent);
+  CTA label; continue target (only `interrupted`/`paused`, `lastActiveGameId` preferred, otherwise first in station order, otherwise
+  Плата) — files: src/domain/progress.test.ts — AC: AC-2 — check: `npx vitest run src/domain/progress` (expected FAIL)
+- [ ] T-041 [US1] Implementation: `progress.ts` (repair points and text key, continue target, CTA label) and its use in `app-state.ts` —
+  files: src/domain/progress.ts, src/domain/app-state.ts — AC: AC-2 — check: `npx vitest run src/domain` PASS; `npm run check` green
+- [ ] T-042 [P] [US1] Implementation: room registry (5 rooms in station order, no modules in 000) and original inline SVG room icons
+  (`aria-hidden`) — files: src/games/registry.ts, src/view/components/RoomIcon.tsx — AC: AC-2 — check: `npm run check` green
+- [ ] T-043 [US1] Test e2e: station `h1` is «Космічна майстерня»; the rendered text has no Latin words, placeholders, `undefined` or
+  `NaN`; 5 rooms each show name + icon + «Рівень 1» + «Ремонтується»; repair is stated in words (no "0%"); «Почати ремонт» opens the
+  Плата room; history and settings entries are present; no room is locked — files: e2e/station.spec.ts — AC: AC-1, AC-2 — check: `npm
+  run build && npx playwright test e2e/station.spec.ts` (expected FAIL)
+- [ ] T-044 [US1] Implementation: the full `StationScreen`. History and settings entries lead to minimal screens (heading + working
+  «Назад»), completed in T-093, so no button is dead — files: src/view/screens/StationScreen.tsx,
+  src/view/screens/StationScreen.module.css, src/app/screens.tsx — AC: AC-1, AC-2 — check: `npm run build && npx playwright test
+  e2e/station.spec.ts` PASS; `npm run check` green
+- [ ] T-045 [US1] Test e2e: for each of the 5 rooms: name, encouraging message, focus on «Назад», «Назад» and «До станції» → station, no
+  other buttons — files: e2e/room.spec.ts — AC: AC-3, AC-17 — check: `npm run build && npx playwright test e2e/room.spec.ts` (expected
+  FAIL)
+- [ ] T-046 [US1] Implementation: `RoomRepairScreen`, declaring «Назад» as its initial focus target — files:
+  src/view/screens/RoomRepairScreen.tsx, src/view/screens/RoomRepairScreen.module.css, src/view/focus.ts — AC: AC-3, AC-17 — check: `npm
+  run build && npx playwright test e2e/room.spec.ts` PASS; `npm run check` green
+
+## Phase 4: US2 — Common game frame and its lifecycle (P1)
+Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminder.spec.ts e2e/reset.spec.ts e2e/back.spec.ts` is green.
+
+- [ ] T-050 [US2] Test e2e (sim check task): frame elements per state (header «Назад» · progress · pause, footer state controls +
+  «До станції», mode name, level, task text, field, progress as text); every visible button changes state; reset group visually separated
+  (own outlined container, ≥ 16 px from «До станції»); completion feedback text is visible with `reducedMotion:'reduce'`; 5 rapid
+  «Наступний рівень» clicks → level +1 and historyCount 1; «Повторити» after completion → `ready` at the same level. **Pinned frame
+  metrics** (contracts/game-module.md, 100% text, ±1 px) in `ready`, `active`, `completed`: at 390×844 (stacked) header height 60, footer
+  `clientHeight` ≤ 112 with row 1 = module service controls then state primary controls and row 2 = reset group (start) + «До станції»
+  (end), service buttons 44 px high, title row 28 px, task text line 22 px, 8 px between the last text line and the field slot, progress
+  text inside the header box and visible after scrolling the middle; at 844×390 (two columns) no header/footer rows, control column 240 px
+  wide with a 12 px gap to the field column, items in contract order («Назад» · pause first row, «До станції» last, 8 px item gap, 16 px
+  before the reset group), column `scrollHeight === clientHeight`, progress at the end of the title row and still visible (sticky) after
+  scrolling the field column — files: e2e/frame.spec.ts — AC: AC-4, AC-6 — check: `npm run build && npx playwright test e2e/frame.spec.ts`
+  (expected FAIL)
+- [ ] T-051 [US2] Implementation: `GameFrame` (field slot; stacked: fixed 60 px header with «Назад» · progress · pause and a 2-row
+  footer ≤ 112 px with the contract row composition; ≥ 620 px container: 240 px control column + 12 px gap and a sticky title row carrying
+  progress; title row 28 px, 22 px text lines, 8 px before the field; metrics as rem tokens) and `FrameControls` by state, emitting the
+  controls in contract order for both layouts — files: src/view/frame/GameFrame.tsx, src/view/frame/FrameControls.tsx,
+  src/view/frame/GameFrame.module.css — AC: AC-4, AC-6 — check: `npm run build && npx playwright test e2e/frame.spec.ts` PASS; `npm run
+  check` green
+- [ ] T-052 [US2] Test e2e: one click on pause from `active` → pause screen; «Продовжити», «Назад» and «Почати з першого рівня» each act
+  in one activation, by click and by keyboard; pause-screen frame metrics at 390×844 (header 60 px with «Назад», footer ≤ 112 px with row 1
+  «Продовжити» and row 2 reset group + «До станції») and at 844×390 (same controls in the 240 px control column, in contract order) —
+  files: e2e/frame.spec.ts — AC: AC-16, AC-4 (pinned metrics) — check: `npm run build && npx playwright test e2e/frame.spec.ts` (expected FAIL on the new cases)
+- [ ] T-053 [US2] Implementation: `PauseScreen` (heading «Пауза»; stacked: «Назад» in the 60 px header, footer row 1 «Продовжити», row 2
+  «Почати з першого рівня» in its outlined container + «До станції»; two columns: the same controls in the control column per the pinned
+  metrics) — files: src/view/frame/PauseScreen.tsx, src/view/frame/GameFrame.module.css — AC: AC-16, AC-4 — check: `npm run build && npx
+  playwright test e2e/frame.spec.ts` PASS; `npm run check` green
+- [ ] T-054 [US2] Test e2e: the reminder appears on start and on pause; it is a named `role=region`, not a dialog; its text has no digits;
+  one close button; focus moves to «Зрозуміло» on open; no Tab trap (Shift+Tab reaches «Назад», Enter → station with the task
+  interrupted); its box does not intersect «Назад» or the pause controls; on close focus goes to «Зробити крок» after START and to
+  «Продовжити» after PAUSE; resume keeps progress — files: e2e/reminder.spec.ts — AC: AC-5, AC-17 — check: `npm run build && npx
+  playwright test e2e/reminder.spec.ts` (expected FAIL)
+- [ ] T-055 [US2] Implementation: `ReminderCard` (non-modal region in the scrolling middle, or in the field column when wide; Escape
+  closes; field gets `disabled` while it is open) wired into GameFrame and PauseScreen with focus restore — files:
+  src/view/frame/ReminderCard.tsx, src/view/frame/GameFrame.tsx, src/view/frame/PauseScreen.tsx — AC: AC-5, AC-17 — check: `npm run
+  build && npx playwright test e2e/reminder.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
+- [ ] T-056 [US2] Test e2e: the reset dialog names the game and says the level becomes 1 and history is kept, with verb labels and focus
+  on cancel; Escape, backdrop click and `dialog.close()` without a value each cancel with `getState()` unchanged; confirm (also
+  double-clicked) → that game only at level 1 with a new seed; mid-task «Повторити» → dialog, cancel keeps progress, confirm resets
+  progress to 0; Tab ×10 stays inside the dialog; on close focus returns to the opener — files: e2e/reset.spec.ts, e2e/frame.spec.ts —
+  AC: AC-4, AC-8, AC-17 — check: `npm run build && npx playwright test e2e/reset.spec.ts e2e/frame.spec.ts` (expected FAIL)
+- [ ] T-057 [US2] Implementation: `ConfirmDialog` (native `<dialog>` + `showModal`, cancel/backdrop/close → `DIALOG_CANCEL`, top-layer
+  safe-area margins and `max-height`, initial focus on cancel) used for reset and repeat — files:
+  src/view/components/ConfirmDialog.tsx, src/view/components/ConfirmDialog.module.css, src/view/frame/FrameControls.tsx — AC: AC-4, AC-8,
+  AC-17 — check: `npm run build && npx playwright test e2e/reset.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
+- [ ] T-058 [US2] Test unit: the `navOps(prev, next)` table (push, replace, back, none; no URL argument) and the visibility handler
+  (`hidden`/`pagehide` → PAUSE('hidden') only when active, plus a flush request) — files: src/platform/nav-history.test.ts,
+  src/platform/visibility.test.ts — AC: AC-7, AC-8 — check: `npx vitest run src/platform` (expected FAIL)
+- [ ] T-059 [US2] Implementation: browser-history mirroring per ADR 0009 (popstate → NAV_BACK, dialog open → cancel + re-push) and the
+  visibility module — files: src/platform/nav-history.ts, src/platform/visibility.ts — AC: AC-7, AC-8 — check: `npx vitest run
+  src/platform` PASS; `npm run check` green
+- [ ] T-060 [US2] Test e2e: Back from room, history, settings and the game frame → station; Back on the station leaves the app
+  (`about:blank`); URL incl. `?input=sim` unchanged; `nav.depth` 0 after reload; Back with a dialog open = cancel, and a second Back acts
+  as «Назад»; focus goes to the new heading after Back. Mid-task leave via «Назад», «До станції» and `page.goBack()` → same
+  taskId/level/progress, no failure text; leaving a `completed` task and returning → completed view, historyCount 1, «Наступний рівень»
+  +1 once; emulated `visibilitychange` hidden → paused, pause screen, historyCount unchanged — files: e2e/back.spec.ts,
+  e2e/frame.spec.ts — AC: AC-7, AC-8, AC-17 — check: `npm run build && npx playwright test e2e/back.spec.ts e2e/frame.spec.ts` (expected
+  FAIL)
+- [ ] T-061 [US2] Integration: wire nav-history and visibility into the provider and boot (apply navOps after each accepted transition;
+  register listeners) — files: src/app/AppProvider.tsx, src/main.tsx — AC: AC-7, AC-8, AC-17 — check: `npm run build && npx playwright
+  test e2e/back.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
+- [ ] T-062 [US2] e2e: station after frame use: after completing the sim task in `pult`, the CTA reads «Продовжити ремонт» and repair
+  text changes (never "0%"); an interrupted check task in `pult` → CTA resumes it; reset keeps the repair text — files:
+  e2e/station.spec.ts — AC: AC-2, AC-8 — check: `npm run build && npx playwright test e2e/station.spec.ts` PASS (if it fails, fix only
+  StationScreen/progress inside this task)
+
+## Phase 5: US3 — Progress survives reload; saving failures are visible and harmless (P1)
+Slice check: `npm run build && npx playwright test e2e/persistence.spec.ts e2e/storage-failure.spec.ts` is green;
+`npx vitest run src/platform/storage` is green.
+
+- [ ] T-070 [US3] Test unit (fake-indexeddb): schema v1 creates 4 stores + the `byGame` index; save → reopen → same records; COMPLETE
+  writes history + game in one atomic tx and is idempotent by id; a write abort → `write-failed` notice with in-memory state kept; an
+  open failure → memory store + `storage-unavailable`; a DB pre-created at version 2 → `VersionError` → memory + `unsupported-version`,
+  DB untouched — files: src/platform/storage/idb.test.ts, src/platform/storage/repository.test.ts — AC: AC-6, AC-9, AC-10 — check: `npx
+  vitest run src/platform/storage` (expected FAIL)
+- [ ] T-071 [US3] Implementation: own IndexedDB wrapper, schema v1 with `upgrades` and `migrateRecord`, repository on IDB with fallback to
+  the memory store — files: src/platform/storage/schema.ts, src/platform/storage/idb.ts, src/platform/storage/repository.ts — AC: AC-6,
+  AC-9, AC-10 — check: `npx vitest run src/platform/storage` PASS; `npm run check` green
+- [ ] T-072 [US3] Test unit: record validation (GameRecord, ActiveTask restore rule via the module guards, HistoryEntry, AppRecord, `v > 1`
+  → unsupported); safe recovery order: raw original unchanged until the quarantine tx has committed and the notice is in state; a
+  failing quarantine tx → original still present after more gameplay, key suspended; recovery never lowers the level — files:
+  src/domain/validation.test.ts, src/platform/storage/repository.test.ts — AC: AC-9, AC-10 — check: `npx vitest run src/domain/validation
+  src/platform/storage` (expected FAIL)
+- [ ] T-073 [US3] Implementation: validators and quarantine/suspend logic in the repository — files: src/domain/validation.ts,
+  src/platform/storage/repository.ts — AC: AC-9, AC-10 — check: `npx vitest run` PASS; `npm run check` green
+- [ ] T-074 [US3] Test e2e: two games at different levels + partial progress → reload → same levels, taskId, seed, progress, history
+  counts and station text — files: e2e/persistence.spec.ts — AC: AC-9 — check: `npm run build && npx playwright test
+  e2e/persistence.spec.ts` (expected FAIL)
+- [ ] T-075 [US3] Integration: boot opens the IDB for the mode (`kosmichna-maisternia` / `-sim`), loads, validates, HYDRATEs; pagehide
+  flushes the queue — files: src/main.tsx, src/app/AppProvider.tsx — AC: AC-9 — check: `npm run build && npx playwright test
+  e2e/persistence.spec.ts` PASS; `npm run check` green
+- [ ] T-076 [US3] Test e2e: `simulateStorageFailure('write')` → notice with icon + text, dismiss, not shown again in the session, app
+  usable; `corruptSavedData('invalid-record' | 'future-record-version' | 'future-db-version')` + reload → the matching notice, raw sim DB
+  contents still present (quarantine copy present); the player DB is untouched by `reset()` and `corruptSavedData()` — files:
+  e2e/storage-failure.spec.ts — AC: AC-10 — check: `npm run build && npx playwright test e2e/storage-failure.spec.ts` (expected FAIL)
+- [ ] T-077 [US3] Implementation: `NoticeBanner` (icon + plain Ukrainian text + dismiss) and the `simulateStorageFailure` and
+  `corruptSavedData` test-API methods (sim DB only) — files: src/view/components/NoticeBanner.tsx, src/test-mode/rehab-test-api.ts,
+  src/app/App.tsx — AC: AC-10 — check: `npm run build && npx playwright test e2e/storage-failure.spec.ts` PASS; `npm run check` green
+
+## Phase 6: US6 — Test mode for automated checking (P1)
+Placed before US4/US5 because the AC-12/AC-13 state walker includes the test-mode marker (see "Dependencies").
+Slice check: `npm run build && npx playwright test e2e/test-mode.spec.ts e2e/prod-build.spec.ts` is green.
+
+- [ ] T-080 [US6] Test e2e: (dev) marker «ТЕСТОВИЙ РЕЖИМ» `role=status` visible on every screen and inside open dialogs; placement per
+  contracts/rehab-test-api.md: first in-flow shell row on non-frame screens and on the stacked game frame (390×844), first item of the
+  control column on the two-column game frame (844×390), above «Назад» · pause; marker height 24 px at 100% text; `__rehabTest`
+  and the check entry are present; check-task completion in sim → open `/` → player DB has no history, repair text unchanged, no marker,
+  `__rehabTest` undefined. (prod preview) `?input=sim` → no marker, no check entry, `__rehabTest` undefined; CSP meta `default-src 'self'`
+  present — files: e2e/test-mode.spec.ts, e2e/prod-build.spec.ts — AC: AC-14 — check: `npm run build && npx playwright test
+  e2e/test-mode.spec.ts e2e/prod-build.spec.ts` (expected FAIL)
+- [ ] T-081 [US6] Implementation: `TestModeMarker` (one 24 px line, in-flow first shell row; on the two-column game frame rendered as the
+  first item of the control column instead), the station check entry «Перевірочне завдання (тестовий режим)» (sim only), and the marker
+  line inside `ConfirmDialog` — files: src/view/components/TestModeMarker.tsx, src/view/frame/GameFrame.tsx,
+  src/view/screens/StationScreen.tsx, src/view/components/ConfirmDialog.tsx — AC: AC-14 — check: `npm run build && npx playwright test
+  e2e/test-mode.spec.ts e2e/frame.spec.ts` PASS (frame metrics still hold with the marker: control column at 844×390 ≤ 357 px content,
+  no scrolling); `npm run check` green
+- [ ] T-082 [US6] Implementation: build-only CSP plugin (`transformIndexHtml`, `apply: 'build'`) and confirm the dynamic test-mode import is
+  tree-shaken from production — files: vite.config.ts, src/main.tsx — AC: AC-14 (privacy, constitution III) — check: `npm run build && npx
+  playwright test e2e/prod-build.spec.ts` PASS; `grep -r "__rehabTest" dist/` finds nothing; `npm run check` green
+
+## Phase 7: US4 — Settings and history screens (P2)
+Placed before US5 because the AC-12/AC-13 state walker includes history and settings (see "Dependencies").
+Slice check: `npm run build && npx playwright test e2e/history-settings.spec.ts` is green.
+
+- [ ] T-090 [US4] Test unit: effective reduced motion = override ?? media query; override persisted in AppRecord — files:
+  src/platform/reduced-motion.test.ts — AC: AC-11, AC-13 — check: `npx vitest run src/platform/reduced-motion` (expected FAIL)
+- [ ] T-091 [US4] Implementation: reduced-motion module and the `data-reduced-motion` attribute on `<html>` — files:
+  src/platform/reduced-motion.ts, src/app/AppProvider.tsx — AC: AC-11, AC-13 — check: `npx vitest run src/platform` PASS; `npm run check`
+  green
+- [ ] T-092 [US4] Test e2e: fresh history → calm empty-state text with no digits; settings shows the "complements, does not replace the
+  specialist's programme" statement; the reduced-motion switch default follows emulation (`reduce` → on, `no-preference` → off) and the
+  switch has a text label; «Назад» → station from both — files: e2e/history-settings.spec.ts — AC: AC-11 — check: `npm run build && npx
+  playwright test e2e/history-settings.spec.ts` (expected FAIL)
+- [ ] T-093 [US4] Implementation: full `HistoryScreen` and `SettingsScreen` (replacing the minimal T-044 versions) — files:
+  src/view/screens/HistoryScreen.tsx, src/view/screens/SettingsScreen.tsx, src/view/screens/Screens.module.css — AC: AC-11 — check: `npm
+  run build && npx playwright test e2e/history-settings.spec.ts` PASS; `npm run check` green
+
+## Phase 8: US5 — Works on phone, tablet and desktop, for keyboard and touch (P1)
+Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.spec.ts e2e/focus.spec.ts` is green in all 3 projects.
+
+- [ ] T-100 [US5] Implementation (test infrastructure): extend the fixtures with a walker over state set S (plan "AC traceability"), a
+  target-size query (checkbox/radio = union with its label), a pairwise overlap check, a 200% root-font helper, and a focus-indicator
+  contrast measurement (WCAG relative luminance against the nearest opaque background) — files: e2e/fixtures.ts — AC: AC-12, AC-13 —
+  check: `npm run typecheck && npx playwright test --list` exit 0
+- [ ] T-101 [US5] Test e2e: every state in S at 5 viewports and at 200% text: service controls (incl. marker) inside the viewport,
+  `scrollWidth <= clientWidth`, no overlap; pause controls in view without scrolling at 844×390 and 390×844 (`scrollY === 0`, middle
+  `scrollTop === 0`); dialog/reminder buttons reachable at 844×390; dialog box inside the viewport minus 1rem, `max-height` uses
+  `env(safe-area-inset-*)`; resize 390×844 → 844×390 with a dialog open → still open, `getState()` unchanged; task progress visible
+  without scrolling in every game-frame state at every viewport (in the fixed header when stacked, at the end of the sticky title row in
+  two columns; also after scrolling the middle/field column); the two-column control column never scrolls (sim active state with marker:
+  content ≤ 357 px at 844×390); at 200% text the header and footer wrap into rows (never scroll, never move into the middle) and
+  the middle shrinks; static checks: no
+  `orientation.lock`/`requestFullscreen` in `dist/`, `viewport-fit=cover`, safe-area env in shell/dialog/marker CSS — files:
+  e2e/layout.spec.ts — AC: AC-12 — check: `npm run build && npx playwright test e2e/layout.spec.ts` (expected FAIL listing offending
+  controls; if already green, record the output and T-102 is a confirmation-only task)
+- [ ] T-102 [US5] Implementation: layout fixes until T-101 is green (fixed header/footer, only the middle scrolls, wrapping at 200%,
+  two-column ≥ 620 px container query with the non-scrolling 240 px control column, sticky title row with progress, dialog top-layer
+  sizing) without changing the pinned frame metrics at 100% text (they are a contract: e2e/frame.spec.ts must stay green) — files:
+  src/view/styles/global.css, src/view/frame/GameFrame.module.css, src/view/components/ConfirmDialog.module.css — AC: AC-12 — check: `npm
+  run build && npx playwright test e2e/layout.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
+- [ ] T-103 [US5] Test e2e: all targets ≥ 44×44 and non-overlapping in every state of S at 5 viewports and 200%; computed `touch-action:
+  manipulation`; keyboard-only walk (station → room → back; check task start → pause → resume → complete → next; reset dialog); focus
+  outline non-`none`, ≥ 2px, contrast ≥ 3:1 for every focusable control in S at 390×844; axe 0 violations in every state at 390×844;
+  state labels as text; `reducedMotion:'reduce'` → `document.getAnimations().length === 0` and transition-duration 0; touch project uses
+  taps only — files: e2e/a11y.spec.ts — AC: AC-13 — check: `npm run build && npx playwright test e2e/a11y.spec.ts` (expected FAIL or a
+  recorded PASS as in T-101)
+- [ ] T-104 [US5] Implementation: contrast, focus and target fixes until T-103 is green — files: src/view/styles/tokens.css,
+  src/view/components/Button.module.css, src/view/styles/global.css — AC: AC-13 — check: `npm run build && npx playwright test
+  e2e/a11y.spec.ts` PASS; `npm run check` green
+- [ ] T-105 [US5] Test e2e: after every navigation (in-app and `page.goBack()`) `getState().focus` is the new heading (room: «Назад»);
+  the opener-removed fallback to `h1` is exercised; every icon-only control is found by role + name; axe `button-name`/`link-name` 0 —
+  files: e2e/focus.spec.ts — AC: AC-17 — check: `npm run build && npx playwright test e2e/focus.spec.ts` (expected FAIL or a recorded
+  PASS)
+- [ ] T-106 [US5] Implementation: focus and accessible-name fixes until T-105 is green — files: src/view/focus.ts,
+  src/view/components/ScreenHeading.tsx, src/view/frame/FrameControls.tsx — AC: AC-17 — check: `npm run build && npx playwright test
+  e2e/focus.spec.ts` PASS; `npm run check` green
+
+## Phase 9: US7 — Project quality checks (P1)
+Slice check: T-111 output recorded.
+
+- [ ] T-110 [US7] Document: README with the commands, local URL, `?input=sim`, phone over LAN (`npm run dev -- --host`), where data is
+  stored and how to reset; check that the CLAUDE.md "Project commands" section matches `package.json` scripts — files: README.md,
+  CLAUDE.md — AC: AC-15 — check: every script in `package.json` appears in README and CLAUDE.md (`npm run` output compared by hand); `npm
+  run lint` green
+- [ ] T-111 [US7] Test (clean checkout): `git clone` the committed HEAD into the scratchpad, then `npm ci && npm run typecheck && npm run
+  lint && npm run test && npm run build`. Each must exit 0; paste the outputs in the task report — files: none (no repo changes) — AC:
+  AC-15 — check: all five commands exit 0 in the clean clone
+
+## Phase 10: Polish
+- [ ] T-120 Harden: remove `passWithNoTests` from the Vitest config; confirm no `alert(`, `confirm(`, `prompt(`, `randomUUID`,
+  `orientation.lock` or `requestFullscreen` in `src/` (grep) and no external URLs in `src/`/`index.html` — files: vitest.config.ts — AC:
+  AC-15, AC-12, AC-14 — check: `npm run check` green; grep commands return no matches
+- [ ] T-121 Final: run the full Judge suite locally exactly as `.claude/harness.json` defines it: `npm ci && npx playwright install
+  chromium webkit`, then `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, `npm run e2e` (all 3 projects) — files: none
+  — AC: AC-1 … AC-17 — check: every command exits 0; outputs pasted in the task report
+
+## AC coverage
+Test tasks are listed first; implementation tasks follow the `/`.
+
+| AC | Tasks |
+|---|---|
+| AC-1 | T-010, T-043 / T-001 (lint rule), T-011, T-032, T-044 |
+| AC-2 | T-040, T-043, T-062 / T-041, T-042, T-044 |
+| AC-3 | T-045 / T-046 |
+| AC-4 | T-012, T-014, T-018, T-020, T-050, T-052, T-056 / T-013, T-015, T-019, T-021, T-051, T-053, T-057 |
+| AC-5 | T-018, T-022, T-054 / T-019, T-023, T-055 |
+| AC-6 | T-016, T-018, T-024, T-050, T-070 / T-017, T-019, T-025, T-051, T-071 |
+| AC-7 | T-018, T-058, T-060 / T-019, T-059, T-061 |
+| AC-8 | T-016, T-018, T-056, T-058, T-060, T-062 / T-017, T-019, T-057, T-059, T-061 |
+| AC-9 | T-018, T-022, T-024, T-070, T-072, T-074 / T-023, T-025, T-071, T-073, T-075 |
+| AC-10 | T-022, T-070, T-072, T-076 / T-023, T-071, T-073, T-077 |
+| AC-11 | T-090, T-092 / T-091, T-093 |
+| AC-12 | T-101 / T-030, T-034, T-100, T-102, T-120 |
+| AC-13 | T-090, T-103 / T-030, T-031, T-034, T-100, T-104 |
+| AC-14 | T-020, T-028, T-080 / T-021, T-029, T-033, T-081, T-082 |
+| AC-15 | T-111, T-121 / T-001, T-110, T-120 |
+| AC-16 | T-018, T-052 / T-019, T-053 |
+| AC-17 | T-022, T-026, T-045, T-054, T-056, T-060, T-105 / T-027, T-031, T-046, T-055, T-057, T-061, T-106 |
+
+Uncovered ACs: none. e2e coverage exists for every browser-verified AC (AC-1…AC-14, AC-16, AC-17). AC-15 is covered by the clean-checkout
+run and the Judge suite.
+
+## Dependencies
+- T-001 blocks everything. Phase 2 blocks all scenario phases. Inside Phase 2: T-011 → T-013 → T-019 → T-021 → T-023 → T-025 → T-032 →
+  T-033 → T-034 (each consumes the previous types). T-012/T-013, T-016/T-017, T-026/T-027, T-028/T-029 and T-030 are mutually independent
+  (`[P]` group A).
+- US1 (Phase 3) → US2 (Phase 4): the frame is opened from the station and room screens. T-042 `[P]` with T-040/T-041.
+- US2 → US3: persistence e2e needs the frame. T-061 needs T-055 and T-057 (Back with a dialog open, focus after Back).
+- US3 → US6: T-080 checks that the player DB has no history, which needs IndexedDB (T-071/T-075).
+- US6 and US4 → US5: the state set S walked in T-100–T-106 contains the test-mode marker (T-081) and the history and settings screens
+  (T-093). This is why the phase order deviates from strict P1-before-P2.
+- US7 and Polish go last: T-111 and T-121 need everything committed.

@@ -22,3 +22,25 @@ Done: domain-researcher digested .source-docs/space-workshop-harness.md into doc
 Check: grep "(src:" docs/knowledge/*.md → every file referenced; clinical-safety-reviewer → PASS_WITH_NOTES, 0 blockers.
 Next: owner confirms the constitution → merge PR → /factory-run 000-project-setup.
 Open questions: none blocking.
+
+## 2026-12-26 — 000-project-setup — design (spec v3, plan v2, tasks)
+Done: spec-writer spec v1→v3 (17 ACs, assumptions A-1, A-3…A-7); clinical + UX spec reviews PASS_WITH_NOTES, all notes folded; architect plan v2, research, data-model, contracts (game-module, input-source, rehab-test-api), ADR 0002–0009 (0009 = browser Back via history entries); clinical + UX plan reviews PASS_WITH_NOTES, all notes folded; task-planner tasks.md (65 tasks); /sdd-analyze CRITICAL 0 HIGH 0.
+Check: AC grep coverage spec/plan/tasks ≥1 each; features.json ACs == spec block.
+Next: owner `/sdd-approve 000-project-setup design`, then the run starts.
+Open questions: confirm assumptions A-1, A-3…A-7 at the gate.
+
+## 2026-12-26 — 000-project-setup — design revision (plan v3)
+Done: architect pinned frame metrics in contracts/game-module.md (header 60, footer ≤ 2 rows/112, control column 240+12, marker 24, title row 28) after the 001 UX re-review; tasks.md updated (T-011, T-050…T-053, T-080/081, T-101/102).
+Check: AC grep coverage ≥ 1 in spec/plan/tasks.
+Next: owner design gate.
+
+## 2026-12-26 — 001-circuit-board — design (spec v3, plan v4, tasks)
+Done: spec v1→v3 (20 ACs); spec reviews clinical + UX PASS_WITH_NOTES, folded; plan v1 → reviews FAIL (clinical: easeBoard bypassed the never-harder rule; UX: field budgets ignored the 000 footer) → plan v2–v4 fixes; re-reviews PASS_WITH_NOTES; ADR 0010–0012 (renumbered from 0009–0011 to avoid a clash with 000's ADR 0009); tasks.md 83 tasks; /sdd-analyze CRITICAL 0 HIGH 0.
+Check: AC grep coverage ≥ 1 in spec/plan/tasks; features.json ACs == spec block.
+Next: owner design gate; run only after 000 is done.
+Open questions for the gate: A-1 step-back-up after easing; lower bound 40…56 (default 48); obstacle cap 1; multi-parameter step-up (Q3); wires may cross.
+
+## 2026-12-27 — 000-project-setup — design gate
+Done: owner approved the design (/sdd-approve 000-project-setup design, hook recorded hashes); PR #4 merged earlier: harness.json Judge/verify/devServer commands set from plan "Harness commands".
+Check: [approve-hook] design approved.
+Next: run.mjs start 000-project-setup, Builder T-001.
