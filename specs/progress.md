@@ -105,3 +105,7 @@ Open questions: above.
 Done: Judge PASS; Verifier PASS (16 PASS, AC-12 MANUAL; D-3 fixed by T-905 journal); clinical-safety PASS_WITH_NOTES (N1/Q1: reminder not reshown after a reload-restored pause); code-reviewer FAIL (journal keeps a superseded put while the newer write is in flight → stale boot replay can overwrite a newer game record; minor: no notice when the boot replay fails); ux-accessibility FAIL (WCAG 4.1.3: frame progress/completed/interrupted text not in a live region; medium: reminder text scrolled out of view at 200% on phones, reset-group outline mimics the focus ring; low: wording, focus details).
 Check: reviews saved verbatim in specs/000-project-setup/reviews/final-*.md; UX verdict recorded → blocked (attempt limit); code-reviewer verdict refused by run.mjs because the run was already blocked (its FAIL is in the saved report).
 Next: owner decides on one more attempt, Q1 (reminder after reload) and optional wording changes; then `! node .claude/factory/run.mjs resume 000-project-setup`.
+
+## 2026-12-27 — 000-project-setup — owner decisions after final reviews
+Done: owner chose: fix only the two blocking defects (journal write-ahead T-906, frame live region T-907) plus three wording changes (T-908); Q1 answered "no reminder after a reload-restored pause, keep as is"; remaining review notes deferred to later features.
+Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then T-906 → T-907 → T-908 → candidate → Judge → Verifier → reviewers.

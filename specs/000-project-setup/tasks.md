@@ -435,3 +435,24 @@ run and the Judge suite.
   check: an e2e that fails a save, completes the task, restores storage and does a REAL reload immediately (no waiting for any write)
   finds the completion in history — FAILS before and PASSES after, in chromium, webkit and webkit-touch; also promote the Verifier's R1
   repro from specs/000-project-setup/evidence/qa/negative-a3.spec.ts; `npm run check` green; `npm run build && npx playwright test` green
+
+## Fixes, attempt 5 (owner, 2026-12-27: fix only the two blocking defects plus the three accepted text changes; Q1 — no reminder after a reload-restored pause, keep as is; other review notes go to later features)
+- [ ] T-906 Fix (final code review, AC-10/AC-6): the write journal keeps a superseded put while the newer write of the same key is in
+  flight, so a page that dies after the IndexedDB commit but before the continuation leaves a stale journal that the boot replay writes
+  over the newer record. Make the journal write-ahead: synchronously, before each `store.write` in `apply` and the replay path, set the
+  journal to exactly the puts being written plus kept puts not in that write (so it never holds an older value for a key than a write
+  that may have committed); shrink/clear it only after the commit; keep it on failure. Test first: unit test that holds the store write
+  pending (deferred promise), asserts the journal no longer holds the old value (holds the new one), then simulates a boot from that
+  journal and asserts the newer record survives — files: src/platform/storage/repository.ts, src/platform/storage/journal.ts, their
+  tests, specs/000-project-setup/data-model.md ("Write journal" note) — AC: AC-10, AC-6 — check: the new test FAILS before and PASSES
+  after; `npm run check` green; full e2e green
+- [ ] T-907 Fix (final UX review, WCAG 2.2 AA 4.1.3, AC-6/AC-13): the frame's progress («Готово: N з M») and the completed /
+  interrupted texts are not announced by assistive technology. Put the frame's status line in an always-mounted `role="status"`
+  container and update the text inside it (don't mount/unmount the live region). Test first: e2e asserting a `role=status` region
+  exists from frame open and contains the progress text, then «Чудова робота! Завдання виконано.» on completion and the interrupted text
+  on interruption; axe still clean — files: src/view/frame/GameFrame.tsx (+ its CSS if needed), an e2e spec — AC: AC-6, AC-13 — check:
+  the new test FAILS before and PASSES after; full e2e green
+- [ ] T-908 Text (owner-accepted wording from the final UX review): `dialog.reset.cancel` «Залишити» → «Не скидати»; `notice.writeFailed`
+  «останній поступ» → «останні зміни»; add a calm line «Відпочинь скільки потрібно.» under the «Пауза» heading on the pause screen (new
+  dictionary key). Update every test that pins these strings — files: src/i18n/uk.ts, src/view/frame/PauseScreen.tsx, e2e specs that pin
+  the texts (a11y, reset, storage-failure, frame) — AC: AC-1, AC-8, AC-10, AC-16 — check: `npm run check` green; full e2e green
