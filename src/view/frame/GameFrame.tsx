@@ -19,7 +19,7 @@ import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ScreenHeading } from '../components/ScreenHeading';
 import { TestModeMarker } from '../components/TestModeMarker';
-import { restoreFocus, useScreenFocus } from '../focus';
+import { restoreFocus, restoreFocusIfLost, useScreenFocus } from '../focus';
 import { FrameControls, type FrameAction } from './FrameControls';
 import styles from './GameFrame.module.css';
 import { PauseScreen } from './PauseScreen';
@@ -109,6 +109,21 @@ export function GameFrame() {
   }, [state.dialog]);
 
   const task = gameId === null ? null : (state.games[gameId]?.activeTask ?? null);
+
+  // Focus restore when the lifecycle changes and takes the focused control with it (e.g. completion disables the field control
+  // and removes the pause button): first field control → heading (contracts/game-module.md "Focus restore").
+  const lifecycleNow = task?.lifecycle ?? null;
+  const lifecycleWas = useRef(lifecycleNow);
+  useEffect(() => {
+    const was = lifecycleWas.current;
+    lifecycleWas.current = lifecycleNow;
+    if (was !== null && was !== lifecycleNow)
+      restoreFocusIfLost({
+        opener: null,
+        fieldSlot: pauseControlsRef.current ?? fieldSlotRef.current,
+        heading: headingRef.current,
+      });
+  }, [lifecycleNow]);
   const shellMarker = testMode ? <TestModeMarker className={styles.shellMarker} /> : null;
   const module = task === null ? undefined : frameModules[task.moduleId];
 

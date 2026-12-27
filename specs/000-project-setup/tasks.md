@@ -315,13 +315,13 @@ Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.s
   sizing) without changing the pinned frame metrics at 100% text (they are a contract: e2e/frame.spec.ts must stay green) — files:
   src/view/styles/global.css, src/view/frame/GameFrame.module.css, src/view/components/ConfirmDialog.module.css — AC: AC-12 — check: `npm
   run build && npx playwright test e2e/layout.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
-- [ ] T-103 [US5] Test e2e: all targets ≥ 44×44 and non-overlapping in every state of S at 5 viewports and 200%; computed `touch-action:
+- [x] T-103 [US5] Test e2e: all targets ≥ 44×44 and non-overlapping in every state of S at 5 viewports and 200%; computed `touch-action:
   manipulation`; keyboard-only walk (station → room → back; check task start → pause → resume → complete → next; reset dialog); focus
   outline non-`none`, ≥ 2px, contrast ≥ 3:1 for every focusable control in S at 390×844; axe 0 violations in every state at 390×844;
   state labels as text; `reducedMotion:'reduce'` → `document.getAnimations().length === 0` and transition-duration 0; touch project uses
   taps only — files: e2e/a11y.spec.ts — AC: AC-13 — check: `npm run build && npx playwright test e2e/a11y.spec.ts` (expected FAIL or a
   recorded PASS as in T-101)
-- [ ] T-104 [US5] Implementation: contrast, focus and target fixes until T-103 is green — files: src/view/styles/tokens.css,
+- [x] T-104 [US5] Implementation: contrast, focus and target fixes until T-103 is green — files: src/view/styles/tokens.css,
   src/view/components/Button.module.css, src/view/styles/global.css — AC: AC-13 — check: `npm run build && npx playwright test
   e2e/a11y.spec.ts` PASS; `npm run check` green
 - [ ] T-105 [US5] Test e2e: after every navigation (in-app and `page.goBack()`) `getState().focus` is the new heading (room: «Назад»);

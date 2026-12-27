@@ -70,6 +70,17 @@ export function restoreFocus(scope: RestoreScope): void {
 }
 
 /**
+ * Restores focus by the same rule when the focused control went away without a dialog closing: removed (the pause button on
+ * completion) or disabled (the field control on completion). WebKit leaves focus on `body` or on the disabled control, and Tab
+ * then reaches nothing. Does nothing while a usable element keeps focus.
+ */
+export function restoreFocusIfLost(scope: RestoreScope): void {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && isUsable(describe(active))) return;
+  restoreFocus(scope);
+}
+
+/**
  * Moves focus when `screenKey` changes: to `initialTargetRef` if the screen declares one and it is usable,
  * else to `headingRef`.
  */
