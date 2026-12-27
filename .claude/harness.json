@@ -16,7 +16,11 @@
   "factory": {
     "mainBranch": "main",
     "branchPrefix": "feat/",
-    "requiredReviewers": ["code-reviewer", "clinical-safety-reviewer", "ux-accessibility-reviewer"],
+    "requiredReviewers": [
+      "code-reviewer",
+      "clinical-safety-reviewer",
+      "ux-accessibility-reviewer"
+    ],
     "limits": {
       "maxAttempts": 3,
       "escalateSameFailureAfter": 2,
@@ -27,22 +31,31 @@
     }
   },
   "judge": {
-    "setup": null,
-    "commands": [],
+    "setup": "npm ci && npx playwright install chromium webkit",
+    "commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build",
+      "npm run e2e"
+    ],
     "timeoutSeconds": 900
   },
   "verify": {
-    "command": null,
+    "command": "npm run check",
     "onlyWhenCodeChanged": true
   },
   "devServer": {
-    "command": null,
-    "url": null,
+    "command": "npm run dev",
+    "url": "http://localhost:5173/",
     "testQuery": "?input=sim"
   },
   "browser": {
     "tool": "claude-in-chrome",
-    "allowedOrigins": ["http://localhost", "http://127.0.0.1"],
+    "allowedOrigins": [
+      "http://localhost",
+      "http://127.0.0.1"
+    ],
     "sequentialOnly": true
   }
 }
