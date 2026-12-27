@@ -102,10 +102,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-027 Implementation: pure `pickRestoreTarget` and the focus manager (focus the screen `h1` on screen change unless the screen
   declares an initial target) — files: src/view/focus-target.ts, src/view/focus.ts — AC: AC-17 — check: `npx vitest run src/view` PASS;
   `npm run check` green
-- [ ] T-028 [P] Test: mode parsing (sim only when DEV and `input=sim`; nothing is written to localStorage, sessionStorage or cookies) and
+- [x] T-028 [P] Test: mode parsing (sim only when DEV and `input=sim`; nothing is written to localStorage, sessionStorage or cookies) and
   SimInputSource emitting events in order — files: src/test-mode/mode.test.ts — AC: AC-14 — check: `npx vitest run src/test-mode`
   (expected FAIL)
-- [ ] T-029 Implementation: mode detection, the `InputSource` interface and `SimInputSource` per contracts/input-source.md — files:
+- [x] T-029 Implementation: mode detection, the `InputSource` interface and `SimInputSource` per contracts/input-source.md — files:
   src/test-mode/mode.ts, src/platform/input/input-source.ts, src/platform/input/sim-source.ts — AC: AC-14 — check: `npx vitest run
   src/test-mode` PASS; `npm run check` green
 - [ ] T-030 [P] Implementation: design tokens from the Appendix A palette and global styles (rem only, safe-area shell padding, `100dvh`
