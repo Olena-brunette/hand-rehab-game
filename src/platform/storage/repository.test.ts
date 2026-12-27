@@ -3,9 +3,11 @@
 // AC-9/AC-10 (IndexedDB, fake-indexeddb): saved records survive a reopen; a write abort is reported (write-failed) and the queue goes on;
 // an open failure falls back to the memory store (storage-unavailable); a database at a newer version (VersionError) falls back to
 // the memory store (unsupported-version) and is left untouched.
-import { describe, expect, test } from 'vitest';
+// T-072: `restore` validation and the safe recovery order (AC-9, AC-10) are tested at the end of this file.
+import { describe, expect, test, vi } from 'vitest';
 
 import type { HistoryEntry, PersistOp, StoredGameRecord } from '../../domain/persist-ops';
+import { makeDoubleModule } from '../../domain/testing/doubles';
 import { createMemoryStore } from './memory-store';
 import { createRepository, openRecordStore, type RecordStore, type StorePut } from './repository';
 
@@ -282,5 +284,316 @@ describe('openRecordStore', () => {
     await repo.whenIdle();
     opened.close();
     expect(await inspect(name)).toEqual({ version: 2, stores: ['legacy'], legacy: [original] });
+  });
+});
+
+// AC-9/AC-10 (fake-indexeddb): `restore` validates the saved records with the module guards and runs safe recovery
+// (data-model.md "Safe recovery order"): defaults in memory at once with the key suspended; the quarantine copy is written; only
+// after it has committed is the notice dispatched, and only after the notice is in state may the original be replaced. A failing
+// quarantine transaction leaves the key suspended for the session; records with `v > 1` are never overwritten.
+describe('restore (validation and safe recovery)', () => {
+  const doubles = { plata: makeDoubleModule() };
+  let seedCounter = 500;
+  const newSeed = () => ++seedCounter;
+
+  function plataRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      v: 1,
+      gameId: 'plata',
+      level: 3,
+      seed: 42,
+      generatorVersion: 1,
+      activeTask: {
+        taskId: 'task-abc',
+        moduleId: 'plata',
+        level: 3,
+        seed: 42,
+        generatorVersion: 1,
+        challenge: { movements: ['flex'], reps: 5, holdSeconds: 2 },
+        taskState: { done: 2 },
+        lifecycle: 'active',
+        progress: { done: 2, total: 5 },
+      },
+      settings: { disabled: [], holdSeconds: 2 },
+      updatedAt: AT,
+      ...overrides,
+    };
+  }
+
+  const brokenPlata = () =>
+    plataRecord({ activeTask: { ...(plataRecord().activeTask as object), challenge: 42 } });
+
+  function plataPut(level: number): PersistOp {
+    return { type: 'putGame', record: { ...record(level), gameId: 'plata' } };
+  }
+
+  /** Reads every record of `store` over a separate connection, bypassing the repository. */
+  function rawAll(name: string, store: string): Promise<unknown[]> {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => {
+        const db = request.result;
+        const read = db.transaction(store, 'readonly').objectStore(store).getAll();
+        read.onsuccess = () => {
+          db.close();
+          resolve(read.result as unknown[]);
+        };
+        read.onerror = () => {
+          reject(read.error ?? new Error('read failed'));
+        };
+      };
+      request.onerror = () => {
+        reject(request.error ?? new Error('open failed'));
+      };
+    });
+  }
+
+  /** Opens a fresh IndexedDB store and seeds it with raw records, exactly as given. */
+  async function seeded(
+    puts: readonly StorePut[],
+  ): Promise<{ name: string; opened: Awaited<ReturnType<typeof openRecordStore>> }> {
+    const name = dbName();
+    const opened = await openRecordStore(name, indexedDB);
+    await opened.store.write(puts);
+    return { name, opened };
+  }
+
+  /** Wraps `inner` so that quarantine writes wait for `gate` and then succeed (`'pass'`) or reject (`'fail'`). */
+  function gated(inner: RecordStore, outcome: 'pass' | 'fail') {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store: RecordStore = {
+      kind: inner.kind,
+      getAll: (s) => inner.getAll(s),
+      async write(puts) {
+        if (!puts.some((put) => put.store === 'quarantine')) return inner.write(puts);
+        await gate;
+        if (outcome === 'fail') throw new DOMException('quota', 'QuotaExceededError');
+        return inner.write(puts);
+      },
+    };
+    return { store, release };
+  }
+
+  test('AC-9: valid records restore as they were saved; nothing is quarantined, no notice', async () => {
+    const valid = plataRecord();
+    const { name, opened } = await seeded([
+      { store: 'games', value: valid },
+      { store: 'history', value: history('t-1') },
+      { store: 'app', value: { v: 1, key: 'app', reducedMotionOverride: true, lastActiveGameId: 'plata' } },
+    ]);
+    const notices: string[] = [];
+    const repo = createRepository(opened.store);
+    const restored = await repo.restore({
+      modules: doubles,
+      newSeed,
+      notify: (kind) => void notices.push(kind),
+    });
+    await restored.recovery;
+    expect(restored.games).toEqual({ plata: valid });
+    expect(restored.history).toEqual([history('t-1')]);
+    expect(restored.app).toEqual({
+      v: 1,
+      key: 'app',
+      reducedMotionOverride: true,
+      lastActiveGameId: 'plata',
+    });
+    expect(notices).toEqual([]);
+    expect(repo.suspendedKeys).toEqual([]);
+    expect(repo.quarantined).toBe(0);
+    expect(await rawAll(name, 'quarantine')).toEqual([]);
+    opened.close();
+  });
+
+  test('AC-10: an invalid record: defaults at once, original untouched until the quarantine tx has committed and the notice is in state', async () => {
+    const original = brokenPlata();
+    const { name, opened } = await seeded([{ store: 'games', value: original }]);
+    const { store, release } = gated(opened.store, 'pass');
+    let noticeInState: () => void = () => undefined;
+    const seen: Array<{
+      kind: string;
+      quarantine: unknown[];
+      games: unknown[];
+      suspended: readonly string[];
+    }> = [];
+    const repo = createRepository(store);
+    const restored = await repo.restore({
+      modules: doubles,
+      newSeed: () => 777,
+      notify: async (kind) => {
+        seen.push({
+          kind,
+          quarantine: await rawAll(name, 'quarantine'),
+          games: await rawAll(name, 'games'),
+          suspended: [...repo.suspendedKeys],
+        });
+        await new Promise<void>((resolve) => {
+          noticeInState = resolve;
+        });
+      },
+    });
+
+    // Step 1: defaults of the same level are usable at once; the key is suspended, the original is still there.
+    expect(restored.games.plata).toEqual({
+      v: 1,
+      gameId: 'plata',
+      level: 3,
+      seed: 777,
+      generatorVersion: 1,
+      activeTask: null,
+      settings: { disabled: [], holdSeconds: 2 },
+    });
+    expect(repo.suspendedKeys).toEqual(['games:plata']);
+    repo.enqueue([plataPut(1)]);
+    await tick();
+    expect(await rawAll(name, 'games')).toEqual([original]);
+    expect(await rawAll(name, 'quarantine')).toEqual([]);
+    expect(seen).toEqual([]);
+
+    // Step 2–3: the quarantine copy commits, then the notice is dispatched; the original is still unchanged at that moment.
+    release();
+    await vi.waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    expect(seen[0]?.kind).toBe('read-failed');
+    expect(seen[0]?.games).toEqual([original]);
+    expect(seen[0]?.suspended).toEqual(['games:plata']);
+    expect(seen[0]?.quarantine).toEqual([
+      { store: 'games', key: 'plata', raw: original, reason: 'invalid', at: expect.any(String) as string },
+    ]);
+    expect(await rawAll(name, 'games')).toEqual([original]);
+    expect(repo.suspendedKeys).toEqual(['games:plata']);
+
+    // Only once the notice is in state is the key released, so the next normal save may replace the original.
+    noticeInState();
+    await restored.recovery;
+    expect(repo.suspendedKeys).toEqual([]);
+    expect(repo.quarantined).toBe(1);
+    repo.enqueue([plataPut(4)]);
+    await repo.whenIdle();
+    expect(await rawAll(name, 'games')).toEqual([{ ...record(4), gameId: 'plata' }]);
+    expect(await rawAll(name, 'quarantine')).toHaveLength(1);
+    opened.close();
+  });
+
+  test('AC-10: a failing quarantine tx keeps the original after more gameplay, the key stays suspended, both notices are shown', async () => {
+    const original = brokenPlata();
+    const { name, opened } = await seeded([{ store: 'games', value: original }]);
+    const { store, release } = gated(opened.store, 'fail');
+    const notices: string[] = [];
+    const repo = createRepository(store);
+    const restored = await repo.restore({
+      modules: doubles,
+      newSeed,
+      notify: (kind) => void notices.push(kind),
+    });
+    release();
+    await restored.recovery;
+    expect(notices).toEqual(['read-failed', 'write-failed']);
+    expect(repo.suspendedKeys).toEqual(['games:plata']);
+    expect(repo.quarantined).toBe(0);
+
+    // Further gameplay: saves of the suspended game are not written, a completion still stores its history entry.
+    repo.enqueue([
+      plataPut(3),
+      { type: 'completeTask', record: { ...record(4), gameId: 'plata' }, history: history('t-9') },
+    ]);
+    repo.enqueue([putGame(2)]);
+    await repo.whenIdle();
+    expect(await rawAll(name, 'games')).toEqual([original, record(2)]);
+    expect(await rawAll(name, 'history')).toEqual([history('t-9')]);
+    expect(await rawAll(name, 'quarantine')).toEqual([]);
+    expect(repo.suspendedKeys).toEqual(['games:plata']);
+    opened.close();
+  });
+
+  test('AC-10: recovery never lowers the level', async () => {
+    const original = plataRecord({
+      level: 9,
+      activeTask: { ...(plataRecord().activeTask as object), level: 9, moduleId: 'check' },
+    });
+    const { opened } = await seeded([{ store: 'games', value: original }]);
+    const notices: string[] = [];
+    const repo = createRepository(opened.store);
+    const restored = await repo.restore({
+      modules: doubles,
+      newSeed,
+      notify: (kind) => void notices.push(kind),
+    });
+    await restored.recovery;
+    expect(restored.games.plata?.level).toBe(9);
+    expect(restored.games.plata?.activeTask).toBeNull();
+    expect(notices).toEqual(['read-failed']);
+    opened.close();
+  });
+
+  test('AC-10: a record with v=2 is quarantined, shows unsupported-version and is never overwritten in the session', async () => {
+    const future = { v: 2, gameId: 'pult', shape: 'from a newer app' };
+    const { name, opened } = await seeded([
+      { store: 'games', value: future },
+      { store: 'games', value: plataRecord() },
+    ]);
+    const notices: string[] = [];
+    const repo = createRepository(opened.store);
+    const restored = await repo.restore({
+      modules: doubles,
+      newSeed,
+      notify: (kind) => void notices.push(kind),
+    });
+    await restored.recovery;
+    expect(notices).toEqual(['unsupported-version']);
+    expect(restored.games.pult?.level).toBe(1);
+    expect(restored.games.plata).toEqual(plataRecord());
+    expect(repo.suspendedKeys).toEqual(['games:pult']);
+    expect(await rawAll(name, 'quarantine')).toEqual([
+      {
+        store: 'games',
+        key: 'pult',
+        raw: future,
+        reason: 'unsupported-version',
+        at: expect.any(String) as string,
+      },
+    ]);
+    repo.enqueue([putGame(5)]);
+    await repo.whenIdle();
+    expect(await rawAll(name, 'games')).toContainEqual(future);
+    expect(repo.suspendedKeys).toEqual(['games:pult']);
+    opened.close();
+  });
+
+  test('AC-10: invalid history and app records are set aside; valid history stays', async () => {
+    const badHistory = { ...history('t-bad'), outcome: 'interrupted' };
+    const badApp = { v: 1, key: 'app', reducedMotionOverride: 'yes', lastActiveGameId: null };
+    const { name, opened } = await seeded([
+      { store: 'history', value: history('t-ok') },
+      { store: 'history', value: badHistory },
+      { store: 'app', value: badApp },
+    ]);
+    const notices: string[] = [];
+    const repo = createRepository(opened.store);
+    const restored = await repo.restore({
+      modules: doubles,
+      newSeed,
+      notify: (kind) => void notices.push(kind),
+    });
+    await restored.recovery;
+    expect(restored.history).toEqual([history('t-ok')]);
+    expect(restored.app).toBeNull();
+    expect(notices).toEqual(['read-failed']);
+    const quarantine = (await rawAll(name, 'quarantine')) as Array<{
+      store: string;
+      key: unknown;
+      raw: unknown;
+    }>;
+    expect(quarantine.map(({ store, key, raw }) => ({ store, key, raw }))).toEqual(
+      expect.arrayContaining([
+        { store: 'history', key: 't-bad', raw: badHistory },
+        { store: 'app', key: 'app', raw: badApp },
+      ]),
+    );
+    expect(await rawAll(name, 'history')).toHaveLength(2);
+    opened.close();
   });
 });

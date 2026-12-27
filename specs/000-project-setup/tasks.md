@@ -233,12 +233,12 @@ Slice check: `npm run build && npx playwright test e2e/persistence.spec.ts e2e/s
 - [x] T-071 [US3] Implementation: own IndexedDB wrapper, schema v1 with `upgrades` and `migrateRecord`, repository on IDB with fallback to
   the memory store — files: src/platform/storage/schema.ts, src/platform/storage/idb.ts, src/platform/storage/repository.ts — AC: AC-6,
   AC-9, AC-10 — check: `npx vitest run src/platform/storage` PASS; `npm run check` green
-- [ ] T-072 [US3] Test unit: record validation (GameRecord, ActiveTask restore rule via the module guards, HistoryEntry, AppRecord, `v > 1`
+- [x] T-072 [US3] Test unit: record validation (GameRecord, ActiveTask restore rule via the module guards, HistoryEntry, AppRecord, `v > 1`
   → unsupported); safe recovery order: raw original unchanged until the quarantine tx has committed and the notice is in state; a
   failing quarantine tx → original still present after more gameplay, key suspended; recovery never lowers the level — files:
   src/domain/validation.test.ts, src/platform/storage/repository.test.ts — AC: AC-9, AC-10 — check: `npx vitest run src/domain/validation
   src/platform/storage` (expected FAIL)
-- [ ] T-073 [US3] Implementation: validators and quarantine/suspend logic in the repository — files: src/domain/validation.ts,
+- [x] T-073 [US3] Implementation: validators and quarantine/suspend logic in the repository — files: src/domain/validation.ts,
   src/platform/storage/repository.ts — AC: AC-9, AC-10 — check: `npx vitest run` PASS; `npm run check` green
 - [ ] T-074 [US3] Test e2e: two games at different levels + partial progress → reload → same levels, taskId, seed, progress, history
   counts and station text — files: e2e/persistence.spec.ts — AC: AC-9 — check: `npm run build && npx playwright test
