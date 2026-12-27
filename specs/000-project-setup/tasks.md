@@ -115,7 +115,7 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-031 Implementation: `Button` (≥ 44×44, text or accessible name required) and `ScreenHeading` (`h1 tabindex="-1"`) — files:
   src/view/components/Button.tsx, src/view/components/Button.module.css, src/view/components/ScreenHeading.tsx — AC: AC-13, AC-17 — check:
   `npm run check` green
-- [ ] T-032 Implementation: the app shell. `AppProvider` (`useReducer` + repository on the memory store), `App` + screen map, and
+- [x] T-032 Implementation: the app shell. `AppProvider` (`useReducer` + repository on the memory store), `App` + screen map, and
   `main.tsx` boot (mode → store → HYDRATE → render). Add a minimal `StationScreen` with only its heading, completed in T-044 — files:
   src/app/AppProvider.tsx, src/app/App.tsx, src/app/screens.tsx, src/main.tsx, src/view/screens/StationScreen.tsx — AC: AC-1 — check: `npm
   run check && npm run build` green
