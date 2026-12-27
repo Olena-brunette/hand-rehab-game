@@ -206,14 +206,14 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
 - [x] T-059 [US2] Implementation: browser-history mirroring per ADR 0009 (popstate → NAV_BACK, dialog open → cancel + re-push) and the
   visibility module — files: src/platform/nav-history.ts, src/platform/visibility.ts — AC: AC-7, AC-8 — check: `npx vitest run
   src/platform` PASS; `npm run check` green
-- [ ] T-060 [US2] Test e2e: Back from room, history, settings and the game frame → station; Back on the station leaves the app
+- [x] T-060 [US2] Test e2e: Back from room, history, settings and the game frame → station; Back on the station leaves the app
   (`about:blank`); URL incl. `?input=sim` unchanged; `nav.depth` 0 after reload; Back with a dialog open = cancel, and a second Back acts
   as «Назад»; focus goes to the new heading after Back. Mid-task leave via «Назад», «До станції» and `page.goBack()` → same
   taskId/level/progress, no failure text; leaving a `completed` task and returning → completed view, historyCount 1, «Наступний рівень»
   +1 once; emulated `visibilitychange` hidden → paused, pause screen, historyCount unchanged — files: e2e/back.spec.ts,
   e2e/frame.spec.ts — AC: AC-7, AC-8, AC-17 — check: `npm run build && npx playwright test e2e/back.spec.ts e2e/frame.spec.ts` (expected
   FAIL)
-- [ ] T-061 [US2] Integration: wire nav-history and visibility into the provider and boot (apply navOps after each accepted transition;
+- [x] T-061 [US2] Integration: wire nav-history and visibility into the provider and boot (apply navOps after each accepted transition;
   register listeners) — files: src/app/AppProvider.tsx, src/main.tsx — AC: AC-7, AC-8, AC-17 — check: `npm run build && npx playwright
   test e2e/back.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
 - [ ] T-062 [US2] e2e: station after frame use: after completing the sim task in `pult`, the CTA reads «Продовжити ремонт» and repair

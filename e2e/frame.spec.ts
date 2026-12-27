@@ -1101,3 +1101,161 @@ test.describe('mid-task «Повторити» confirmation (check task)', () =>
     await expect(button(page, START), `AC-4: «${START}» is offered again`).toBeVisible();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Leaving the frame and hiding the app (T-060; spec AC-7, AC-6; contracts/game-module.md rows LEAVE and PAUSE('hidden');
+// docs/adr/0009-browser-back-history-entries.md; plan v3 "AC traceability" row AC-7). Browser Back is the real `page.goBack()`.
+
+type LeavePath = 'Назад' | 'До станції' | 'browser Back';
+const LEAVE_PATHS: readonly LeavePath[] = [BACK, TO_STATION, 'browser Back'];
+/** Words of failure, loss or penalty that must never be shown after leaving a task (constitution I, AC-7). */
+const FAILURE_WORDS = /помилк|невдач|провал|програ|штраф|втрачено|не вдалося/i;
+
+async function leaveVia(page: Page, path: LeavePath): Promise<void> {
+  if (path === 'browser Back') await page.goBack();
+  else await button(page, path).click();
+  await expect
+    .poll(async () => (await state(page)).screen.name, {
+      message: `AC-7: «${path}» leaves the frame to the station`,
+    })
+    .toBe('station');
+}
+
+async function reopenPlata(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.__rehabTest?.openCheckTask('plata');
+  });
+  await expect
+    .poll(async () => (await state(page)).screen, { message: 'AC-7: the player returns to the frame' })
+    .toEqual({ name: 'game', gameId: 'plata' });
+  await expect(page.locator('h1')).toHaveText(MODE_NAME);
+}
+
+test.describe('leaving the frame and hiding the app (check task)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(STACKED);
+  });
+
+  for (const path of LEAVE_PATHS) {
+    test(`AC-7: leaving mid-task via «${path}» interrupts without penalty; return offers the same task, level and progress`, async ({
+      page,
+    }) => {
+      await openIn(page, 'active');
+      await button(page, STEP).click();
+      await expect(frameText(page, progressText(1))).toBeVisible();
+      await whenIdle(page);
+      const before = await state(page);
+      const url = page.url();
+
+      await leaveVia(page, path);
+      await whenIdle(page);
+      const left = await state(page);
+      expect(left.games.plata.lifecycle, 'AC-7: the task is interrupted').toBe('interrupted');
+      expect(left.games.plata.historyCount, 'AC-7: no credit (no history entry)').toBe(
+        before.games.plata.historyCount,
+      );
+      expect(left.games.plata.level, 'AC-7: no penalty (same level)').toBe(before.games.plata.level);
+      expect(left.repair, 'AC-7: station repair progress unchanged').toEqual(before.repair);
+      expect(page.url(), 'AC-7: URL incl. «?input=sim» unchanged').toBe(url);
+      expect(await page.locator('body').innerText(), 'AC-7: no failure text on the station').not.toMatch(
+        FAILURE_WORDS,
+      );
+
+      await reopenPlata(page);
+      const back = await state(page);
+      expect(back.task?.taskId, 'AC-7: the same task is offered').toBe(before.task?.taskId);
+      expect(back.task?.level, 'AC-7: at the same level').toBe(before.task?.level);
+      expect(back.task?.seed, 'AC-7: the same task variant').toBe(before.task?.seed);
+      expect(back.task?.progress, 'AC-7: in-task progress kept').toEqual({ done: 1, total: 3 });
+      await expect(frameText(page, progressText(1)), 'AC-7: the player sees the kept progress').toBeVisible();
+      expect(await page.locator('body').innerText(), 'AC-7: no failure text in the frame').not.toMatch(
+        FAILURE_WORDS,
+      );
+      expect(back.games.plata.historyCount, 'AC-7: still no history entry').toBe(0);
+    });
+
+    test(`AC-7 AC-6: leaving a completed task via «${path}» and returning shows it completed; «${NEXT_LEVEL}» raises the level once`, async ({
+      page,
+    }) => {
+      await openIn(page, 'completed');
+      await whenIdle(page);
+      const before = await state(page);
+      expect(before.games.plata.historyCount, 'AC-6: one history entry after completion').toBe(1);
+
+      await leaveVia(page, path);
+      await whenIdle(page);
+      const left = await state(page);
+      expect(left.games.plata.lifecycle, 'AC-7: leaving keeps the task completed').toBe('completed');
+      expect(left.games.plata.historyCount, 'AC-7: leaving adds no history entry').toBe(1);
+      expect(left.games.plata.level, 'AC-7: leaving changes no level').toBe(1);
+
+      await reopenPlata(page);
+      await waitLifecycle(page, 'completed', 'AC-7: the completed view is shown again');
+      const back = await state(page);
+      expect(back.task?.taskId, 'AC-7: the same completed task').toBe(before.task?.taskId);
+      expect(back.games.plata.historyCount, 'AC-6: still exactly one history entry').toBe(1);
+      await expect(frameText(page, COMPLETED), 'AC-6: completion feedback is shown again').toBeVisible();
+
+      await button(page, NEXT_LEVEL).click();
+      await expect
+        .poll(async () => (await state(page)).games.plata.level, { message: 'AC-6: level +1' })
+        .toBe(2);
+      await whenIdle(page);
+      const after = await state(page);
+      expect(after.games.plata.level, 'AC-6: exactly +1').toBe(2);
+      expect(after.games.plata.historyCount, 'AC-6: still exactly one history entry').toBe(1);
+      await expect(frameText(page, levelText(2))).toBeVisible();
+    });
+  }
+
+  test('AC-7: the app hidden during an active task pauses it with progress kept and shows the pause screen on return', async ({
+    page,
+  }) => {
+    await openIn(page, 'active');
+    await button(page, STEP).click();
+    await expect(frameText(page, progressText(1))).toBeVisible();
+    await whenIdle(page);
+    const before = await state(page);
+
+    // Emulated hide (plan "AC traceability" AC-7): override document.visibilityState and dispatch visibilitychange.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitLifecycle(page, 'paused', 'AC-7: hiding the app pauses the active task');
+    await whenIdle(page);
+    const hidden = await state(page);
+    expect(hidden.task?.taskId, 'AC-7: the same task').toBe(before.task?.taskId);
+    expect(hidden.task?.progress, 'AC-7: in-task progress kept').toEqual(before.task?.progress);
+    expect(hidden.games.plata.historyCount, 'AC-7: nothing credited while hidden').toBe(
+      before.games.plata.historyCount,
+    );
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(pauseHeading(page), 'AC-7: the pause screen is shown on return').toBeVisible();
+    await whenIdle(page);
+    const shown = await state(page);
+    expect(shown.task?.lifecycle, 'AC-7: still paused on return (no auto-resume)').toBe('paused');
+    expect(shown.task?.progress, 'AC-7: progress still kept').toEqual(before.task?.progress);
+    expect(shown.games.plata.historyCount, 'AC-7: nothing credited').toBe(before.games.plata.historyCount);
+  });
+
+  test('AC-7: hiding the app on a ready task changes nothing', async ({ page }) => {
+    await openIn(page, 'ready');
+    await whenIdle(page);
+    const before = await state(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await whenIdle(page);
+    const after = await state(page);
+    expect(after.task, 'AC-7: only an active task is paused').toEqual(before.task);
+    expect(after.games, 'AC-7: no game record changes').toEqual(before.games);
+  });
+});
