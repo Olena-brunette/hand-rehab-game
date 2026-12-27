@@ -65,3 +65,9 @@ Next: US2 game frame (T-050…).
 Done: GameFrame + FrameControls with pinned metrics; sim→INPUT bridge moved into GameFrame; interim minimal reminder (T-055 replaces); test-mode marker in the control column (stacked marker in T-081).
 Check: e2e frame+station+room → 108 passed; npm run check → 173 unit pass.
 Carry-over: (1) stacked header progress is absolutely centred, may overlap buttons at 200% text → T-101; (2) field reducedMotion uses only the in-app setting, not the device preference → settings/reduced-motion tasks; (3) acceptEase log wiring still pending (frame doesn't call ease yet).
+
+## 2026-12-27 — 000-project-setup — US2 T-052…T-057 (attempt 1, SHA 9f45297)
+Done: PauseScreen; ReminderCard (non-modal, Escape closes, focus restore); ConfirmDialog for reset/repeat. Flake in openReady analysed: per-test 30 s budget exhausted by a reload-heavy test, not a race → playwright timeout 60 s.
+Check: full e2e → 276 passed; frame.spec webkit repeat-each=5 → 165/165; npm run check → 173 unit pass.
+Carry-over: residual WebKit click "stable"-wait hang seen once in 330 stress runs → watch in T-120 hardening / Judge.
+Next: T-058/T-059 history mirroring + visibility, T-060/T-061 Back e2e.
