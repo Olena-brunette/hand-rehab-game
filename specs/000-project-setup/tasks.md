@@ -339,7 +339,7 @@ Slice check: T-111 output recorded.
   stored and how to reset; check that the CLAUDE.md "Project commands" section matches `package.json` scripts — files: README.md,
   CLAUDE.md — AC: AC-15 — check: every script in `package.json` appears in README and CLAUDE.md (`npm run` output compared by hand); `npm
   run lint` green
-- [ ] T-111 [US7] Test (clean checkout): `git clone` the committed HEAD into the scratchpad, then `npm ci && npm run typecheck && npm run
+- [x] T-111 [US7] Test (clean checkout): `git clone` the committed HEAD into the scratchpad, then `npm ci && npm run typecheck && npm run
   lint && npm run test && npm run build`. Each must exit 0; paste the outputs in the task report — files: none (no repo changes) — AC:
   AC-15 — check: all five commands exit 0 in the clean clone
 
@@ -347,7 +347,7 @@ Slice check: T-111 output recorded.
 - [x] T-120 Harden: remove `passWithNoTests` from the Vitest config; confirm no `alert(`, `confirm(`, `prompt(`, `randomUUID`,
   `orientation.lock` or `requestFullscreen` in `src/` (grep) and no external URLs in `src/`/`index.html` — files: vitest.config.ts — AC:
   AC-15, AC-12, AC-14 — check: `npm run check` green; grep commands return no matches
-- [ ] T-121 Final: run the full Judge suite locally exactly as `.claude/harness.json` defines it: `npm ci && npx playwright install
+- [x] T-121 Final: run the full Judge suite locally exactly as `.claude/harness.json` defines it: `npm ci && npx playwright install
   chromium webkit`, then `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, `npm run e2e` (all 3 projects) — files: none
   — AC: AC-1 … AC-17 — check: every command exits 0; outputs pasted in the task report
 

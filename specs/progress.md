@@ -82,3 +82,9 @@ Next: US6 test-mode marker + CSP (T-080…T-082).
 Done: README + project commands (b23cdbe), hardening (a745c87); T-111 clean clone: npm ci/typecheck/lint/test/build all exit 0.
 Check: T-121 Judge suite in a clean clone: setup/typecheck/lint/test/build exit 0; e2e run 1 exit 1 (webkit storage-failure.spec.ts:471, click on «Зрозуміло» never "stable" for 60 s), run 2 exit 0 (871 passed).
 Next: root-cause the WebKit stable-wait hang (3rd sighting: T-057 stress, T-061, T-121) before submitting the candidate; no timeout/retry workaround.
+
+## 2026-12-27 — 000-project-setup — WebKit stable-wait investigation (attempt 1, SHA a745c87)
+Done: trace of the failed click shows no "element is not stable" retries and no screencast frames for 60 s → WebKit stopped delivering animation frames (renderer stall), not a moving element; app uses no requestAnimationFrame, only a 120 ms colour transition. Repro attempts: storage-failure.spec webkit ×100 → 100 passed; webkit + webkit-touch full suite ×2, 8 workers → 1148 passed, 0 failed.
+Check: T-111 all exit 0; T-121 Judge suite: e2e run 2 → 871 passed (run 1 had the single WebKit stall).
+Next: submit candidate; if the Judge fails on the same stall twice → helper round / owner decision (e.g. WebKit build or retries policy).
+Open questions: environment-level WebKit (Windows build 2413) frame stall.
