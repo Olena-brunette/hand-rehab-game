@@ -53,11 +53,11 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   notices, history, settings, test mode, repair text per A-6; the short frame progress label used in the fixed header / title row, e.g.
   «Крок {done} з {total}», with a param-resolution test case in T-010) and the typed `t()` helper — files: src/i18n/uk.ts, src/i18n/t.ts — AC:
   AC-1 — check: `npx vitest run src/i18n` PASS; `npm run check` green
-- [ ] T-012 [P] Test: the shared contract helpers `assertGeneratorContract` and `assertEaseContract` pass on a compliant test double (two
+- [x] T-012 [P] Test: the shared contract helpers `assertGeneratorContract` and `assertEaseContract` pass on a compliant test double (two
   movements + ease) and fail on each violating double (disabled movement generated, fallback uses a disabled movement, ease raises the
   level, harder settings, re-enabled movement, larger `total`) — files: src/domain/testing/generator-contract.test.ts,
   src/domain/testing/doubles.ts — AC: AC-4 (FR-11) — check: `npx vitest run src/domain/testing` (expected FAIL: helpers missing)
-- [ ] T-013 Implementation: domain ids, `GameModule` contract types, and the shared contract helpers per contracts/game-module.md —
+- [x] T-013 Implementation: domain ids, `GameModule` contract types, and the shared contract helpers per contracts/game-module.md —
   files: src/domain/ids.ts, src/domain/game-module.ts, src/domain/testing/generator-contract.ts — AC: AC-4 (FR-11) — check: `npx vitest
   run src/domain/testing` PASS; `npm run check` green
 - [ ] T-014 Test: the ease acceptance rule (rules 1–4) rejects a raised level, harder settings, a re-enabled movement and a larger task
