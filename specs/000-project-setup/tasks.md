@@ -65,10 +65,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
   `npx vitest run src/domain/ease` (expected FAIL)
 - [x] T-015 Implementation: frame ease acceptance, logging `[rehab] ease rejected <gameId>` on rejection — files: src/domain/ease.ts — AC:
   AC-4 — check: `npx vitest run src/domain/ease` PASS; `npm run check` green
-- [ ] T-016 [P] Test: platform ids (TaskId is 22-char base64url from 16 random bytes, unique over 10k samples) and seed (integer in
+- [x] T-016 [P] Test: platform ids (TaskId is 22-char base64url from 16 random bytes, unique over 10k samples) and seed (integer in
   `0…2^32-1`) — files: src/platform/ids.test.ts — AC: AC-6, AC-8 (unique taskId and seed underpin idempotency and the new variant) —
   check: `npx vitest run src/platform/ids` (expected FAIL)
-- [ ] T-017 Implementation: `crypto.getRandomValues`-based ids and seed, plus the `[rehab]` logger — files: src/platform/ids.ts,
+- [x] T-017 Implementation: `crypto.getRandomValues`-based ids and seed, plus the `[rehab]` logger — files: src/platform/ids.ts,
   src/platform/seed.ts, src/platform/log.ts — AC: AC-6, AC-8 — check: `npx vitest run src/platform` PASS; `npm run check` green
 - [ ] T-018 Test: the full lifecycle table of contracts/game-module.md: OPEN, START, INPUT → COMPLETE once, PAUSE (player, hidden,
   input-lost), RESUME keeps taskState, REPEAT_REQUEST/REPEAT_CONFIRMED, REPEAT after completion (same level and seed, new taskId),
