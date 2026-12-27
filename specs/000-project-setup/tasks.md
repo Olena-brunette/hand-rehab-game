@@ -328,7 +328,7 @@ Slice check: `npm run build && npx playwright test e2e/layout.spec.ts e2e/a11y.s
   the opener-removed fallback to `h1` is exercised; every icon-only control is found by role + name; axe `button-name`/`link-name` 0 —
   files: e2e/focus.spec.ts — AC: AC-17 — check: `npm run build && npx playwright test e2e/focus.spec.ts` (expected FAIL or a recorded
   PASS)
-- [ ] T-106 [US5] Implementation: focus and accessible-name fixes until T-105 is green — files: src/view/focus.ts,
+- [x] T-106 [US5] Implementation: focus and accessible-name fixes until T-105 is green — files: src/view/focus.ts, — no code change needed: T-105 green at be6b178 (focus fixes landed in T-104, 7b1b9cd)
   src/view/components/ScreenHeading.tsx, src/view/frame/FrameControls.tsx — AC: AC-17 — check: `npm run build && npx playwright test
   e2e/focus.spec.ts` PASS; `npm run check` green
 
