@@ -60,3 +60,8 @@ Next: T-034 e2e fixtures, then US1.
 Done: T-034 e2e fixtures; T-040/041 repair progress (A-6); T-042 room registry + original SVG icons; T-043/044 StationScreen (+ minimal history/settings screens); T-045/046 RoomRepairScreen. Playwright chromium + webkit installed locally (same as judge.setup).
 Check: npm run build && npx playwright test e2e/room.spec.ts e2e/station.spec.ts → 63 passed; npm run check → 173 unit tests pass.
 Next: US2 game frame (T-050…).
+
+## 2026-12-27 — 000-project-setup — T-050/T-051 game frame (attempt 1, SHA e12cabe)
+Done: GameFrame + FrameControls with pinned metrics; sim→INPUT bridge moved into GameFrame; interim minimal reminder (T-055 replaces); test-mode marker in the control column (stacked marker in T-081).
+Check: e2e frame+station+room → 108 passed; npm run check → 173 unit pass.
+Carry-over: (1) stacked header progress is absolutely centred, may overlap buttons at 200% text → T-101; (2) field reducedMotion uses only the in-app setting, not the device preference → settings/reduced-motion tasks; (3) acceptEase log wiring still pending (frame doesn't call ease yet).
