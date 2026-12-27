@@ -136,7 +136,7 @@ its "under repair" screen and returns.
   Плата) — files: src/domain/progress.test.ts — AC: AC-2 — check: `npx vitest run src/domain/progress` (expected FAIL)
 - [x] T-041 [US1] Implementation: `progress.ts` (repair points and text key, continue target, CTA label) and its use in `app-state.ts` —
   files: src/domain/progress.ts, src/domain/app-state.ts — AC: AC-2 — check: `npx vitest run src/domain` PASS; `npm run check` green
-- [ ] T-042 [P] [US1] Implementation: room registry (5 rooms in station order, no modules in 000) and original inline SVG room icons
+- [x] T-042 [P] [US1] Implementation: room registry (5 rooms in station order, no modules in 000) and original inline SVG room icons
   (`aria-hidden`) — files: src/games/registry.ts, src/view/components/RoomIcon.tsx — AC: AC-2 — check: `npm run check` green
 - [ ] T-043 [US1] Test e2e: station `h1` is «Космічна майстерня»; the rendered text has no Latin words, placeholders, `undefined` or
   `NaN`; 5 rooms each show name + icon + «Рівень 1» + «Ремонтується»; repair is stated in words (no "0%"); «Почати ремонт» opens the
