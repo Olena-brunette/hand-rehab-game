@@ -387,3 +387,11 @@ run and the Judge suite.
 - US6 and US4 → US5: the state set S walked in T-100–T-106 contains the test-mode marker (T-081) and the history and settings screens
   (T-093). This is why the phase order deviates from strict P1-before-P2.
 - US7 and Polish go last: T-111 and T-121 need everything committed.
+
+## Fixes, attempt 2
+- [ ] T-901 Fix (verification a1, AC-1): the browser tab title is hard-coded in `index.html:6` instead of coming from the shared
+  dictionary (`src/i18n/uk.ts` key `app.title`). Set `document.title = t('app.title')` at boot and add a test that fails if the title
+  does not come from the dictionary (e.g. e2e: `page.title()` equals the dictionary value; unit or lint guard so a hard-coded title can't
+  return). Also check for any other user-visible string outside JSX (aria/title attributes, `index.html`, manifest) that bypasses `t()`
+  — files: src/main.tsx (or src/app/App.tsx), index.html, a test file — AC: AC-1 — check: the new test FAILS before the fix and PASSES
+  after; `npm run check` green; `npm run build && npx playwright test` green
