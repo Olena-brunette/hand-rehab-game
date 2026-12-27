@@ -77,3 +77,8 @@ Done: T-058…T-062 Back via history entries, visibility pause, station after fr
 Check: npm run build && npx playwright test → 366 passed; npm run check → 266 unit pass.
 Open risk: occasional WebKit worker hang seen twice (T-057 stress, T-061 first run) → address in T-120 before candidate.
 Next: US6 test-mode marker + CSP (T-080…T-082).
+
+## 2026-12-27 — 000-project-setup — T-110…T-121 (attempt 1, SHA a745c87)
+Done: README + project commands (b23cdbe), hardening (a745c87); T-111 clean clone: npm ci/typecheck/lint/test/build all exit 0.
+Check: T-121 Judge suite in a clean clone: setup/typecheck/lint/test/build exit 0; e2e run 1 exit 1 (webkit storage-failure.spec.ts:471, click on «Зрозуміло» never "stable" for 60 s), run 2 exit 0 (871 passed).
+Next: root-cause the WebKit stable-wait hang (3rd sighting: T-057 stress, T-061, T-121) before submitting the candidate; no timeout/retry workaround.
