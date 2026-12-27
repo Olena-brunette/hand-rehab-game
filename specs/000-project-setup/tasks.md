@@ -80,10 +80,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-019 Implementation: the pure lifecycle machine, the PersistOps derivation and the seeded deterministic PRNG — files:
   src/domain/lifecycle.ts, src/domain/persist-ops.ts, src/domain/rng.ts — AC: AC-4, AC-5, AC-6, AC-7, AC-8, AC-16 — check: `npx vitest
   run src/domain` PASS; `npm run check` green
-- [ ] T-020 Test: the check module passes `assertGeneratorContract(module, { seeds: 1000, levels: [1,2,10,100], settingsSamples: [{}] })`;
+- [x] T-020 Test: the check module passes `assertGeneratorContract(module, { seeds: 1000, levels: [1,2,10,100], settingsSamples: [{}] })`;
   3 `step` inputs → complete; progress `done/3`; no ease, no skip — files: src/games/check/check.test.ts — AC: AC-4, AC-14 — check: `npx
   vitest run src/games/check` (expected FAIL)
-- [ ] T-021 Implementation: the test-only check module and its field (a «Зробити крок» button ≥ 44×44, text via `t()`) — files:
+- [x] T-021 Implementation: the test-only check module and its field (a «Зробити крок» button ≥ 44×44, text via `t()`) — files:
   src/games/check/index.ts, src/games/check/CheckField.tsx — AC: AC-4, AC-14 — check: `npx vitest run src/games/check` PASS; `npm run
   check` green
 - [ ] T-022 Test: `appReducer`: screen navigation events; START and PAUSE open the reminder; INPUT is ignored while the reminder is open;
