@@ -60,10 +60,10 @@ Slice check: `npm run dev`. Opening `http://localhost:5173/?input=sim` shows the
 - [x] T-013 Implementation: domain ids, `GameModule` contract types, and the shared contract helpers per contracts/game-module.md —
   files: src/domain/ids.ts, src/domain/game-module.ts, src/domain/testing/generator-contract.ts — AC: AC-4 (FR-11) — check: `npx vitest
   run src/domain/testing` PASS; `npm run check` green
-- [ ] T-014 Test: the ease acceptance rule (rules 1–4) rejects a raised level, harder settings, a re-enabled movement and a larger task
+- [x] T-014 Test: the ease acceptance rule (rules 1–4) rejects a raised level, harder settings, a re-enabled movement and a larger task
   (state object unchanged, no PersistOps) and accepts a compliant result — files: src/domain/ease.test.ts — AC: AC-4 (FR-11) — check:
   `npx vitest run src/domain/ease` (expected FAIL)
-- [ ] T-015 Implementation: frame ease acceptance, logging `[rehab] ease rejected <gameId>` on rejection — files: src/domain/ease.ts — AC:
+- [x] T-015 Implementation: frame ease acceptance, logging `[rehab] ease rejected <gameId>` on rejection — files: src/domain/ease.ts — AC:
   AC-4 — check: `npx vitest run src/domain/ease` PASS; `npm run check` green
 - [ ] T-016 [P] Test: platform ids (TaskId is 22-char base64url from 16 random bytes, unique over 10k samples) and seed (integer in
   `0…2^32-1`) — files: src/platform/ids.test.ts — AC: AC-6, AC-8 (unique taskId and seed underpin idempotency and the new variant) —
