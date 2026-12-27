@@ -1,6 +1,7 @@
 // App state provider (plan "App state", "Architecture"): holds `appReducer` in `useReducer` and gives components state + `dispatch`.
 // After every accepted transition the derived PersistOps go to the repository's serial queue; a failed write comes back as a
 // `NOTICE` event (data-model.md "Notices"). Rejected events return the same state object, so they write nothing.
+// The same effect mirrors the screen into browser history (ADR 0009); hiding the page pauses an active task (AC-7).
 import {
   createContext,
   use,
@@ -11,12 +12,15 @@ import {
   type Dispatch,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 import { appReducer, type AppEvent, type AppState, type Modules } from '../domain/app-state';
 import type { ModuleId } from '../domain/ids';
 import { derivePersistOps } from '../domain/persist-ops';
 import type { InputSource } from '../platform/input/input-source';
+import type { NavHistory } from '../platform/nav-history';
 import { createRepository, type RecordStore, type Repository } from '../platform/storage/repository';
+import { installVisibility } from '../platform/visibility';
 import type { FrameModule } from '../view/frame/GameFrame';
 
 /** Frame views of the registered game modules, keyed by module id. */
@@ -46,6 +50,8 @@ export interface AppProviderProps {
   readonly frameModules?: FrameModules;
   readonly input?: InputSource | null;
   readonly testMode?: boolean;
+  /** Browser-history mirroring (ADR 0009), created once at boot; none in tests that render without a browser. */
+  readonly nav?: NavHistory | null;
   readonly children: ReactNode;
 }
 
@@ -58,6 +64,7 @@ export function AppProvider({
   frameModules = NO_FRAME_MODULES,
   input = null,
   testMode = false,
+  nav = null,
   children,
 }: AppProviderProps) {
   const [state, dispatch] = useReducer(
@@ -78,7 +85,31 @@ export function AppProvider({
     previous.current = state;
     if (before === state) return;
     repository.enqueue(derivePersistOps(before, state, new Date().toISOString()));
-  }, [state, repository]);
+    nav?.sync(before.screen, state.screen);
+  }, [state, repository, nav]);
+
+  useEffect(() => {
+    if (nav === null) return undefined;
+    nav.connect(dispatch, previous.current.screen);
+    return () => {
+      nav.disconnect();
+    };
+  }, [nav]);
+
+  useEffect(
+    () =>
+      installVisibility({
+        doc: document,
+        win: window,
+        getState: () => previous.current,
+        dispatch,
+        // Commit the pause and run the persistence effect synchronously, before the page may be frozen.
+        flush: (apply) => {
+          flushSync(apply);
+        },
+      }),
+    [],
+  );
 
   return (
     <AppContext value={{ state, dispatch, repository, frameModules, input, testMode }}>{children}</AppContext>

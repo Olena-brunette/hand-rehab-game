@@ -200,10 +200,10 @@ Slice check: `npm run build && npx playwright test e2e/frame.spec.ts e2e/reminde
   safe-area margins and `max-height`, initial focus on cancel) used for reset and repeat — files:
   src/view/components/ConfirmDialog.tsx, src/view/components/ConfirmDialog.module.css, src/view/frame/FrameControls.tsx — AC: AC-4, AC-8,
   AC-17 — check: `npm run build && npx playwright test e2e/reset.spec.ts e2e/frame.spec.ts` PASS; `npm run check` green
-- [ ] T-058 [US2] Test unit: the `navOps(prev, next)` table (push, replace, back, none; no URL argument) and the visibility handler
+- [x] T-058 [US2] Test unit: the `navOps(prev, next)` table (push, replace, back, none; no URL argument) and the visibility handler
   (`hidden`/`pagehide` → PAUSE('hidden') only when active, plus a flush request) — files: src/platform/nav-history.test.ts,
   src/platform/visibility.test.ts — AC: AC-7, AC-8 — check: `npx vitest run src/platform` (expected FAIL)
-- [ ] T-059 [US2] Implementation: browser-history mirroring per ADR 0009 (popstate → NAV_BACK, dialog open → cancel + re-push) and the
+- [x] T-059 [US2] Implementation: browser-history mirroring per ADR 0009 (popstate → NAV_BACK, dialog open → cancel + re-push) and the
   visibility module — files: src/platform/nav-history.ts, src/platform/visibility.ts — AC: AC-7, AC-8 — check: `npx vitest run
   src/platform` PASS; `npm run check` green
 - [ ] T-060 [US2] Test e2e: Back from room, history, settings and the game frame → station; Back on the station leaves the app

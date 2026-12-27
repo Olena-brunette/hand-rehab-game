@@ -9,6 +9,7 @@ import { App } from './app/App';
 import { AppProvider } from './app/AppProvider';
 import { appReducer, initialAppState, type Modules } from './domain/app-state';
 import { log, warn } from './platform/log';
+import { createNavHistory } from './platform/nav-history';
 import { createMemoryStore } from './platform/storage/memory-store';
 import { detectMode } from './test-mode/mode';
 
@@ -37,6 +38,8 @@ async function boot(): Promise<void> {
   const frameModules = testMode?.frameModules ?? {};
   const input = testMode?.source ?? null;
   const Bridge = testMode?.Bridge ?? null;
+  // One controller for the page: it survives test-mode remounts, so the base entry stays the station (ADR 0009).
+  const nav = createNavHistory({ history: window.history, target: window });
 
   function render(): void {
     const base = initialAppState();
@@ -54,6 +57,7 @@ async function boot(): Promise<void> {
           frameModules={frameModules}
           input={input}
           testMode={testMode !== null}
+          nav={nav}
           initialState={initialState}
         >
           <App />
