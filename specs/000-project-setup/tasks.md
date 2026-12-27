@@ -418,3 +418,20 @@ run and the Judge suite.
   timing constants — files: src/platform/storage/repository.ts, src/platform/visibility.ts (or AppProvider wiring), tests — AC: AC-10 —
   check: a test that fails a write, restores storage, hides the page, reloads, and finds the entry FAILS before and PASSES after;
   `npm run check` green; full e2e green
+
+## Fixes, attempt 4 (owner granted one more attempt, 2026-12-27; owner chose the localStorage journal)
+- [ ] T-905 Fix (verification a3, AC-10, D-3): kept failed writes are lost on a real reload, because the replay on hide is an async
+  IndexedDB write that the page doesn't live long enough to commit. Owner decision: keep a synchronous journal of kept puts in
+  `localStorage`. Requirements: (a) whenever puts are kept after a failed write, the journal is written synchronously in the same task;
+  (b) whenever kept puts are written successfully or dropped because a newer put of the same key superseded them, the journal is updated
+  to match, so it only ever holds puts not yet committed; (c) at boot, before the first state read, journal puts are validated with the
+  same validation as stored records and written to IndexedDB in their original order, then the journal is cleared only after that write
+  commits; invalid journal entries are ignored and logged, never applied and never cause stored data to be deleted; suspended
+  (quarantined) keys are never written; (d) the player and test-mode (`?input=sim`) databases use separate journal keys; (e) if
+  `localStorage` itself is unavailable or throws (private mode, quota), behaviour falls back to T-902/T-904 with no new crash and no new
+  notice kind; (f) `storageHealth.pendingWrites` counts journal entries; (g) no timers. Update `data-model.md` (write-failed row and a
+  short "Write journal" note) — files: src/platform/storage/repository.ts, a new src/platform/storage/journal.ts, boot wiring
+  (src/main.tsx or src/app/AppProvider.tsx), unit tests, e2e/storage-failure.spec.ts, specs/000-project-setup/data-model.md — AC: AC-10 —
+  check: an e2e that fails a save, completes the task, restores storage and does a REAL reload immediately (no waiting for any write)
+  finds the completion in history — FAILS before and PASSES after, in chromium, webkit and webkit-touch; also promote the Verifier's R1
+  repro from specs/000-project-setup/evidence/qa/negative-a3.spec.ts; `npm run check` green; `npm run build && npx playwright test` green
