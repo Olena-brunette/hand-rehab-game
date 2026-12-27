@@ -761,6 +761,60 @@ describe('retry of failed writes', () => {
     expect(failures).toHaveLength(2);
   });
 
+  // T-904 (Verifier a2 case L4): storage recovers and no later write comes; the app asks for a replay when the page is hidden.
+  test('AC-10: replayKept writes the kept puts without a new op once storage works again', async () => {
+    const { store, attempts, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    control.failing = false;
+    repo.replayKept();
+    await repo.whenIdle();
+    const loaded = await repo.load();
+    expect(loaded.history, 'AC-10: the failed completion is saved by the replay').toEqual([history('t-1')]);
+    expect(loaded.games).toEqual([record(1)]);
+    expect(repo.pendingWrites).toBe(0);
+    const before = attempts.length;
+    repo.replayKept();
+    await repo.whenIdle();
+    expect(attempts.length, 'nothing kept → no write').toBe(before);
+  });
+
+  test('AC-10: replayKept while storage still fails keeps the puts and reports nothing new', async () => {
+    const { store, control } = flaky();
+    const failures: PersistOp[] = [];
+    const repo = createRepository(store, { onError: (_error, op) => failures.push(op) });
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    repo.replayKept();
+    await repo.whenIdle();
+    expect(repo.pendingWrites, 'both records still wait').toBe(2);
+    expect(failures).toHaveLength(1);
+    control.failing = false;
+    repo.enqueue([putGame(3)]);
+    await repo.whenIdle();
+    const loaded = await repo.load();
+    expect(loaded.history).toEqual([history('t-1')]);
+    expect(loaded.games).toEqual([record(3)]);
+  });
+
+  test('AC-10: replayKept runs after queued writes, so it never overwrites a newer value', async () => {
+    const { store, control } = flaky();
+    const repo = createRepository(store);
+    control.failing = true;
+    repo.enqueue([complete('t-1')]);
+    await repo.whenIdle();
+    control.failing = false;
+    repo.enqueue([putGame(4)]);
+    repo.replayKept();
+    await repo.whenIdle();
+    const loaded = await repo.load();
+    expect(loaded.games).toEqual([record(4)]);
+    expect(loaded.history).toEqual([history('t-1')]);
+  });
+
   test('AC-10: a value that can never be stored is not retried and does not block later writes', async () => {
     const { store, control } = flaky();
     const repo = createRepository(store);

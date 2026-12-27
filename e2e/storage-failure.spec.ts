@@ -401,6 +401,51 @@ test.describe('storage failure notices and safe recovery', () => {
     expect(after.games.plata.historyCount, 'D-2: the completion made during the failure is not lost').toBe(1);
   });
 
+  // T-904 / Verifier a2 case L4: storage recovers and no later write comes; hiding the page replays the kept puts.
+  test('AC-10: a completion made while saving fails is saved when the page is hidden after storage recovers, and survives a reload', async ({
+    page,
+  }) => {
+    await openFreshStation(page);
+    await openTask(page, 'plata');
+    await startTask(page);
+
+    await simulateStorageFailure(page, 'write');
+    await page.evaluate(() => {
+      window.__rehabTest?.completeTask();
+    });
+    await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+    await whenIdle(page);
+    await expectNoticeShown(page, 'write-failed');
+    expect(
+      (await state(page)).storage.pendingWrites,
+      'AC-10: the failed save waits for a retry',
+    ).toBeGreaterThan(0);
+
+    await simulateStorageFailure(page, 'none');
+    // Emulated hide (as in e2e/frame.spec.ts AC-7): no player action, no other write.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await whenIdle(page);
+    expect((await state(page)).storage.pendingWrites, 'AC-10: nothing is left to retry after the hide').toBe(
+      0,
+    );
+    const history = (await dumpDb(page, SIM_DB)).stores.history;
+    expect(history?.keys, 'AC-10: the history entry reached the database on hide').toHaveLength(1);
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    });
+    await reload(page);
+    expect(
+      (await state(page)).games.plata.historyCount,
+      'L4: the completion made during the failure is not lost',
+    ).toBe(1);
+  });
+
   test('AC-10: an invalid saved record shows the read notice after reload and is kept aside, not deleted', async ({
     page,
   }) => {

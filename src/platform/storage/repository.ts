@@ -7,6 +7,8 @@
 // key a newer put has replaced is dropped, so a replay never overwrites a newer value. If that combined write fails, the next op
 // is still tried on its own, so a kept put can never block later saves. Puts to suspended keys are never kept or replayed. A value
 // that can never be stored (`DataCloneError`, `DataError`) is reported and not kept. `pendingWrites` = queued ops + kept puts.
+// `replayKept` (T-904) queues a replay of the kept puts with no new op, for when no later write may come (the page is hidden);
+// it runs after the writes already queued and does nothing when nothing is kept. A failing replay keeps the puts, unreported.
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -94,6 +96,8 @@ export interface Repository {
   /** Quarantine entries committed in this session. */
   readonly quarantined: number;
   enqueue(ops: readonly PersistOp[]): void;
+  /** Queues a write of the kept puts alone (no new op); nothing when none are kept. */
+  replayKept(): void;
   whenIdle(): Promise<void>;
   load(): Promise<RawSnapshot>;
   restore(options: RestoreOptions): Promise<Restored>;
@@ -176,6 +180,18 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
       options.onError?.(error, op);
     } finally {
       pending -= 1;
+    }
+  }
+
+  /** Writes the kept puts that are still allowed; on failure they stay kept (already reported when they first failed). */
+  async function replay(): Promise<void> {
+    const kept = allowedOf(retry);
+    if (kept.length === 0) return;
+    try {
+      await store.write(kept);
+      retry = [];
+    } catch {
+      warn(`retry failed: ${String(kept.length)} record(s) kept for the next write`);
     }
   }
 
@@ -270,6 +286,9 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
         pending += 1;
         tail = tail.then(() => apply(op));
       }
+    },
+    replayKept() {
+      tail = tail.then(replay);
     },
     whenIdle() {
       return tail;

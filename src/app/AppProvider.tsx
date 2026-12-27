@@ -1,7 +1,8 @@
 // App state provider (plan "App state", "Architecture"): holds `appReducer` in `useReducer` and gives components state + `dispatch`.
 // After every accepted transition the derived PersistOps go to the repository's serial queue; a failed write comes back as a
 // `NOTICE` event (data-model.md "Notices"). Rejected events return the same state object, so they write nothing.
-// The same effect mirrors the screen into browser history (ADR 0009); hiding the page pauses an active task (AC-7).
+// The same effect mirrors the screen into browser history (ADR 0009); hiding the page pauses an active task (AC-7) and replays
+// the kept puts of failed writes (AC-10, T-904).
 // Boot (plan "Boot") creates the repository on the mode's store and restores the saved records before the first render; notices
 // from storage (open, safe recovery, failed writes) reach the state through a `NoticePort` the provider connects to.
 // Reduced motion (AC-11, AC-13): the effective value `override ?? device preference` is mirrored to `<html data-reduced-motion>`
@@ -169,12 +170,14 @@ export function AppProvider({
         win: window,
         getState: () => previous.current,
         dispatch,
-        // Commit the pause and run the persistence effect synchronously, before the page may be frozen.
+        // Commit the pause and run the persistence effect synchronously, before the page may be frozen; then replay the puts
+        // of failed writes, since no later write may come (AC-10, T-904).
         flush: (apply) => {
           flushSync(apply);
+          repository.replayKept();
         },
       }),
-    [],
+    [repository],
   );
 
   return (
