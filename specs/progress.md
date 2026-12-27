@@ -44,3 +44,8 @@ Open questions for the gate: A-1 step-back-up after easing; lower bound 40…56 
 Done: owner approved the design (/sdd-approve 000-project-setup design, hook recorded hashes); PR #4 merged earlier: harness.json Judge/verify/devServer commands set from plan "Harness commands".
 Check: [approve-hook] design approved.
 Next: run.mjs start 000-project-setup, Builder T-001.
+
+## 2026-12-27 — 000-project-setup — T-001 (attempt 1, SHA b1e2de1)
+Done: project scaffold (Vite 8 + React 19 + TS 6 strict, Vitest, Playwright, ESLint 10 + Prettier), CLAUDE.md Project commands, .claude/rules/stack.md; harness.json already matched the plan.
+Check: npm ci && npm run check && npm run build → exit 0; playwright --list exits 1 on an empty suite (expected until the first e2e spec, T-043).
+Next: T-010/T-011 (dictionary).
