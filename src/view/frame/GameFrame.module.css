@@ -37,7 +37,7 @@
   display: contents;
 }
 
-/* Test-mode marker: the shell row is T-081; on the frame it is the first item of the control column (wide only). */
+/* Test-mode marker (AC-14): stacked, the shell row above the frame; wide, the first item of the control column. */
 .marker {
   display: none;
 }
@@ -178,10 +178,10 @@
 
   .marker {
     display: block;
-    font-size: var(--font-size-small);
-    line-height: var(--marker-height);
-    font-weight: var(--font-weight-strong);
-    color: var(--color-warning);
+  }
+
+  .shellMarker {
+    display: none;
   }
 
   .header {

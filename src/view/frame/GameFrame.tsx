@@ -2,6 +2,7 @@
 // Stacked (< 620 px container): fixed header «Назад» · progress · pause, scrolling middle (title row, task text, field slot),
 // fixed footer (FrameControls). Wide (>= 620 px): a 240 px control column (marker in sim, «Назад» · pause, state controls,
 // reset group, «До станції») and the field column, whose sticky title row ends with the progress.
+// Test mode: the stacked frame shows the marker as the shell row above the frame; the wide frame shows it in the control column.
 // The frame subscribes to the InputSource and dispatches every event as one `INPUT`; the field's own buttons feed the same path.
 import { useEffect, useRef, type ReactElement } from 'react';
 
@@ -17,6 +18,7 @@ import { newSeed } from '../../platform/seed';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ScreenHeading } from '../components/ScreenHeading';
+import { TestModeMarker } from '../components/TestModeMarker';
 import { restoreFocus, useScreenFocus } from '../focus';
 import { FrameControls, type FrameAction } from './FrameControls';
 import styles from './GameFrame.module.css';
@@ -107,11 +109,13 @@ export function GameFrame() {
   }, [state.dialog]);
 
   const task = gameId === null ? null : (state.games[gameId]?.activeTask ?? null);
+  const shellMarker = testMode ? <TestModeMarker className={styles.shellMarker} /> : null;
   const module = task === null ? undefined : frameModules[task.moduleId];
 
   if (gameId === null || task === null || module === undefined) {
     return (
       <div className={styles.container}>
+        {shellMarker}
         <main className={styles.frame}>
           <div className={styles.controls}>
             <header className={styles.header}>
@@ -223,6 +227,7 @@ export function GameFrame() {
   if (lifecycle === 'paused') {
     return (
       <div className={styles.container}>
+        {shellMarker}
         <PauseScreen
           testMode={testMode}
           titleRow={titleRow}
@@ -248,13 +253,10 @@ export function GameFrame() {
 
   return (
     <div className={styles.container}>
+      {shellMarker}
       <main className={styles.frame}>
         <div className={styles.controls}>
-          {testMode ? (
-            <p role="status" className={styles.marker}>
-              {t('testMode.marker')}
-            </p>
-          ) : null}
+          {testMode ? <TestModeMarker className={styles.marker} /> : null}
           <header className={styles.header}>
             <Button
               label={t('nav.back')}

@@ -1,5 +1,6 @@
 // Station screen (AC-1, AC-2; spec A-6): title, repair progress in words, «Почати ремонт» / «Продовжити ремонт», the five rooms
 // in station order (name + icon + level + «Ремонтується», none locked), and the history and settings entries.
+// Test mode only (AC-14): the check entry «Перевірочне завдання (тестовий режим)» opens the check task in the first room.
 import { useRef } from 'react';
 
 import { useApp } from '../../app/AppProvider';
@@ -14,7 +15,7 @@ import { useScreenFocus } from '../focus';
 import styles from './StationScreen.module.css';
 
 export function StationScreen() {
-  const { state, dispatch } = useApp();
+  const { state, dispatch, testMode } = useApp();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useScreenFocus('station', headingRef);
 
@@ -91,6 +92,19 @@ export function StationScreen() {
                 dispatch({ type: 'SHOW_SETTINGS' });
               }}
             />
+            {testMode ? (
+              <Button
+                label={t('station.checkTask')}
+                onClick={() => {
+                  dispatch({
+                    type: 'OPEN',
+                    gameId: 'plata',
+                    moduleId: 'check',
+                    fresh: { taskId: newTaskId(), seed: newSeed() },
+                  });
+                }}
+              />
+            ) : null}
           </nav>
         </div>
       </div>

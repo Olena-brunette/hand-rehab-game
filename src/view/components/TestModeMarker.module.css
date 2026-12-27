@@ -1,0 +1,12 @@
+/*
+ * Test-mode marker (AC-14; contracts/rehab-test-api.md "Activation"): one in-flow line, 24 px at 100% text, no fixed height.
+ * `display` is left to the caller, so placement classes can hide a copy per layout.
+ */
+.marker {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: var(--font-size-small);
+  line-height: var(--marker-height);
+  font-weight: var(--font-weight-strong);
+  color: var(--color-warning);
+}

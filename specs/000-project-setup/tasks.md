@@ -258,14 +258,14 @@ Slice check: `npm run build && npx playwright test e2e/persistence.spec.ts e2e/s
 Placed before US4/US5 because the AC-12/AC-13 state walker includes the test-mode marker (see "Dependencies").
 Slice check: `npm run build && npx playwright test e2e/test-mode.spec.ts e2e/prod-build.spec.ts` is green.
 
-- [ ] T-080 [US6] Test e2e: (dev) marker «ТЕСТОВИЙ РЕЖИМ» `role=status` visible on every screen and inside open dialogs; placement per
+- [x] T-080 [US6] Test e2e: (dev) marker «ТЕСТОВИЙ РЕЖИМ» `role=status` visible on every screen and inside open dialogs; placement per
   contracts/rehab-test-api.md: first in-flow shell row on non-frame screens and on the stacked game frame (390×844), first item of the
   control column on the two-column game frame (844×390), above «Назад» · pause; marker height 24 px at 100% text; `__rehabTest`
   and the check entry are present; check-task completion in sim → open `/` → player DB has no history, repair text unchanged, no marker,
   `__rehabTest` undefined. (prod preview) `?input=sim` → no marker, no check entry, `__rehabTest` undefined; CSP meta `default-src 'self'`
   present — files: e2e/test-mode.spec.ts, e2e/prod-build.spec.ts — AC: AC-14 — check: `npm run build && npx playwright test
   e2e/test-mode.spec.ts e2e/prod-build.spec.ts` (expected FAIL)
-- [ ] T-081 [US6] Implementation: `TestModeMarker` (one 24 px line, in-flow first shell row; on the two-column game frame rendered as the
+- [x] T-081 [US6] Implementation: `TestModeMarker` (one 24 px line, in-flow first shell row; on the two-column game frame rendered as the
   first item of the control column instead), the station check entry «Перевірочне завдання (тестовий режим)» (sim only), and the marker
   line inside `ConfirmDialog` — files: src/view/components/TestModeMarker.tsx, src/view/frame/GameFrame.tsx,
   src/view/screens/StationScreen.tsx, src/view/components/ConfirmDialog.tsx — AC: AC-14 — check: `npm run build && npx playwright test

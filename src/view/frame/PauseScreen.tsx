@@ -6,6 +6,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { t } from '../../i18n/t';
 import { Button } from '../components/Button';
+import { TestModeMarker } from '../components/TestModeMarker';
 import { FrameControls, type FrameControlsProps } from './FrameControls';
 import styles from './GameFrame.module.css';
 
@@ -33,11 +34,7 @@ export function PauseScreen({
   return (
     <main className={styles.frame}>
       <div className={styles.controls}>
-        {testMode ? (
-          <p role="status" className={styles.marker}>
-            {t('testMode.marker')}
-          </p>
-        ) : null}
+        {testMode ? <TestModeMarker className={styles.marker} /> : null}
         <header className={styles.header}>
           <Button label={t('nav.back')} onClick={onBack} />
         </header>
