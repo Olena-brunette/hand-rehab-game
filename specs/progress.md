@@ -49,3 +49,9 @@ Next: run.mjs start 000-project-setup, Builder T-001.
 Done: project scaffold (Vite 8 + React 19 + TS 6 strict, Vitest, Playwright, ESLint 10 + Prettier), CLAUDE.md Project commands, .claude/rules/stack.md; harness.json already matched the plan.
 Check: npm ci && npm run check && npm run build → exit 0; playwright --list exits 1 on an empty suite (expected until the first e2e spec, T-043).
 Next: T-010/T-011 (dictionary).
+
+## 2026-12-27 — 000-project-setup — Foundational T-010…T-033 (attempt 1, SHA 75b75bb)
+Done: dictionary + t(), game-module contract + shared contract helpers, ease acceptance, ids/seed/logger, lifecycle machine, check module, appReducer, repository queue + memory store, focus manager, mode detection + SimInputSource, tokens/styles, Button/ScreenHeading, app shell, test-mode install + __rehabTest v1.
+Check: npm run check → 11 files, 162 tests pass; npm run build green; grep __rehabTest dist/ → no match.
+Carry-over notes for later tasks: (1) the sim→INPUT bridge lives in the test API; when GameFrame (T-051) subscribes to input it must move there or inputs double; (2) repair text is computed inside the test API until T-041 progress.ts; (3) acceptEase returns its log line, the caller logs it; (4) boot HYDRATE is empty until T-073/T-075.
+Next: T-034 e2e fixtures, then US1.
