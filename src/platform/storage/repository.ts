@@ -9,11 +9,13 @@
 // that can never be stored (`DataCloneError`, `DataError`) is reported and not kept. `pendingWrites` = queued ops + kept puts.
 // `replayKept` (T-904) queues a replay of the kept puts with no new op, for when no later write may come (the page is hidden);
 // it runs after the writes already queued and does nothing when nothing is kept. A failing replay keeps the puts, unreported.
-// Write journal (T-905, D-3): with a `journal`, the kept puts are mirrored into it synchronously whenever they change (kept after a
-// failure, written, or superseded by a newer put of their key), so it only ever holds puts not yet committed and survives a real
-// reload. At boot `restore` validates the journal puts with the same validators as stored records, drops invalid ones and those of
-// suspended keys (logged), writes the rest in their original order in one transaction and clears the journal only after that
-// write has committed; the restored state includes them. If that write fails they stay kept (and journaled) for the next write.
+// Write journal (T-905, D-3; write-ahead since T-906): with a `journal`, synchronously before each store write of an op or a replay the
+// journal is set to the puts of that write plus the kept puts not in it; after the commit, or a failure, it goes back to the kept puts.
+// So it never holds an older value of a key than a write that may have committed, even if the page dies before it hears of the
+// commit, and it survives a real reload. At boot `restore` validates the journal puts with the same validators as stored records,
+// drops invalid ones and those of suspended keys (logged), writes the rest in their original order in one transaction and clears the
+// journal only after that write has committed; the restored state includes them. If that write fails they stay kept (and journaled)
+// for the next write.
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -71,7 +73,7 @@ export interface RawSnapshot {
 
 export interface RepositoryOptions {
   readonly onError?: (error: unknown, op: PersistOp) => void;
-  /** Mirrors the kept puts so they survive a reload (T-905); omit it for a store that does not outlive the page. */
+  /** Holds the puts being written and the kept puts so they survive a reload (T-905, T-906); omit it for a store that does not outlive the page. */
   readonly journal?: WriteJournal;
 }
 
@@ -157,11 +159,20 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
   /** Puts that failed to save, oldest first, at most one per key; replayed with the next write. */
   let retry: StorePut[] = [];
 
-  /** Sets the kept puts and mirrors them into the journal in the same task (T-905); no journal write when nothing changes. */
+  /** What the journal was last set to: the kept puts, plus the puts of the write in flight (T-906). */
+  let journaled: readonly StorePut[] = [];
+
+  /** Sets the journal in the same task; no journal write when nothing changes. */
+  function mirror(puts: readonly StorePut[]): void {
+    const unchanged = puts.length === journaled.length && puts.every((put, i) => put === journaled[i]);
+    journaled = puts;
+    if (!unchanged) options.journal?.save(puts);
+  }
+
+  /** Sets the kept puts once a write has settled; the journal then holds exactly them (T-905). */
   function keep(next: StorePut[]): void {
-    const unchanged = next.length === retry.length && next.every((put, i) => put === retry[i]);
     retry = next;
-    if (!unchanged) options.journal?.save(retry);
+    mirror(next);
   }
 
   const allowedOf = (puts: readonly StorePut[]): StorePut[] => puts.filter((put) => !isSuspended(put));
@@ -177,6 +188,8 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     const allowed = allowedOf(puts);
     if (allowed.length < puts.length) warn(`write skipped: ${targetOf(op)} is suspended`);
     const replay = allowedOf(notReplacedBy(retry, allowed));
+    // Write-ahead (T-906): covers the combined write and, if that fails, the write of `allowed` alone.
+    mirror([...replay, ...allowed]);
     try {
       if (replay.length > 0) {
         try {
@@ -202,6 +215,7 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
   async function replay(): Promise<void> {
     const kept = allowedOf(retry);
     if (kept.length === 0) return;
+    // Already write-ahead: between writes the journal holds exactly the kept puts.
     try {
       await store.write(kept);
       keep([]);
@@ -247,15 +261,14 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     }
     pending += 1;
     const step = tail.then(async () => {
+      mirror(puts);
       try {
         await store.write(puts);
-        retry = [];
-        journal.save([]);
+        keep([]);
         log(`storage: ${String(puts.length)} journaled record(s) saved`);
       } catch {
         warn(`retry failed: ${String(puts.length)} journaled record(s) kept for the next write`);
-        retry = puts;
-        journal.save(puts);
+        keep(puts);
       } finally {
         pending -= 1;
       }

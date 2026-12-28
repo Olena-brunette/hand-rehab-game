@@ -437,7 +437,7 @@ run and the Judge suite.
   repro from specs/000-project-setup/evidence/qa/negative-a3.spec.ts; `npm run check` green; `npm run build && npx playwright test` green
 
 ## Fixes, attempt 5 (owner, 2026-12-27: fix only the two blocking defects plus the three accepted text changes; Q1 — no reminder after a reload-restored pause, keep as is; other review notes go to later features)
-- [ ] T-906 Fix (final code review, AC-10/AC-6): the write journal keeps a superseded put while the newer write of the same key is in
+- [x] T-906 Fix (final code review, AC-10/AC-6): the write journal keeps a superseded put while the newer write of the same key is in
   flight, so a page that dies after the IndexedDB commit but before the continuation leaves a stale journal that the boot replay writes
   over the newer record. Make the journal write-ahead: synchronously, before each `store.write` in `apply` and the replay path, set the
   journal to exactly the puts being written plus kept puts not in that write (so it never holds an older value for a key than a write

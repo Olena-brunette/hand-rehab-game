@@ -8,6 +8,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import type { HistoryEntry, PersistOp, StoredGameRecord } from '../../domain/persist-ops';
 import { makeDoubleModule } from '../../domain/testing/doubles';
+import { createWriteJournal } from './journal';
 import { createMemoryStore } from './memory-store';
 import { createRepository, openRecordStore, type RecordStore, type StorePut } from './repository';
 
@@ -1073,5 +1074,222 @@ describe('write journal (T-905)', () => {
     await repo.restore(restoreOptions);
     expect(attempts).toEqual([]);
     expect(state.saves).toBe(0);
+  });
+
+  // T-906 (final code review; AC-10, AC-6): the journal is write-ahead. When a store write starts, the journal already holds exactly the
+  // puts of that write plus the kept puts not in it, so a page that dies after the commit but before the continuation never leaves an
+  // older value for the next boot to write over the committed one. It shrinks only after the commit and stays on failure.
+  describe('write-ahead (T-906)', () => {
+    /** A store whose writes the test settles; each call records what the journal held at the moment the write started. */
+    function heldStore(state: { readonly current: readonly unknown[] }) {
+      const inner = createMemoryStore();
+      const calls: Array<{
+        readonly puts: readonly StorePut[];
+        readonly journaled: readonly unknown[];
+        /** Commits the transaction without telling the page: the state a page that dies in that window leaves behind. */
+        commitOnly(): Promise<void>;
+        commit(): Promise<void>;
+        fail(): void;
+      }> = [];
+      const store: RecordStore = {
+        kind: inner.kind,
+        getAll: (s) => inner.getAll(s),
+        write: (puts) =>
+          new Promise<void>((resolve, reject) => {
+            calls.push({
+              puts,
+              journaled: [...state.current],
+              commitOnly: () => inner.write(puts),
+              commit: async () => {
+                await inner.write(puts);
+                resolve();
+              },
+              fail: () => {
+                reject(new DOMException('simulated abort', 'AbortError'));
+              },
+            });
+          }),
+      };
+      const call = (i: number) => {
+        const found = calls[i];
+        if (found === undefined) throw new Error(`store write ${String(i)} has not started`);
+        return found;
+      };
+      return { store, inner, calls, call };
+    }
+
+    /** A repository with a held store and a journal, after `op` has failed to save. */
+    async function afterFailed(op: PersistOp) {
+      const { journal, state } = memoryJournal();
+      const held = heldStore(state);
+      const repo = createRepository(held.store, { journal });
+      repo.enqueue([op]);
+      await tick();
+      held.call(0).fail();
+      await repo.whenIdle();
+      return { ...held, repo, state };
+    }
+
+    /** The next page: a new repository on the committed store and the journal the dead page left. */
+    async function bootFrom(inner: RecordStore, left: readonly unknown[]) {
+      const { journal, state } = memoryJournal([...left]);
+      const repo = createRepository(inner, { journal });
+      const restored = await repo.restore(restoreOptions);
+      await restored.recovery;
+      return { restored, loaded: await repo.load(), state };
+    }
+
+    const completeAt = (id: string, level: number): PersistOp => ({
+      type: 'completeTask',
+      record: record(level),
+      history: history(id),
+    });
+    const sameSet = (puts: readonly StorePut[]) => [...puts].map((put) => JSON.stringify(put)).sort();
+    const asSet = (entries: readonly unknown[]) => entries.map((entry) => JSON.stringify(entry)).sort();
+
+    test('AC-10: a newer put replaces the kept put of its key in the journal before its write starts; a boot after the commit keeps the newer record', async () => {
+      const { repo, state, inner, call } = await afterFailed(putGame(1));
+      expect(state.current).toEqual([gamePut(1)]);
+      repo.enqueue([putGame(2)]);
+      await tick();
+      expect(call(1).puts).toEqual([gamePut(2)]);
+      expect.soft(call(1).journaled, 'journal when the newer write starts').toEqual([gamePut(2)]);
+      await call(1).commitOnly();
+      const next = await bootFrom(inner, state.current);
+      expect.soft(next.loaded.games, 'stored record after the boot replay').toEqual([record(2)]);
+      expect.soft(next.restored.games.pult, 'restored record').toEqual(record(2));
+      expect(next.state.current).toEqual([]);
+    });
+
+    test('AC-6: a completion written together with a kept one: a boot after the commit keeps both history entries and the newer game record', async () => {
+      const { repo, state, inner, call } = await afterFailed(completeAt('t-1', 1));
+      repo.enqueue([completeAt('t-2', 2)]);
+      await tick();
+      const all = [historyPut('t-1'), historyPut('t-2'), gamePut(2)];
+      expect(sameSet(call(1).puts)).toEqual(sameSet(all));
+      expect.soft(asSet(call(1).journaled), 'journal when the combined write starts').toEqual(sameSet(all));
+      await call(1).commitOnly();
+      const next = await bootFrom(inner, state.current);
+      expect.soft(next.loaded.games, 'stored record after the boot replay').toEqual([record(2)]);
+      expect.soft(next.restored.games.pult, 'restored record').toEqual(record(2));
+      expect(next.loaded.history.map((h) => (h as HistoryEntry).id).sort()).toEqual(['t-1', 't-2']);
+    });
+
+    test('AC-10: when the combined write fails and the new put is written alone, the journal holds it and the kept puts not in that write', async () => {
+      const { repo, state, inner, call } = await afterFailed(complete('t-1'));
+      repo.enqueue([putGame(2)]);
+      await tick();
+      call(1).fail();
+      await tick();
+      expect(call(2).puts, 'the new put alone').toEqual([gamePut(2)]);
+      expect
+        .soft(asSet(call(2).journaled), 'journal when the single write starts')
+        .toEqual(sameSet([historyPut('t-1'), gamePut(2)]));
+      await call(2).commitOnly();
+      const next = await bootFrom(inner, state.current);
+      expect.soft(next.loaded.games, 'stored record after the boot replay').toEqual([record(2)]);
+      expect(next.loaded.history, 'the kept completion is not lost').toEqual([history('t-1')]);
+    });
+
+    test('AC-10: a write with nothing kept is journaled before it starts and leaves the journal only after its commit', async () => {
+      const { journal, state } = memoryJournal();
+      const { store, call } = heldStore(state);
+      const repo = createRepository(store, { journal });
+      repo.enqueue([complete('t-1')]);
+      await tick();
+      expect
+        .soft(call(0).journaled, 'journal when the write starts')
+        .toEqual([historyPut('t-1'), gamePut(1)]);
+      expect.soft(state.current, 'still journaled while pending').toEqual([historyPut('t-1'), gamePut(1)]);
+      await call(0).commit();
+      await repo.whenIdle();
+      expect(state.current, 'cleared after the commit').toEqual([]);
+      expect(repo.pendingWrites).toBe(0);
+    });
+
+    test('AC-10: replayKept: the kept puts stay journaled until the replay commits; a boot after the commit restores them once', async () => {
+      const { repo, state, inner, call } = await afterFailed(complete('t-1'));
+      repo.replayKept();
+      await tick();
+      expect(call(1).journaled).toEqual([historyPut('t-1'), gamePut(1)]);
+      await call(1).commitOnly();
+      expect(state.current, 'not cleared before the page hears of the commit').toHaveLength(2);
+      const next = await bootFrom(inner, state.current);
+      expect(next.loaded.history).toEqual([history('t-1')]);
+      expect(next.loaded.games).toEqual([record(1)]);
+    });
+
+    test('AC-10: replayKept followed by a newer put: once the newer write starts, the journal holds only the newer value', async () => {
+      const { repo, state, inner, call } = await afterFailed(putGame(1));
+      repo.replayKept();
+      repo.enqueue([putGame(2)]);
+      await tick();
+      expect(call(1).puts).toEqual([gamePut(1)]);
+      await call(1).commit();
+      await tick();
+      expect(call(2).puts).toEqual([gamePut(2)]);
+      expect.soft(call(2).journaled, 'journal when the newer write starts').toEqual([gamePut(2)]);
+      await call(2).commitOnly();
+      const next = await bootFrom(inner, state.current);
+      expect(next.loaded.games).toEqual([record(2)]);
+    });
+
+    test('AC-10: a value that can never be stored leaves the journal when its write fails; only the kept puts stay in it', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      // The real journal: its JSON drops the function, so a leftover entry would look like a valid, altered record at the next boot.
+      const items = new Map<string, string>();
+      const storage = {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, text: string) => void items.set(key, text),
+        removeItem: (key: string) => void items.delete(key),
+      } as unknown as Storage;
+      const journal = createWriteJournal('k', () => storage);
+      const control = { failing: false };
+      const seen: unknown[][] = [];
+      const store: RecordStore = {
+        kind: 'memory',
+        getAll: () => Promise.resolve([]),
+        write: async (puts) => {
+          seen.push(journal.read());
+          structuredClone(puts);
+          await Promise.resolve();
+          if (control.failing) throw new DOMException('simulated abort', 'AbortError');
+        },
+      };
+      const repo = createRepository(store, { journal });
+      const unstorable = {
+        type: 'putGame',
+        record: { ...record(7), gameId: 'plata', settings: { bad: () => 1 } },
+      } as unknown as PersistOp;
+
+      repo.enqueue([unstorable]);
+      await repo.whenIdle();
+      expect(seen[0], 'journaled, altered, while the write is tried').toEqual([
+        { store: 'games', value: { ...record(7), gameId: 'plata' } },
+      ]);
+      expect(journal.read(), 'nothing kept: the journal is empty').toEqual([]);
+
+      control.failing = true;
+      repo.enqueue([putGame(1)]);
+      await repo.whenIdle();
+      repo.enqueue([unstorable]);
+      await repo.whenIdle();
+      expect(journal.read(), 'only the kept put').toEqual([gamePut(1)]);
+      expect(repo.pendingWrites).toBe(1);
+      warn.mockRestore();
+    });
+
+    test('AC-10: a failed newer write stays journaled with its newer value, and the next boot saves it', async () => {
+      const { repo, state, inner, call } = await afterFailed(putGame(1));
+      repo.enqueue([putGame(2)]);
+      await tick();
+      call(1).fail();
+      await repo.whenIdle();
+      expect(state.current).toEqual([gamePut(2)]);
+      expect(repo.pendingWrites).toBe(1);
+      const next = await bootFrom(inner, state.current);
+      expect(next.loaded.games).toEqual([record(2)]);
+      expect(next.state.current).toEqual([]);
+    });
   });
 });

@@ -1,7 +1,8 @@
-// Write journal (T-905, verification a3 D-3; AC-10, data-model.md "Write journal"). The repository keeps the puts of failed writes
-// for a retry; an IndexedDB write started while the page is going away may never commit, so the kept puts are also mirrored here,
-// synchronously, in `localStorage`. At the next boot the repository validates them and writes them to IndexedDB before the first
-// state read. The journal holds only puts not yet committed: saving an empty list removes it.
+// Write journal (T-905, verification a3 D-3; T-906; AC-10, data-model.md "Write journal"). The repository keeps the puts of failed
+// writes for a retry; an IndexedDB write started while the page is going away may never commit, so the kept puts and the puts about to
+// be written are also set here, synchronously, in `localStorage`, before each write starts (write-ahead). At the next boot the
+// repository validates them and writes them to IndexedDB before the first state read. A put leaves the journal once the page hears of
+// its commit, so the journal may repeat a committed put but never holds an older value; saving an empty list removes it.
 // Each database has its own key (`journalKey`), so the player and test-mode (`?input=sim`) journals never mix.
 // No `localStorage`, or one that throws (private mode, quota): every method fails soft and logs, so storage works as without a
 // journal. If an update cannot be stored, the older journal is removed, so a stale put is never replayed over a newer value.

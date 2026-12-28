@@ -140,12 +140,15 @@ is in state; with a failing quarantine tx the original is still byte-for-byte pr
 
 Each notice: icon + plain Ukrainian text + dismiss button; dismissal hides that kind for the session (AC-10).
 
-### Write journal (T-905, AC-10)
-An IndexedDB write started while the page is being closed or reloaded may never commit, so the puts kept after a failed write are
-also mirrored, synchronously, in `localStorage` under `<database name>:write-journal` (separate keys for the player and the sim
+### Write journal (T-905, T-906, AC-10, AC-6)
+An IndexedDB write started while the page is being closed or reloaded may never commit, so the puts about to be written and the puts
+kept after a failed write are also set, synchronously, in `localStorage` under `<database name>:write-journal` (separate keys for the player and the sim
 database), as `{ v: 1, puts: [{ store, value }, …] }`, oldest first, at most one put per key.
-- Written in the same task as the puts are kept; updated whenever kept puts are written or dropped because a newer put of the same key
-  superseded them, so it holds only puts not yet committed; removed when none are left.
+- Write-ahead: before each write of an op or a replay starts, the journal is set to exactly the puts of that write plus the kept puts
+  not in it, so it never holds an older value for a key than a write that may have committed. After the commit it shrinks to the puts
+  still kept (removed when none are left). After a failure it holds the kept puts, now including those of the failed write; a value
+  that can never be stored is not kept and leaves it. If the page dies after a commit but before it hears of it, the next boot writes
+  the same values again, which changes nothing.
 - At boot, before the restored state is used: each journal put is validated with the same validator as a stored record of its store;
   invalid ones and those on a suspended (quarantined) key are ignored and logged, never applied, and never delete stored data. The rest
   are written in their original order in one transaction; only after it commits is the journal removed. If it fails, they stay kept and
