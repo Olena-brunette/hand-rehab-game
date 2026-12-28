@@ -127,3 +127,9 @@ Done: «Не скидати», «останні зміни», pause line «Ві�
 Check: npm run check → 322 passed; npm run build → exit 0; full e2e on the same code: run 1 exit 1 (webkit layout.spec.ts:289, rAF wait never resolved), run 2 exit 1 (webkit focus.spec.ts:172, 48.6 s stable-wait stall), run 3 exit 0 (904 passed, 23 skipped, 14.0 min). The run 1 test repeated ×40 with and ×40 without the change → 80 passed.
 Next: candidate → Judge → Verifier → reviewers.
 Open questions: WebKit frame stall (earlier: T-057, T-061, T-121) is not root-caused. Runs 1-2 took 18.7 min against the usual ~10.7; the laptop battery was at 4% right after them, so slow power is suspected, not proven. Run 3 was on AC power. The Judge limit is 15 min per command.
+
+## 2026-12-28 — 000-project-setup — Judge PASS, paused for the day (attempt 3, SHA 0f7cfdb)
+Done: T-906, T-907, T-908 committed; candidate 0f7cfdb; Judge PASS in a clean checkout. The owner asked to stop for today after the Judge.
+Check: run.mjs judge → setup, typecheck, lint, test, build, e2e all exit 0 (e2e 904 passed, 23 skipped, 11.1 min); evidence/judge-0f7cfdb-a3.json.
+Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then Verifier (qa-evaluator, live Chrome, no downloads) on 0f7cfdb → code, clinical-safety and UX reviewers → owner acceptance. No code changes before that: they would void the Judge PASS.
+Open questions: for the reviewers: two tabs share one journal key (T-906); interrupted text may not be announced on return, message over scrolled content untested (T-907); WebKit frame stall not root-caused (T-908 entry). For 001-circuit-board the Lead offered the owner a small playable slice first in the plan.
