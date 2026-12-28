@@ -41,7 +41,7 @@ const MIN_FOCUS_WIDTH = 2;
 const TEXT = {
   checkTask: 'Перевірочне завдання (тестовий режим)',
   resetConfirm: 'Скинути рівень',
-  resetCancel: 'Залишити',
+  resetCancel: 'Не скидати',
   underRepair: 'Ремонтується',
   completed: 'Чудова робота! Завдання виконано.',
   pauseHeading: 'Пауза',

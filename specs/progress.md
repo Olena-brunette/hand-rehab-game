@@ -121,3 +121,9 @@ Done: e2e/status-region.spec.ts (9 red → green); progress, completed and inter
 Check (implementer's report): status-region.spec → 9 passed; npm run check → 322 passed; npm run build → exit 0; npm run e2e → 895 passed, 23 skipped.
 Next: T-908 (texts) → candidate → Judge → Verifier → reviewers.
 Open questions for the UX reviewer: interrupted text is already present when the region mounts, so it may not be announced; the message over scrolled content in the wide layout is untested; no real screen reader tested (MANUAL).
+
+## 2026-12-28 — 000-project-setup — T-908 owner-accepted wording (attempt 3)
+Done: «Не скидати», «останні зміни», pause line «Відпочинь скільки потрібно.»; new e2e checks for the pause line (frame, layout).
+Check: npm run check → 322 passed; npm run build → exit 0; full e2e on the same code: run 1 exit 1 (webkit layout.spec.ts:289, rAF wait never resolved), run 2 exit 1 (webkit focus.spec.ts:172, 48.6 s stable-wait stall), run 3 exit 0 (904 passed, 23 skipped, 14.0 min). The run 1 test repeated ×40 with and ×40 without the change → 80 passed.
+Next: candidate → Judge → Verifier → reviewers.
+Open questions: WebKit frame stall (earlier: T-057, T-061, T-121) is not root-caused. Runs 1-2 took 18.7 min against the usual ~10.7; the laptop battery was at 4% right after them, so slow power is suspected, not proven. Run 3 was on AC power. The Judge limit is 15 min per command.

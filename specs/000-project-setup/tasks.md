@@ -452,7 +452,7 @@ run and the Judge suite.
   exists from frame open and contains the progress text, then «Чудова робота! Завдання виконано.» on completion and the interrupted text
   on interruption; axe still clean — files: src/view/frame/GameFrame.tsx (+ its CSS if needed), an e2e spec — AC: AC-6, AC-13 — check:
   the new test FAILS before and PASSES after; full e2e green
-- [ ] T-908 Text (owner-accepted wording from the final UX review): `dialog.reset.cancel` «Залишити» → «Не скидати»; `notice.writeFailed`
+- [x] T-908 Text (owner-accepted wording from the final UX review): `dialog.reset.cancel` «Залишити» → «Не скидати»; `notice.writeFailed`
   «останній поступ» → «останні зміни»; add a calm line «Відпочинь скільки потрібно.» under the «Пауза» heading on the pause screen (new
   dictionary key). Update every test that pins these strings — files: src/i18n/uk.ts, src/view/frame/PauseScreen.tsx, e2e specs that pin
   the texts (a11y, reset, storage-failure, frame) — AC: AC-1, AC-8, AC-10, AC-16 — check: `npm run check` green; full e2e green

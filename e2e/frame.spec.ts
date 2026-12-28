@@ -25,6 +25,8 @@ const NEXT_LEVEL = 'Наступний рівень';
 const RESET = 'Почати з першого рівня';
 const RESUME = 'Продовжити';
 const PAUSE_HEADING = 'Пауза';
+const PAUSE_REST = 'Відпочинь скільки потрібно.';
+const REMINDER_TITLE = 'Бережи руку';
 const REMINDER_CLOSE = 'Зрозуміло';
 const MODE_NAME = 'Перевірочне завдання';
 const TASK_TEXT = 'Тестове завдання: зроби 3 кроки';
@@ -874,6 +876,36 @@ test.describe('pause screen (check task)', () => {
       );
     });
   }
+
+  test(`AC-16: «${PAUSE_REST}» is shown under the heading «${PAUSE_HEADING}» while paused and only then`, async ({
+    page,
+  }) => {
+    const rest = page.getByText(PAUSE_REST, { exact: true });
+    await openIn(page, 'active');
+    await expect(rest, 'AC-16: no rest line while the task is active').toHaveCount(0);
+
+    await activate(page, PAUSE, 'click');
+    await waitLifecycle(page, 'paused', 'AC-16: the task is paused');
+    await expect(rest, 'AC-16: the pause screen shows the rest line').toBeVisible();
+    const heading = present(await pauseHeading(page).boundingBox(), 'AC-16: pause heading box');
+    const line = present(await rest.boundingBox(), 'AC-16: rest line box');
+    const reminder = present(
+      await page.getByText(REMINDER_TITLE, { exact: true }).boundingBox(),
+      'AC-5: reminder title box',
+    );
+    expect(line.y, 'AC-16: the rest line is below the pause heading').toBeGreaterThanOrEqual(
+      heading.y + heading.height - TOLERANCE,
+    );
+    expect(line.y + line.height, 'AC-16: the rest line is above the reminder').toBeLessThanOrEqual(
+      reminder.y + TOLERANCE,
+    );
+
+    await button(page, REMINDER_CLOSE).click();
+    await expect(rest, 'AC-16: the rest line stays after the reminder closes').toBeVisible();
+    await button(page, RESUME).click();
+    await waitLifecycle(page, 'active', 'AC-16: the task resumes');
+    await expect(rest, 'AC-16: no rest line after resume').toHaveCount(0);
+  });
 
   type PauseCheck = (before: RehabTestState, after: RehabTestState) => void;
   const PAUSE_ACTIONS: Record<string, PauseCheck> = {

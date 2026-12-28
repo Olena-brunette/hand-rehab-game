@@ -60,6 +60,7 @@ export const uk = {
 
   // Pause screen (AC-5, AC-16)
   'pause.heading': 'Пауза',
+  'pause.rest': 'Відпочинь скільки потрібно.',
   'pause.resume': 'Продовжити',
 
   // Pain/fatigue reminder (AC-5, A-7): calm, number-free
@@ -72,7 +73,7 @@ export const uk = {
   'dialog.reset.title': 'Почати з першого рівня?',
   'dialog.reset.text': 'Гра «{game}» почнеться з рівня 1. Історія залишиться збереженою.',
   'dialog.reset.confirm': 'Скинути рівень',
-  'dialog.reset.cancel': 'Залишити',
+  'dialog.reset.cancel': 'Не скидати',
   'dialog.repeat.title': 'Почати завдання знову?',
   'dialog.repeat.text': 'Поступ у цьому завданні буде скинуто, рівень не зміниться.',
   'dialog.repeat.confirm': 'Почати знову',
@@ -83,7 +84,7 @@ export const uk = {
   'notice.dismiss': 'Закрити повідомлення',
   'notice.storageUnavailable':
     'Не вдається зберігати поступ на цьому пристрої. Грати можна, але після закриття сторінки поступ не збережеться.',
-  'notice.writeFailed': 'Не вдалося зберегти останній поступ. Гра триває, збереження буде повторено.',
+  'notice.writeFailed': 'Не вдалося зберегти останні зміни. Гра триває, збереження буде повторено.',
   'notice.readFailed':
     'Частину збережених даних не вдалося прочитати. Їх відкладено окремо, нічого не видалено.',
   'notice.unsupportedVersion':

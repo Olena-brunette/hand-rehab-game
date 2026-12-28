@@ -363,6 +363,49 @@ test.describe('AC-12 / AC-16: pause controls in view without scrolling', () => {
     });
 });
 
+// The state-set checks above measure controls, marker and progress; this one measures the pause screen's own text line.
+test.describe('AC-12 / AC-16: the rest line on the pause screen', () => {
+  const REST = 'Відпочинь скільки потрібно.';
+  for (const id of ['pause-reminder', 'pause'] as const)
+    test(`AC-12: ${id}: «${REST}» is readable at every viewport, 100% and 200% (in view or by scrolling the middle)`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await setViewport(page, PHONE_PORTRAIT);
+      await enterState(page, id);
+      const rest = page.getByText(REST, { exact: true });
+      await expect(rest, `AC-16: the rest line is shown in "${id}"`).toBeVisible();
+      const problems: string[] = [];
+      for (const v of VIEWPORTS)
+        for (const text of TEXT_SIZES) {
+          await setViewport(page, v);
+          await setTextSize(page, text);
+          const at = where(id, v, text);
+          await rest.scrollIntoViewIfNeeded();
+          const facts = await rest.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const lines = Array.from(range.getClientRects());
+            // Each text line is hit at both ends and the centre: not clipped, not covered.
+            const covered = lines.filter((r) =>
+              [r.left + 2, (r.left + r.right) / 2, r.right - 2].some((x) => {
+                const hit = document.elementFromPoint(x, (r.top + r.bottom) / 2);
+                return hit === null || !el.contains(hit);
+              }),
+            ).length;
+            return { lines: lines.length, covered };
+          });
+          if (facts.lines === 0 || facts.covered > 0)
+            problems.push(
+              `${at}: ${String(facts.covered)} of ${String(facts.lines)} text lines clipped or covered`,
+            );
+          await scrollMiddle(page, 0);
+        }
+      await setTextSize(page, 100);
+      expect(problems, `AC-12: the rest line in "${id}"`).toEqual([]);
+    });
+});
+
 test.describe('AC-12: the reminder and dialogs fit or scroll within a 390 px tall viewport', () => {
   for (const id of ['game-active-reminder', 'pause-reminder'] as const)
     test(`AC-12: ${id}: «${UI.reminderClose}» is reachable at 844×390, 100% and 200%`, async ({ page }) => {

@@ -28,7 +28,7 @@ const GAME_NAME = 'Плата';
 const RESET_TITLE = 'Почати з першого рівня?';
 const RESET_TEXT = `Гра «${GAME_NAME}» почнеться з рівня 1. Історія залишиться збереженою.`;
 const RESET_CONFIRM = 'Скинути рівень';
-const RESET_CANCEL = 'Залишити';
+const RESET_CANCEL = 'Не скидати';
 const levelText = (level: number): string => `Рівень ${String(level)}`;
 
 const STACKED = { width: 390, height: 844 } as const;

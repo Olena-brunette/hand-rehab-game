@@ -1,8 +1,9 @@
 // Pause screen parts (AC-16, AC-4, AC-5; contracts/game-module.md "Frame controls by state" row `paused`, "Frame layout",
 // "Pinned frame metrics"). GameFrame renders them inside its own `<main>`, so the title row with the status region stays mounted
 // through pause and resume (WCAG 4.1.3). The pause screen is: «Назад» alone in the header (no pause button), the title row and the
-// heading «Пауза» with the reminder in the scrolling middle, and the footer row 1 «Продовжити», row 2 «Почати з першого рівня»
-// in its outlined group + «До станції». In the two-column layout the same DOM stacks into the control column in contract order.
+// heading «Пауза» with the rest line and the reminder in the scrolling middle, and the footer row 1 «Продовжити»,
+// row 2 «Почати з першого рівня» in its outlined group + «До станції». In the two-column layout the same DOM stacks into the
+// control column in contract order.
 import type { Ref } from 'react';
 
 import { t } from '../../i18n/t';
@@ -24,5 +25,10 @@ export function PauseControls({ controlsRef, onAction }: PauseControlsProps) {
 }
 
 export function PauseHeading() {
-  return <h2 className={styles.pauseHeading}>{t('pause.heading')}</h2>;
+  return (
+    <>
+      <h2 className={styles.pauseHeading}>{t('pause.heading')}</h2>
+      <p className={styles.text}>{t('pause.rest')}</p>
+    </>
+  );
 }
