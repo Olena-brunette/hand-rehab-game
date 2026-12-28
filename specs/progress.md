@@ -109,3 +109,15 @@ Next: owner decides on one more attempt, Q1 (reminder after reload) and optional
 ## 2026-12-27 — 000-project-setup — owner decisions after final reviews
 Done: owner chose: fix only the two blocking defects (journal write-ahead T-906, frame live region T-907) plus three wording changes (T-908); Q1 answered "no reminder after a reload-restored pause, keep as is"; remaining review notes deferred to later features.
 Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then T-906 → T-907 → T-908 → candidate → Judge → Verifier → reviewers.
+
+## 2026-12-28 — 000-project-setup — T-906 write-ahead journal (attempt 3, SHA 69476ed)
+Done: owner resumed the run; test-engineer wrote 7 journal tests (5 red, 2 guards), implementer made the journal write-ahead and added a never-storable-value test.
+Check (implementer's report): vitest src/platform/storage → 65 passed; npm run check → 322 passed; npm run build → exit 0; npm run e2e → 886 passed, 23 skipped.
+Next: T-907 (frame live region) → T-908 (texts) → candidate → Judge → Verifier → reviewers.
+Open questions: two tabs share one journal key, so an ordinary save in one tab can clear the other tab's journaled failed puts (multi-tab use is not covered by the spec); note for the reviewers.
+
+## 2026-12-28 — 000-project-setup — T-907 frame status live region (attempt 3, SHA 539722e)
+Done: e2e/status-region.spec.ts (9 red → green); progress, completed and interrupted texts share one role=status region that survives pause (GameFrame renders one <main>; PauseScreen exports its parts). The completed/interrupted text now sits between the title row and the task text.
+Check (implementer's report): status-region.spec → 9 passed; npm run check → 322 passed; npm run build → exit 0; npm run e2e → 895 passed, 23 skipped.
+Next: T-908 (texts) → candidate → Judge → Verifier → reviewers.
+Open questions for the UX reviewer: interrupted text is already present when the region mounts, so it may not be announced; the message over scrolled content in the wide layout is untested; no real screen reader tested (MANUAL).
