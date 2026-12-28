@@ -3,6 +3,8 @@
 // fixed footer (FrameControls). Wide (>= 620 px): a 240 px control column (marker in sim, «Назад» · pause, state controls,
 // reset group, «До станції») and the field column, whose sticky title row ends with the progress.
 // Test mode: the stacked frame shows the marker as the shell row above the frame; the wide frame shows it in the control column.
+// Status messages (WCAG 2.2 AA 4.1.3): progress and the completed / interrupted texts share one `role="status"` region in the
+// title row. Every lifecycle state, the pause screen included, renders the same `<main>`, so the region is never remounted.
 // The frame subscribes to the InputSource and dispatches every event as one `INPUT`; the field's own buttons feed the same path.
 import { useEffect, useRef, type ReactElement } from 'react';
 
@@ -22,7 +24,7 @@ import { TestModeMarker } from '../components/TestModeMarker';
 import { restoreFocus, restoreFocusIfLost, useScreenFocus } from '../focus';
 import { FrameControls, type FrameAction } from './FrameControls';
 import styles from './GameFrame.module.css';
-import { PauseScreen } from './PauseScreen';
+import { PauseControls, PauseHeading } from './PauseScreen';
 import { ReminderCard } from './ReminderCard';
 
 export interface FrameFieldProps {
@@ -151,6 +153,7 @@ export function GameFrame() {
   }
 
   const { lifecycle } = task;
+  const paused = lifecycle === 'paused';
   const send = (event: AppEvent): void => {
     dispatch(event);
   };
@@ -193,13 +196,19 @@ export function GameFrame() {
         text={t(module.nameKey.key, module.nameKey.params)}
       />
       <span className={styles.level}>{t('frame.level', { level: task.level })}</span>
-      <span className={styles.progress}>
-        {t('frame.progress', { done: task.progress.done, total: task.progress.total })}
-      </span>
+      <div role="status" className={styles.status}>
+        <span className={styles.progress}>
+          {t('frame.progress', { done: task.progress.done, total: task.progress.total })}
+        </span>
+        {lifecycle === 'completed' ? <p className={styles.message}>{t('frame.completed')}</p> : null}
+        {lifecycle === 'interrupted' ? <p className={styles.message}>{t('frame.interrupted')}</p> : null}
+      </div>
     </div>
   );
   const reminder = state.reminderOpen ? (
     <ReminderCard
+      // Remounts between the field and the pause screen, so the card takes focus when the pause screen opens.
+      key={paused ? 'pause' : 'field'}
       onClose={() => {
         send({ type: 'REMINDER_CLOSE' });
       }}
@@ -239,31 +248,14 @@ export function GameFrame() {
       />
     );
 
-  if (lifecycle === 'paused') {
-    return (
-      <div className={styles.container}>
-        {shellMarker}
-        <PauseScreen
-          testMode={testMode}
-          titleRow={titleRow}
-          reminder={reminder}
-          controlsRef={pauseControlsRef}
-          onBack={() => {
-            send({ type: 'BACK' });
-          }}
-          onAction={onAction}
-        />
-        {dialog}
-      </div>
-    );
-  }
-
-  const taskText = module.taskText(task);
-  const field = module.renderField(task, {
-    disabled: lifecycle !== 'active' || state.reminderOpen,
-    reducedMotion,
-    onInput,
-  });
+  const taskText = paused ? null : module.taskText(task);
+  const field = paused
+    ? null
+    : module.renderField(task, {
+        disabled: lifecycle !== 'active' || state.reminderOpen,
+        reducedMotion,
+        onInput,
+      });
 
   return (
     <div className={styles.container}>
@@ -287,17 +279,22 @@ export function GameFrame() {
               />
             ) : null}
           </header>
-          <FrameControls lifecycle={lifecycle} onAction={onAction} />
+          {paused ? (
+            <PauseControls controlsRef={pauseControlsRef} onAction={onAction} />
+          ) : (
+            <FrameControls lifecycle={lifecycle} onAction={onAction} />
+          )}
         </div>
         <div className={styles.middle}>
           {titleRow}
           {taskText === null ? null : <p className={styles.text}>{t(taskText.key, taskText.params)}</p>}
-          {lifecycle === 'completed' ? <p className={styles.text}>{t('frame.completed')}</p> : null}
-          {lifecycle === 'interrupted' ? <p className={styles.text}>{t('frame.interrupted')}</p> : null}
+          {paused ? <PauseHeading /> : null}
           {reminder}
-          <div ref={fieldSlotRef} className={styles.fieldSlot}>
-            {field}
-          </div>
+          {paused ? null : (
+            <div ref={fieldSlotRef} className={styles.fieldSlot}>
+              {field}
+            </div>
+          )}
         </div>
       </main>
       {dialog}

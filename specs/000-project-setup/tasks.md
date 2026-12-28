@@ -446,7 +446,7 @@ run and the Judge suite.
   journal and asserts the newer record survives — files: src/platform/storage/repository.ts, src/platform/storage/journal.ts, their
   tests, specs/000-project-setup/data-model.md ("Write journal" note) — AC: AC-10, AC-6 — check: the new test FAILS before and PASSES
   after; `npm run check` green; full e2e green
-- [ ] T-907 Fix (final UX review, WCAG 2.2 AA 4.1.3, AC-6/AC-13): the frame's progress («Готово: N з M») and the completed /
+- [x] T-907 Fix (final UX review, WCAG 2.2 AA 4.1.3, AC-6/AC-13): the frame's progress («Готово: N з M») and the completed /
   interrupted texts are not announced by assistive technology. Put the frame's status line in an always-mounted `role="status"`
   container and update the text inside it (don't mount/unmount the live region). Test first: e2e asserting a `role=status` region
   exists from frame open and contains the progress text, then «Чудова робота! Завдання виконано.» on completion and the interrupted text
