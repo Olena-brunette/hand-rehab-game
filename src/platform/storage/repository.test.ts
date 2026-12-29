@@ -865,7 +865,8 @@ describe('retry of failed writes', () => {
 // T-905 (verification a3, D-3; AC-10, data-model.md "Write journal"): kept puts are mirrored synchronously into a write journal that
 // survives a real reload. The journal holds only puts not yet committed (updated when they are written or superseded). At boot
 // `restore` validates the journal puts like stored records, writes the valid ones to the store in their original order and clears
-// the journal only after that write has committed; invalid entries are ignored and logged; suspended keys are never written.
+// the journal only after that write has committed; invalid entries are set aside in `quarantine` (T-913, unusable-journal.test.ts);
+// suspended keys are never written.
 describe('write journal (T-905)', () => {
   /** A journal in memory that records every save. */
   function memoryJournal(initial: unknown[] = []) {
@@ -993,7 +994,7 @@ describe('write journal (T-905)', () => {
     expect(state.current).toEqual([]);
   });
 
-  test('AC-10: invalid journal entries are ignored and logged, never applied, and stored data is not deleted', async () => {
+  test('AC-10: invalid journal entries are set aside and logged, never applied, and stored data is not deleted (T-913)', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const inner = createMemoryStore();
     await inner.write([historyPut('t-0'), gamePut(4)]);
@@ -1012,9 +1013,9 @@ describe('write journal (T-905)', () => {
     const restored = await repo.restore(restoreOptions);
     await restored.recovery;
     expect(
-      attempts.map((a) => a.puts),
-      'only the valid entry is written',
-    ).toEqual([[historyPut('t-1')]]);
+      attempts.flatMap((a) => a.puts).filter((put) => put.store !== 'quarantine'),
+      'only the valid entry is written to the saved records',
+    ).toEqual([historyPut('t-1')]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('journal'));
     const loaded = await repo.load();
     expect(loaded.games).toEqual([record(4)]);
@@ -1022,7 +1023,7 @@ describe('write journal (T-905)', () => {
     expect(loaded.history).toHaveLength(2);
     expect(restored.games.pult).toEqual(record(4));
     expect(state.current).toEqual([]);
-    expect(repo.quarantined, 'journal entries are never quarantined').toBe(0);
+    expect(repo.quarantined, 'every unusable journal entry is quarantined (T-913)').toBe(7);
     warn.mockRestore();
   });
 

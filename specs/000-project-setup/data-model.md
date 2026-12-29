@@ -86,10 +86,10 @@ Entries are never updated or deleted in 000 (no delete-history feature; reset ke
 ### `quarantine` — autoIncrement (`QuarantineEntry`)
 | Field | Type |
 |---|---|
-| `store` | `'games' \| 'history' \| 'app'` |
-| `key` | the original key |
-| `raw` | the original value, structured-cloned unchanged |
-| `reason` | `'invalid' \| 'unsupported-version' \| 'unknown-module'` |
+| `store` | `'games' \| 'history' \| 'app'`; `'journal'` for write-journal data that belongs to no store (T-913) |
+| `key` | the original key; `null` for `'journal'` |
+| `raw` | the original value, structured-cloned unchanged; for an unreadable write journal its raw text (string) |
+| `reason` | `'invalid' \| 'unsupported-version' \| 'unknown-module'`; `'suspended'` for a valid journal entry whose stored record is itself unusable. An unreadable journal is always `'invalid'` |
 | `at` | ISO-8601 |
 
 Written only by recovery; never read back or cleared in 000 (kept for a future export).
@@ -105,6 +105,9 @@ For a record that fails validation (`invalid`, `unknown-module`):
    notice is shown in addition; the app keeps working from memory.
 For `unsupported-version` (record `v > 1` or IDB `VersionError`) the original is **never** overwritten or deleted in that session: the key
 (or the whole DB) stays suspended, a quarantine copy is attempted only for single records, and the `unsupported-version` notice is shown.
+Write-journal data that cannot be used at boot (T-913) is copied in the same transaction. It leaves the journal only after that
+transaction has committed, and then `read-failed` is dispatched. It never suspends a key and never releases one: a key whose only unusable
+value was in the journal is saved as usual. If the copy fails, the data stays in the journal for the next boot and `write-failed` is shown.
 Unit tests (fake-indexeddb) assert the order: raw store contents equal the original until the quarantine tx has committed and the notice
 is in state; with a failing quarantine tx the original is still byte-for-byte present after further gameplay.
 
@@ -135,8 +138,8 @@ is in state; with a failing quarantine tx the original is still byte-for-byte pr
 |---|---|---|
 | `storage-unavailable` | `indexedDB.open` throws/errors (private mode, blocked), or the database opens but the boot read (`restore`) fails | app runs on memory store for the session; after a failed read it starts from defaults and writes nothing to the unread database or its journal, and the next boot tries them again (T-909) |
 | `write-failed` | a transaction aborts/errors (incl. `QuotaExceededError`) | in-memory state kept; the failed puts are kept (and mirrored in the write journal) and retried with the next write, on page hide and at the next boot; nothing deleted. A failed boot replay of the write journal is such a failure and shows this notice in the new session (T-910); a failed retry of puts already reported in the session adds none |
-| `read-failed` | a record fails validation / unknown module | defaults for that key; original kept until the quarantine copy has committed and this notice is shown (safe recovery order) |
-| `unsupported-version` | IDB `VersionError` or record `v > 1` | DB not written (memory store) / record quarantined |
+| `read-failed` | a record fails validation / unknown module | defaults for that key; original kept until the quarantine copy has committed and this notice is shown (safe recovery order). Also write-journal data that cannot be used at boot, including a newer version (saving goes on, so `unsupported-version` would be untrue): shown at the boot that copies it to `quarantine`; saved records are not changed (T-913) |
+| `unsupported-version` | IDB `VersionError` or stored record `v > 1` | DB not written (memory store) / record quarantined |
 
 Each notice: icon + plain Ukrainian text + dismiss button; dismissal hides that kind for the session (AC-10).
 
@@ -150,13 +153,19 @@ database), as `{ v: 1, puts: [{ store, value }, …] }`, oldest first, at most o
   that can never be stored is not kept and leaves it. If the page dies after a commit but before it hears of it, the next boot writes
   the same values again, which changes nothing.
 - At boot, before the restored state is used: each journal put is validated with the same validator as a stored record of its store;
-  invalid ones and those on a suspended (quarantined) key are ignored and logged, never applied, and never delete stored data. The rest
+  invalid ones (also of a newer version) and those on a suspended (quarantined) key are set aside (below) and logged, never applied, and
+  never delete stored data. The rest
   are written in their original order in one transaction; only after it commits is the journal removed. If it fails, they stay kept and
   journaled (counted in `storageHealth.pendingWrites`) and go with the next write. The restored state includes them.
+- Unusable data (T-913): each unusable entry, or the raw text of a journal that cannot be read as a whole (broken JSON, `puts` not a list,
+  another `v`), is copied to `quarantine`; until that has committed it stays in the journal through every update. If an update cannot be
+  stored, the journal is reduced to the unusable entries alone; if that fails too, it is left as it was. An unreadable journal cannot
+  take entries, so until its text is copied (the whole session if the copy fails) puts are not journaled, as without `localStorage`.
 - If the saved records cannot be read at boot, the session runs on a memory store without a journal: the journal is neither replayed
   nor changed, so the next healthy boot still finds it (T-909).
 - Used only on the IndexedDB backend. No `localStorage`, or one that throws (private mode, quota): behaviour is as without the journal,
-  with no new notice; a journal update that cannot be stored removes the older journal, so a stale put is never replayed. No timers.
+  with no new notice; a journal update that cannot be stored removes the older journal, so a stale put is never replayed (exception: unusable data without a
+  copy, above). No timers.
 - Test-mode `reset()` clears the sim journal together with the sim database.
 
 ## Migrations

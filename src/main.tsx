@@ -18,12 +18,7 @@ import { t } from './i18n/t';
 import { log, warn } from './platform/log';
 import { createNavHistory } from './platform/nav-history';
 import { newSeed } from './platform/seed';
-import {
-  browserStorage,
-  createWriteJournal,
-  journalKey,
-  type WriteJournal,
-} from './platform/storage/journal';
+import { browserStorage, createWriteJournal, journalKey } from './platform/storage/journal';
 import { createMemoryStore } from './platform/storage/memory-store';
 import { openRecordStore, type OpenedStore } from './platform/storage/repository';
 import { dbNameFor, detectMode } from './test-mode/mode';
@@ -80,14 +75,12 @@ async function boot(): Promise<void> {
     if (store === undefined) return;
     const mountGeneration = generation;
     const notices = createNoticePort();
-    const mountJournal: WriteJournal | undefined =
+    // The guard is on the storage, not on the journal's methods, so none of them can bypass it or be left out (T-913).
+    const mountJournal =
       store.kind === 'indexeddb'
-        ? {
-            read: () => (mountGeneration === generation ? journal.read() : []),
-            save: (puts) => {
-              if (mountGeneration === generation) journal.save(puts);
-            },
-          }
+        ? createWriteJournal(journalKey(dbNameFor(mode)), () =>
+            mountGeneration === generation ? browserStorage() : undefined,
+          )
         : undefined;
     const openNotice = testMode === null ? (opened?.notice ?? null) : testMode.notice;
     if (openNotice !== null) void notices.notify(openNotice);

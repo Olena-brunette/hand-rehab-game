@@ -13,9 +13,12 @@
 // journal is set to the puts of that write plus the kept puts not in it; after the commit, or a failure, it goes back to the kept puts.
 // So it never holds an older value of a key than a write that may have committed, even if the page dies before it hears of the
 // commit, and it survives a real reload. At boot `restore` validates the journal puts with the same validators as stored records,
-// drops invalid ones and those of suspended keys (logged), writes the rest in their original order in one transaction and clears the
+// sets invalid ones and those of suspended keys aside (below), writes the rest in their original order in one transaction and clears the
 // journal only after that write has committed; the restored state includes them. If that write fails they stay kept (and journaled)
 // for the next write, and `restore` sends `write-failed` (T-910): the page that wrote the journal may never have seen a failure.
+// Unusable journal data (T-913, journal-recovery.ts): unusable entries, or the text of an unreadable journal, are copied to `quarantine`
+// in the recovery transaction and stay in the journal (`held`) through every update until it has committed; then `read-failed` is sent.
+// If the copy fails they stay for the next boot and `write-failed` is sent. They never suspend or release a key.
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -36,6 +39,7 @@ import {
 import { log, warn } from '../log';
 import { createIdbStore, openDb } from './idb';
 import type { WriteJournal } from './journal';
+import { sortJournal, type HeldJournal } from './journal-recovery';
 import { createMemoryStore } from './memory-store';
 import { DB_VERSION, upgrades } from './schema';
 
@@ -46,10 +50,12 @@ export const KEY_PATHS: Readonly<Record<StoreName, string>> = { games: 'gameId',
 
 /** data-model.md `QuarantineEntry`: the original value, unchanged, kept aside for a future export. */
 export interface QuarantineEntry {
-  readonly store: StoreName;
+  /** `journal`: write-journal data that belongs to no store (`key` is `null`), e.g. the text of an unreadable journal (T-913). */
+  readonly store: StoreName | 'journal';
   readonly key: unknown;
   readonly raw: unknown;
-  readonly reason: InvalidReason;
+  /** `suspended`: a valid journal entry whose stored record was itself unusable (T-913). */
+  readonly reason: InvalidReason | 'suspended';
   readonly at: string;
 }
 
@@ -113,10 +119,10 @@ export interface Repository {
   restore(options: RestoreOptions): Promise<Restored>;
 }
 
-const keyOf = (store: StoreName, value: unknown): unknown =>
+export const keyOf = (store: StoreName, value: unknown): unknown =>
   (value as Record<string, unknown> | null)?.[KEY_PATHS[store]];
 
-const suspendKey = (store: StoreName, key: unknown): string => `${store}:${String(key)}`;
+const suspendKey = (store: QuarantineEntry['store'], key: unknown): string => `${store}:${String(key)}`;
 
 /** `<store>:<key>` of a put (quarantine entries have no key of their own and are never kept for a retry). */
 const putKey = (put: StorePut): string =>
@@ -162,11 +168,21 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
   /** What the journal was last set to: the kept puts, plus the puts of the write in flight (T-906). */
   let journaled: readonly StorePut[] = [];
 
+  /** Unusable journal data that has no committed copy yet; it stays in the journal (T-913). */
+  let held: HeldJournal = [];
+
+  function saveJournal(): void {
+    // An unreadable journal cannot take entries, so nothing is journaled until its text has been copied.
+    if (held === 'unreadable') return;
+    if (held.length === 0) options.journal?.save(journaled);
+    else options.journal?.save(journaled, held);
+  }
+
   /** Sets the journal in the same task; no journal write when nothing changes. */
   function mirror(puts: readonly StorePut[]): void {
     const unchanged = puts.length === journaled.length && puts.every((put, i) => put === journaled[i]);
     journaled = puts;
-    if (!unchanged) options.journal?.save(puts);
+    if (!unchanged) saveJournal();
   }
 
   /** Sets the kept puts once a write has settled; the journal then holds exactly them (T-905). */
@@ -224,42 +240,23 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     }
   }
 
-  /** A journal entry as a put, when it is well formed and passes the same validation as a stored record; else `null`. */
-  function journalPut(entry: unknown, modules: RestoreModules): StorePut | null {
-    const store = (entry as { store?: unknown } | null)?.store;
-    const value = (entry as { value?: unknown } | null)?.value;
-    const verdict =
-      store === 'games'
-        ? validateGameRecord(value, modules)
-        : store === 'history'
-          ? validateHistoryEntry(value)
-          : store === 'app'
-            ? validateAppRecord(value)
-            : null;
-    return verdict?.ok === true ? { store: store as StoreName, value: verdict.value } : null;
-  }
-
   /**
    * Boot replay of the journal (T-905): the valid puts not on a suspended key, in their original order (the last put of a key wins),
    * written in one transaction through the queue. The journal is cleared after the commit; on failure the puts stay kept and journaled
    * and `write-failed` is sent (T-910).
-   * Returns the puts to merge into the restored state.
+   * Returns the puts to merge into the restored state and the unusable data to set aside (T-913).
    */
-  async function replayJournal({ modules, notify }: RestoreOptions): Promise<StorePut[]> {
-    const journal = options.journal;
-    const entries = journal?.read() ?? [];
-    if (journal === undefined || entries.length === 0) return [];
+  async function replayJournal(
+    { modules, notify }: RestoreOptions,
+    at: string,
+  ): Promise<{ puts: readonly StorePut[]; aside: readonly QuarantineEntry[] }> {
+    if (options.journal === undefined) return { puts: [], aside: [] };
+    const sorted = sortJournal(options.journal, modules, isSuspended, at);
+    const { aside } = sorted;
+    held = sorted.held;
     let puts: StorePut[] = [];
-    for (const entry of entries) {
-      const put = journalPut(entry, modules);
-      if (put === null) warn('storage: write journal entry ignored (invalid)');
-      else if (isSuspended(put)) warn(`storage: write journal entry ignored (${putKey(put)} is suspended)`);
-      else puts = [...notReplacedBy(puts, [put]), put];
-    }
-    if (puts.length === 0) {
-      journal.save([]);
-      return [];
-    }
+    for (const put of sorted.puts) puts = [...notReplacedBy(puts, [put]), put];
+    if (puts.length === 0) return { puts, aside };
     pending += 1;
     const step = tail.then(async () => {
       mirror(puts);
@@ -278,11 +275,18 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     });
     tail = step;
     await step;
-    return puts;
+    return { puts, aside };
   }
 
-  /** Steps 2–4 of the safe recovery order; runs in the write queue so later writes see the key states it leaves. */
-  async function recover(entries: readonly QuarantineEntry[], options: RestoreOptions): Promise<void> {
+  /**
+   * Steps 2–4 of the safe recovery order for stored `entries` and for the journal data `aside` (T-913); runs in the write queue so
+   * later writes see the key states it leaves.
+   */
+  async function recover(
+    entries: readonly QuarantineEntry[],
+    aside: readonly QuarantineEntry[],
+    { notify }: RestoreOptions,
+  ): Promise<void> {
     const kinds = new Set<NoticeKind>(
       entries.map((entry) =>
         entry.reason === 'unsupported-version' ? 'unsupported-version' : 'read-failed',
@@ -290,15 +294,20 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     );
     let committed = false;
     try {
-      await store.write(entries.map((value) => ({ store: 'quarantine', value })));
+      await store.write([...entries, ...aside].map((value) => ({ store: 'quarantine', value })));
       committed = true;
-      quarantined += entries.length;
+      quarantined += entries.length + aside.length;
     } catch {
-      warn('storage: quarantine write failed, keys stay suspended');
+      warn('storage: quarantine write failed, keys stay suspended and journal data stays journaled');
     }
-    for (const kind of kinds) await options.notify(kind);
+    if (committed && aside.length > 0) {
+      held = [];
+      saveJournal();
+      kinds.add('read-failed');
+    }
+    for (const kind of kinds) await notify(kind);
     if (!committed) {
-      await options.notify('write-failed');
+      await notify('write-failed');
       return;
     }
     for (const entry of entries)
@@ -343,7 +352,8 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     for (const value of raw.app) app = setAside('app', value, validateAppRecord(value)) ?? app;
 
     // T-905: the journal puts of the previous page, validated, written before the state is used, then merged into it.
-    for (const put of await replayJournal(options)) {
+    const { puts, aside } = await replayJournal(options, at);
+    for (const put of puts) {
       if (put.store === 'games') {
         const record = put.value as GameRecord;
         games[record.gameId] = record;
@@ -356,10 +366,10 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     }
 
     let recovery: Promise<void> = Promise.resolve();
-    if (entries.length > 0) {
+    if (entries.length > 0 || aside.length > 0) {
       pending += 1;
       recovery = tail
-        .then(() => recover(entries, options))
+        .then(() => recover(entries, aside, options))
         .finally(() => {
           pending -= 1;
         });

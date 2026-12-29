@@ -6,6 +6,7 @@
 // Each database has its own key (`journalKey`), so the player and test-mode (`?input=sim`) journals never mix.
 // No `localStorage`, or one that throws (private mode, quota): every method fails soft and logs, so storage works as without a
 // journal. If an update cannot be stored, the older journal is removed, so a stale put is never replayed over a newer value.
+// Data that could not be used at boot and has no committed copy yet (`held`, T-913) is the exception: no failed update removes it.
 import { warn } from '../log';
 
 const FORMAT_VERSION = 1;
@@ -18,8 +19,13 @@ export function journalKey(dbName: string): string {
 export interface WriteJournal {
   /** The journaled puts, oldest first, as stored (unvalidated); empty when there are none or the journal is unreadable. */
   read(): unknown[];
-  /** Replaces the journal with `puts`, synchronously; an empty list removes it. */
-  save(puts: readonly unknown[]): void;
+  /**
+   * Replaces the journal with `held` and `puts`, synchronously; nothing to store removes it. `held` are entries of this journal that
+   * must not be lost: if the update cannot be stored they stay, alone if possible, else with the older journal as it was.
+   */
+  save(puts: readonly unknown[], held?: readonly unknown[]): void;
+  /** The raw text of a journal that cannot be read as a whole (broken or of another format version); else `null`. */
+  unreadable?(): string | null;
 }
 
 /** The browser's `localStorage`, or `undefined` when there is none or reading it throws. */
@@ -53,41 +59,59 @@ export function createWriteJournal(key: string, storage: () => Storage | undefin
     }
   }
 
+  /** The stored text and its puts (`null` when the text is not a journal of this format); `null` when there is none. */
+  function load(): { readonly text: string; readonly puts: unknown[] | null } | null {
+    let text: string | null;
+    try {
+      text = open()?.getItem(key) ?? null;
+    } catch (error) {
+      warn(`write journal: cannot read (${describe(error)})`);
+      return null;
+    }
+    if (text === null) return null;
+    try {
+      const parsed = JSON.parse(text) as { v?: unknown; puts?: unknown } | null;
+      if (parsed?.v === FORMAT_VERSION && Array.isArray(parsed.puts))
+        return { text, puts: parsed.puts as unknown[] };
+    } catch {
+      // not JSON: unreadable
+    }
+    return { text, puts: null };
+  }
+
   return {
     read() {
-      const target = open();
-      if (target === undefined) return [];
-      let text: string | null;
-      try {
-        text = target.getItem(key);
-      } catch (error) {
-        warn(`write journal: cannot read (${describe(error)})`);
-        return [];
-      }
-      if (text === null) return [];
-      try {
-        const parsed: unknown = JSON.parse(text);
-        const puts = (parsed as { v?: unknown; puts?: unknown } | null)?.puts;
-        if ((parsed as { v?: unknown } | null)?.v === FORMAT_VERSION && Array.isArray(puts))
-          return puts as unknown[];
-      } catch {
-        // falls through to the warning below
-      }
-      warn('write journal: unreadable, ignored');
-      return [];
+      const stored = load();
+      if (stored?.puts === null) warn('write journal: unreadable');
+      return stored?.puts ?? [];
     },
-    save(puts) {
+    unreadable() {
+      const stored = load();
+      return stored?.puts === null ? stored.text : null;
+    },
+    save(puts, held = []) {
       const target = open();
       if (target === undefined) return;
-      if (puts.length === 0) {
+      const store = (entries: readonly unknown[]): void => {
+        target.setItem(key, JSON.stringify({ v: FORMAT_VERSION, puts: entries }));
+      };
+      if (puts.length === 0 && held.length === 0) {
         remove(target);
         return;
       }
       try {
-        target.setItem(key, JSON.stringify({ v: FORMAT_VERSION, puts }));
+        store([...held, ...puts]);
       } catch (error) {
         warn(`write journal: cannot save ${String(puts.length)} record(s) (${describe(error)})`);
-        remove(target);
+        if (held.length === 0) {
+          remove(target);
+          return;
+        }
+        try {
+          store(held);
+        } catch {
+          warn('write journal: left as it was, it holds data without a copy');
+        }
       }
     },
   };

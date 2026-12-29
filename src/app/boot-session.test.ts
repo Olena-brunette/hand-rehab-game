@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { initialAppState, type NoticeKind } from '../domain/app-state';
 import type { PersistOp, StoredGameRecord } from '../domain/persist-ops';
-import type { WriteJournal } from '../platform/storage/journal';
+import { createWriteJournal, type WriteJournal } from '../platform/storage/journal';
 import { createMemoryStore } from '../platform/storage/memory-store';
 import type { RecordStore, StoreName, StorePut } from '../platform/storage/repository';
 import { startSession } from './boot-session';
@@ -116,6 +116,51 @@ describe('startSession', () => {
       expect(restored.games.plata?.level, 'AC-9').toBe(5);
       expect(restored.history.map((entry) => entry.id).sort(), 'AC-9').toEqual(['t-4', 't-5']);
       expect(next.notices).toEqual([]);
+    });
+  }
+
+  // T-913: unusable journal data is set aside only by a boot that could read the saved records.
+  for (const { name, text, notice } of [
+    {
+      name: 'an invalid entry',
+      text: JSON.stringify({ v: 1, puts: [{ store: 'games', value: { ...record(6), level: 'corrupt' } }] }),
+      notice: 'read-failed',
+    },
+    { name: 'truncated JSON', text: '{"v":1,"puts":[{"store":"games","val', notice: 'read-failed' },
+    { name: 'format v: 2', text: '{"v":2,"puts":[]}', notice: 'read-failed' },
+  ] as const) {
+    test(`AC-10: saved data cannot be read and the journal is unusable (${name}): the journal is untouched; the next healthy boot reports it (T-913)`, async () => {
+      const { store, inner, writes } = await savedStore('games');
+      const items = new Map<string, string>([['k', text]]);
+      const setItem = vi.fn((key: string, value: string) => {
+        items.set(key, value);
+      });
+      const removeItem = vi.fn((key: string) => {
+        items.delete(key);
+      });
+      const storage = {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem,
+        removeItem,
+      } as unknown as Storage;
+      const journal = createWriteJournal('k', () => storage);
+      const { session, notices } = start(store, journal);
+      const { repository } = await session;
+      repository.enqueue(PLAY);
+      repository.replayKept();
+      await repository.whenIdle();
+      expect([...items]).toEqual([['k', text]]);
+      expect(setItem).not.toHaveBeenCalled();
+      expect(removeItem).not.toHaveBeenCalled();
+      expect(writes).toEqual([]);
+      expect(notices).toEqual(['storage-unavailable']);
+
+      const next = start({ ...store, getAll: (from) => inner.getAll(from) }, journal);
+      const healthy = await next.session;
+      await healthy.repository.whenIdle();
+      expect(next.notices, 'AC-10: reported by the healthy boot').toEqual([notice]);
+      expect(healthy.initialState.games.plata?.level, 'AC-9').toBe(5);
+      expect(await inner.getAll('games'), 'the saved record is unchanged').toEqual([record(5)]);
     });
   }
 

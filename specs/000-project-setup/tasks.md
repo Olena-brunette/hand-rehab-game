@@ -496,7 +496,7 @@ run and the Judge suite.
   matrix (with and without notices) — files: src/view/frame/GameFrame.module.css, src/view/styles/global.css,
   src/view/components/NoticeBanner.module.css, e2e/fixtures.ts, e2e/layout.spec.ts — AC: AC-13, AC-12, AC-5, AC-10 — check: the new tests
   FAIL before and PASS after; `npm run check` green; full e2e green
-- [ ] T-913 Fix (advisory code review of a59fa62, finding 1; AC-10, AC-9): at boot, write-journal data that cannot be used is dropped with only
+- [x] T-913 Fix (advisory code review of a59fa62, finding 1; AC-10, AC-9): at boot, write-journal data that cannot be used is dropped with only
   a log line, although the journal can hold the only copy of the player's progress. Cases: an entry that fails validation or has a newer
   version; an entry on a suspended key; a journal that is not readable as a whole (truncated JSON, `v: 2`), which the next save then
   overwrites. AC-10 ("shall show a visible notice … shall not delete or silently overwrite previously saved data") outranks the "ignored

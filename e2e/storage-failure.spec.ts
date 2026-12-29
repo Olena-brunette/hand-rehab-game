@@ -1208,3 +1208,83 @@ test.describe('saving still fails when the write journal is replayed at boot (T-
     await expect(dismiss, 'AC-10: no notice after a successful replay').toHaveCount(0);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-913 (advisory code review of a59fa62, finding 1): write-journal data that cannot be used at boot is kept and reported.
+
+async function setRawJournal(page: Page, db: string, text: string): Promise<void> {
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [`${db}:write-journal`, text] as const,
+  );
+}
+
+/**
+ * Copies of the raw text of an unreadable journal outside the journal itself. T-913 leaves the place open: a quarantine entry whose
+ * `raw` is the text, or another `localStorage` item that is the text or holds it as a JSON string. Extend this if it is kept elsewhere.
+ */
+async function rawTextCopies(page: Page, db: string, text: string): Promise<number> {
+  const items = await page.evaluate(
+    (journal) => Object.entries(localStorage).filter(([key]) => key !== journal),
+    `${db}:write-journal`,
+  );
+  const inStorage = items.filter(
+    ([, value]) => value === text || String(value).includes(JSON.stringify(text)),
+  );
+  return inStorage.length + quarantineOf(await dumpDb(page, db)).filter((entry) => entry.raw === text).length;
+}
+
+test.describe('write-journal data that cannot be used at boot is kept and reported (T-913)', () => {
+  test('AC-10, AC-9: an invalid journaled entry, then an unreadable journal: notice after a real reload, saved level unchanged, raw data kept', async ({
+    page,
+  }) => {
+    await savedLevelFive(page);
+    const dismiss = page.getByRole('button', { name: NOTICE_DISMISS, exact: true });
+    const records = async () => {
+      const { games, history, app } = (await dumpDb(page, SIM_DB)).stores;
+      return { games, history, app };
+    };
+    const before = await records();
+    const invalid = { ...SAVED_PLATA[0]?.value, level: PLATA_LEVEL + 1, seed: 'corrupt' };
+    await setRawJournal(page, SIM_DB, JSON.stringify({ v: 1, puts: [{ store: 'games', value: invalid }] }));
+
+    await reload(page);
+    await whenIdle(page);
+    await expectNoticeShown(page, 'read-failed');
+    await expect(dismiss, 'AC-10: exactly one notice').toHaveCount(1);
+    expect((await state(page)).games.plata.level, 'AC-9: the saved level').toBe(PLATA_LEVEL);
+    expect(await records(), 'AC-10: the saved records are unchanged').toEqual(before);
+    const copies = async () =>
+      quarantineOf(await dumpDb(page, SIM_DB)).filter((q) => q.store === 'games' && q.key === 'plata');
+    expect(
+      (await copies()).map((q) => q.raw),
+      'AC-10: the raw entry is kept unchanged',
+    ).toEqual([invalid]);
+    await dismissNotice(page, 'read-failed');
+    await expectAppUsable(page, 'pult');
+
+    await reload(page);
+    await whenIdle(page);
+    await expect(dismiss, 'AC-10: not reported again after another reload').toHaveCount(0);
+    expect(await copies(), 'AC-10: not copied again').toHaveLength(1);
+
+    // The same through the app's own journal wiring (src/main.tsx) for a journal that cannot be read as a whole.
+    const truncated = '{"v":1,"puts":[{"store":"games","value":{"v":1,"gameId":"plata","lev';
+    await setRawJournal(page, SIM_DB, truncated);
+    await reload(page);
+    await whenIdle(page);
+    await expectNoticeShown(page, 'read-failed');
+    expect((await state(page)).games.plata.level, 'AC-9: the saved level').toBe(PLATA_LEVEL);
+    await openTask(page, 'plata');
+    await startTask(page);
+    await toStation(page);
+    await whenIdle(page);
+    expect(await rawTextCopies(page, SIM_DB, truncated), 'AC-10: the raw text is kept after a save').toBe(1);
+    await reload(page);
+    await whenIdle(page);
+    await expect(dismiss, 'AC-10: not reported again after another reload').toHaveCount(0);
+    expect(await rawTextCopies(page, SIM_DB, truncated), 'AC-10: not copied again').toBe(1);
+  });
+});
