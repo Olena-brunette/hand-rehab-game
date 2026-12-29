@@ -522,3 +522,11 @@ run and the Judge suite.
   text at the five AC-12 sizes. Test first: e2e states screen × notices, including the longest room name — files:
   src/view/styles/global.css, src/view/components/NoticeBanner.module.css, screen CSS/TSX only if needed, e2e/fixtures.ts,
   e2e/layout.spec.ts — AC: AC-13, AC-12, AC-10 — check: the new tests FAIL before and PASS after; `npm run check` green; full e2e green
+- [ ] T-915 Fix (advisory code review of 5a5b59d, notes 1 and 3; AC-10, AC-9): a journal entry already judged unusable but not yet copied to
+  quarantine is written back like an ordinary put, so a later app version whose guards accept it would replay it over newer saves without
+  a notice. Mark held entries in the journal as unusable, so every later boot sets them aside with their original raw value and never
+  replays them; an unreadable journal text of a newer format needs a rule in data-model.md for whoever adds that format. Test first:
+  (a) failed copy → held entry, a newer save commits, next boot with guards that accept the entry → the newer save stays, the entry is in
+  quarantine unchanged, `read-failed`; (b) `setItem` refuses the full journal but accepts a shorter one → exactly the held entries remain,
+  no stale ordinary put (guard for the existing fallback) — files: src/platform/storage/journal-recovery.ts, journal.ts, their tests,
+  data-model.md ("Write journal") — AC: AC-10, AC-9 — check: test (a) FAILS before and PASSES after; `npm run check` green; full e2e green

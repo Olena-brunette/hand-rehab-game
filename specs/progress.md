@@ -194,3 +194,8 @@ Done: 19 unit tests red → green, 1 e2e (reload); journal-recovery.ts sorts the
 Check (implementer's report): npm run check → 350 passed; storage-failure.spec → 54 passed; npm run build → exit 0; npm run e2e → 967 passed, 23 skipped (13.2 min).
 Next: T-914 (other screens with a notice at large text) → candidate; advisory code review of T-913 alongside.
 Open questions: none for the owner; residual risks are in the implementer's report and data-model.md.
+
+## 2026-12-30 — 000-project-setup — advisory code review of 5a5b59d (no verdict)
+Done: no finding that would fail the final review; 3,000 fuzz runs with random storage failures and page deaths → 0 lost or regressed saves. Notes 1 and 3 (held entry replayed by a later version; untested fallback) → small task T-915.
+Next: T-914 → T-915 → candidate → Judge → Verifier → reviewers.
+Open questions: accepted limit: when localStorage refuses every write, even a shorter one, and the quarantine copy fails too, an older ordinary put can stay journaled.
