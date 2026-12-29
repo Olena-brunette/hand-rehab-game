@@ -1,71 +1,133 @@
-Verdict: **FAIL**. The cause is one WCAG 2.2 AA violation (4.1.3 Status Messages) in the shared game frame. Everything else is non-blocking notes.
+Verdict: **FAIL**
 
-`git rev-parse HEAD` = 6a2c3cccf2a60dc917d013e4161a3b40fcf379da, which matches the candidate. The working tree differs only in specs/ files.
+There is one blocking defect. When a storage notice is showing at 200% text on a phone, the game frame loses its content, including the pain/fatigue reminder and the focused button (AC-13, AC-12; WCAG 2.2 AA 1.4.4 and 2.4.7). The earlier blocking 4.1.3 finding **is fixed**. Everything else below is a note.
 
-Browser: Claude in Chrome. I worked in my own tab (now closed) on http://localhost:5173/ (normal mode) and http://localhost:5173/?input=sim (test mode). I used real clicks and keys, browser Back, a reload, and `window.__rehabTest`. For the phone sizes and 200% text I loaded the app in a same-origin iframe (390×844 and 844×390, root font-size 32px), so I did not resize the owner's window. Nothing was downloaded. I changed nothing in normal mode. At the end I restored the sim storage failure to `'none'` and ran `__rehabTest.reset()`: sim data is back to fresh and no `kosm*` localStorage key is left. Console (pattern `error|Error|warn`): clean.
+The defect is not one of the owner's deferred notes. The previous UX review did not test this combination, and neither do the e2e tests. T-908 only shortened the notice text and T-907 did not touch the shell or notice CSS, so it is probably older than this rework. I did not run the old SHA to confirm that.
+
+**Candidate check:** HEAD is c1e38f4. `git diff --name-only 0f7cfdb` lists only `specs/` files, so the running code is the candidate. `spec_sha256` matches.
+
+**Browser:** Claude in Chrome, my own tab, `http://localhost:5173/?input=sim`. I used real clicks and keys on the desktop layout. Phone sizes were a same-origin iframe with the root font size changed (32 px = 200%, the same method as the project's e2e), and there I drove the controls by script. Nothing was downloaded and the owner's window was not resized. Normal mode was not opened. Sim data was reset, the storage failure was set back to `none`, and my tabs were closed. Console (`error|warn`): clean.
 
 ## Issues
-- **[high, blocking: WCAG 2.2 AA 4.1.3] Frame, completed / interrupted / progress — a screen-reader user is not told the result.**
-  - What happens: on completion, «Чудова робота! Завдання виконано.» appears as a plain `<p>` (`src/view/frame/GameFrame.tsx:295`). Focus jumps to the h1 «Перевірочне завдання», because the field control that had focus becomes disabled.
-  - Same pattern: «Завдання чекає на тебе…» (`:296`) and «Готово: N з 3» (`:196-198`, changes while focus stays on «Зробити крок»).
-  - Live evidence: after the 3rd step, `getState().focus = {role:'heading', name:'Перевірочне завдання'}`. The page has no live region except the test-mode marker: the query for `[aria-live],[role=status]` found only «ТЕСТОВИЙ РЕЖИМ».
-  - Effect: assistive tech never announces the warm feedback that AC-6 requires as text. axe does not test 4.1.3, which is why the e2e suite passed.
-  - Every future game inherits this from the frame.
-  - Fix (small): put the frame's status line (progress plus the completed/interrupted text) in an always-mounted `role="status"` container, and update the text inside it.
-- **[medium] Reminder at 200% text on a phone: the safety text is scrolled out of sight.**
-  - When the reminder opens, focus on «Зрозуміло» scrolls the small middle scroller so that the title «Бережи руку» and the pain/fatigue sentence are hidden.
-  - Measured: at 844×390 the middle is 98 px tall, scrollTop 344, title and text not visible. At 390×844 / 200% the middle is 235 px, title and text not visible. At 100% text both fit.
-  - Nothing is lost (it can be scrolled), so this is not a WCAG fail. But a tired, low-vision player just sees a lone «Зрозуміло».
-  - Fix: `focus({preventScroll:true})`, then scroll the reminder's top into view. Also add `aria-describedby` on «Зрозуміло» pointing to the text. Today a screen reader reads only "Бережи руку, region, Зрозуміло, button", not the stop-if-pain sentence.
-- **[medium] Frame: the reset group's permanent outline looks like a focus ring.** The «Почати з першого рівня» group always has a 1px outline in the focus colour rgb(255,210,121) (`[class*=resetGroup]`, offset 3.2px). The real focus ring is the same yellow at 2px. When focused vs unfocused the only difference is ring thickness, so a keyboard user can't easily tell where focus is. 2.4.7 is still met. Fix: set it apart with a different colour, a dashed style, or spacing and a divider.
-- **[medium, carried over, clinical N1] A reloaded paused task resumes without the pain/fatigue reminder.** Live: pause → reload → «Продовжити ремонт» shows the pause screen with `reminderOpen:false`. «Продовжити» → `active`, still no reminder. By contrast, resuming an *interrupted* task does show it. Coming back in a new session is effectively a game start (AC-5 / constitution I). Owner question Q1 from the clinical review; I suggest showing the reminder on the pause screen when a task is restored after a reload.
-- **[low, O-4] After a reset confirmed on the pause screen, focus lands on the frame h1, not the opener.** The opener is replaced by a new «Почати з першого рівня» in the same place. This is acceptable under the plan's fallback (opener → primary control → h1). Kinder: focus «Почати», the next useful action.
-- **[low, O-3 and a related case] Controls swap under the pointer.** «Почати» turns into «Повторити» in exactly the same spot, and «Пауза» turns into «Продовжити» in the slot where «Повторити» was. With tremor, a second tap lands on the new control. It is harmless today: mid-task «Повторити» asks for confirmation, and per O-3 an extra tap cancels the dialog. A short settle-time guard after a state change would remove it. Not an AC violation.
-- **[low] Frame keyboard order.** In the desktop and wide layout the heading that gets initial focus comes *after* all the sidebar controls in the DOM. From a fresh frame with the field disabled, the first Tab leaves the page. Keyboard use still works: Shift+Tab reaches «До станції». Consider putting the h1 (or the main action) first in the DOM, or focusing the primary action.
-- **[low] The test-only check task shows a disabled «Зробити крок»** in the ready, completed and interrupted states (Verifier's note). It is test mode only, but future game modules should hide field controls that can't be used rather than disable them.
-- **[low] Wording.**
-  - The dialog cancel label «Залишити» is ambiguous on its own. «Залишити рівень» or «Не скидати» says what it keeps.
-  - The notice text «Не вдалося зберегти останній поступ» uses a bookish word. «…останні зміни» is plainer.
-  - The pause screen is just the heading «Пауза». A calm line such as «Відпочинь скільки потрібно» would fit the tone.
-- **[low] Settings.** Once toggled, «Зменшити анімацію» can't go back to "follow the device"; the helper text «Типово відповідає налаштуванням пристрою» stays either way.
-- **[low] Returning from a room or settings,** focus goes to the station h1 rather than the card or entry the player came from. This conforms to AC-17; returning to the origin would save keyboard steps.
+
+### [high, BLOCKING] Storage notice + 200% text on a phone: the frame's content and the safety reminder disappear
+**Criteria**
+- AC-13: "all text and controls still readable and usable without loss of content when text is enlarged to 200%".
+- AC-12: controls fully visible and reachable; the reminder must fit or scroll so its button stays reachable.
+- WCAG 1.4.4 Resize Text, and 2.4.7 Focus Visible.
+
+**Steps:** `openCheckTask('plata')` → «Почати» → «Зрозуміло» → `simulateStorageFailure('write')` → «Зробити крок» → «Пауза».
+
+**Observed, with the notice still showing**
+
+| Size, text | State | Scrolling middle | What the patient gets |
+|---|---|---|---|
+| 390×844, 200% | paused + reminder | **0 px** of 894 | No title, no «Пауза», no «Відпочинь скільки потрібно.», no pain/fatigue text. Focus is on «Зрозуміло» with **0 px visible** |
+| 390×844, 200% | active | **0 px** | The task and «Зробити крок» are not visible |
+| 390×844, 200% | completed | **0 px** of 448 | «Чудова робота!…» is not visible; focus is on an invisible heading |
+| 844×390, 200% | active | 10 px | «До станції» is at x 884–972 in an 844 px viewport, so it is **completely off-screen** and the shell does not scroll. «Почати з першого рівня» (682–868) is cut off, and the «Повторити» label spills out of its button |
+| 844×390, 200% | paused + reminder | 10 px | «До станції» is at x 838–926, almost wholly off-screen. 10 px of «Зрозуміло» is visible |
+
+**The test-mode marker is not the cause.** With it hidden, the middle is 29 px at 390×844, and at 844×390 «До станції» is still off-screen.
+
+**Where it is fine**
+- 100% text at 390×844 and 844×390: every control is in view.
+- 125% (844×390) and 150% (both phone sizes): cramped but usable.
+- 768×1024 and 1024×768 at 200%: the focused «Зрозуміло» is fully visible.
+
+**Way out:** dismissing the notice restores the layout (middle 235 px and 98 px). But at 200% «Закрити повідомлення» is itself scrolled out of view inside the notice. A tired, low-vision player sees a warning, some buttons and no game. The reminder required by AC-5 and constitution I is hidden at the moment they pause.
+
+**Reach today:** the frame opens only through the test-mode check task, because no room has a game yet. Every later game inherits it.
+
+**Cause**
+- `src/view/components/NoticeBanner.module.css`, `.banner { max-height: 30% }`: in portrait the notice, header and footer use the full height, and the middle row `minmax(0, 1fr)` shrinks to 0.
+- `src/view/styles/global.css:134-155`: in short viewports the notice takes 2/5 of the width, and the frame's non-wrapping footer row (`GameFrame.module.css`, `@container (height < 15rem)`) no longer fits.
+
+**Why tests missed it:** the four `notice:*` states are measured on the **station** only (`e2e/fixtures.ts`, `walkNotice`; `STATE_SET` at line 261).
+
+**Suggested fix (small)**
+- At large text, show a compact notice in the frame (icon, one short line and a visible dismiss button), or let it scroll with the middle instead of taking fixed space.
+- Give the middle a minimum height of about one control plus a line.
+- Let the footer wrap when the frame shares its width with the notice.
+- Add e2e states for notice × active, pause + reminder and completed, at both phone sizes and 200%. Assert that the focused control is visible.
+
+### [medium] Hiding the page while a dialog is open: the reminder is skipped by focus
+See question 3 below. `src/view/frame/GameFrame.tsx:99-111`.
+
+### [medium, for feature 001] The sticky message can fully hide a focused field control
+See question 2 below. `GameFrame.module.css`, `.titleRow` and `.middle`.
+
+### [medium, deferred by the owner, still present]
+- At 200% on phones, even without a notice, focus on «Зрозуміло» scrolls the start of the reminder out of view. It can be scrolled back.
+- The permanent yellow outline around «Почати з першого рівня» still looks like a focus ring. After a mouse click it is the only "ring" on the screen.
+
+### [low]
+- The focus outline is clipped on the heading and on the left of «Зробити крок» (question 4).
+- Also deferred: the disabled «Зробити крок» in ready, completed and interrupted states, and controls that swap under the pointer.
+
+## The five questions
+
+**1. Status region: 4.1.3 is met; the earlier finding is fixed.**
+- I watched one DOM node with a MutationObserver through the whole run. It stayed connected and kept `role="status"` through pause and resume.
+- Its changes were «Готово: 1 з 3» → (pause and resume, no change) → «Готово: 2 з 3» → «Готово: 3 з 3» + «Чудова робота! Завдання виконано.». After «Наступний рівень» it read «Готово: 0 з 3».
+- **Interrupted text: not a breach.** 4.1.3 covers messages that appear *without* a change of context. This text belongs to a newly opened screen: focus moves to the h1, and the level, progress and «Завдання чекає на тебе…» follow it directly in reading order. A screen reader may not speak it automatically, but the player reaches it by reading on. Linking it to the h1 with `aria-describedby` would be a cheap improvement.
+
+**2. Wide layout, scrolled: it covers content, but there is no violation in this build.**
+- At 844×390 / 100% the message stays pinned under the title (y 40–62). The covered strip grows from 28 px to 50 px. The background is opaque and the text stays readable.
+- The real check task does not scroll there, so I added 30 probe buttons, 44 px high, to test it. Moving focus upwards, 5 of the 30 were completely hidden under the strip when focused.
+- Today the field control is disabled in completed and interrupted states, so nothing focusable can be hidden. A game with focusable field content in those states would fail 2.4.11.
+- Fix: add `scroll-padding-top` to `.middle` equal to the strip height, or make only the title row sticky.
+
+**3. Page hidden while a dialog is open: focus goes to «Продовжити». Not blocking.**
+- Tested with both dialogs, using an emulated `visibilitychange`. The task pauses, the dialog stays open with focus inside, and the reminder opens behind it.
+- On closing (Escape for reset, the cancel button for repeat), focus lands on «Продовжити» with a visible ring, while the reminder is open and unfocused.
+- AC-17 does not settle this case. Focus must stay in the dialog until it closes, and the control that opened it has been removed or replaced. The approved contract names «Продовжити» as the fallback (`contracts/game-module.md`, "Focus restore"), and the code follows it.
+- It is still unkind: a screen-reader user is not told about the reminder, and Enter resumes straight past it.
+- Fix: if the reminder is open when a dialog closes and the opener is gone, focus «Зрозуміло».
+
+**4. Clipped heading outline: passes 2.4.7 and 2.4.11.**
+- The right and bottom edges are clearly visible, at 100% and 200%. This happens in the wide layout too, not only the stacked one.
+- The heading is not a control, and it is not covered by other content.
+- Fix: a small inner padding on `.middle`, or a negative `outline-offset` for the title.
+
+**5. New wording and pause line: good, except in the blocking case.**
+- «Не скидати» is clear, and it is the focused, primary-styled choice. At 390×844 / 200% it wraps onto two lines and «Скинути рівень» needs scrolling inside the dialog. At 844×390 / 200% both buttons are visible.
+- «Не вдалося зберегти останні зміни. Гра триває, збереження буде повторено.» is plain and calm. It fits at 100%.
+- «Відпочинь скільки потрібно.» is fully visible at 100% on both phone sizes. At 200% it is scrolled away while the reminder is focused, and visible after «Зрозуміло». With a notice showing at 200% it is not visible while the reminder is open.
 
 ## Strengths
-- **Targets:** every service control is ≥ 44 px high. Room cards are 243×92 (desktop) and 344×92 (390 wide). The checkbox target is its whole 294×44 label. Gaps are 8–16 px. No overlap and no horizontal scroll at 390×844, 844×390, or either at 200%; at 200% buttons grow to 88 px.
-- **Contrast:** body text 17.1:1, muted 8.0–8.8:1, primary button 11.1:1, secondary buttons 13.6:1. The focus ring is a solid 2px yellow with offset. Room cards use name and icon plus the text labels «Рівень 1 / Ремонтується», and the checkbox shows a ✓, so nothing is colour-only.
-- **Honest, warm Ukrainian copy:** «Станцію ще не відремонтовано», «Цей відсік ще ремонтують. Гра тут з’явиться згодом…», «Завдання чекає на тебе. Можна продовжити з того самого місця.», «Чудова робота!». No numbers, norms or failure wording; leaving mid-task carries no penalty.
-- **Room screen:** focus starts on «Назад»; browser Back works exactly like «Назад».
-- **Reminder:** non-modal, focus on «Зрозуміло», «Назад» and «Пауза» stay uncovered, shown again on pause and on resume from interrupted.
-- **Pause:** one click, and the pause screen offers «Продовжити», «Назад» and «Почати з першого рівня». Progress 1/3 was kept.
-- **Reset dialog:**
-  - Native modal; names the game («Гра «Плата» почнеться з рівня 1. Історія залишиться збереженою.»).
-  - Focus starts on the safe, primary-styled «Залишити».
-  - Tab stays inside; Escape cancels and focus returns to the opener.
-  - At 844×390 / 200% the dialog scrolls and both buttons stay visible.
-- **Next level:** a real triple click raised the level by exactly one, gave 1 history entry, and did not start the next task by accident.
-- **Reduced motion:** the device default is off. The toggle works by Space: `data-reduced-motion="true"` makes button `transition` become `none`. `document.getAnimations()` is empty.
-- **Storage notice:** `role="status"`, icon with the name «Увага», a 44 px dismiss «Закрити повідомлення», plain language.
-- **Test mode:** the «ТЕСТОВИЙ РЕЖИМ» marker is shown on the screens and inside dialogs. Normal mode has no `__rehabTest` and no check entry.
+- Completion is warm, given as text, and now announced in a stable live region.
+- Pause takes one action, progress is kept, and leaving carries no penalty or blaming words.
+- A real triple click on «Наступний рівень» raised the level by exactly one, with one history entry.
+- Without a notice, the frame at both phone sizes (100% and 200%) had no button under 44×44, no horizontal scroll, and no overlap between visible controls. Station, history, settings and room were also clean at 390×844 / 100%.
+- Reduced motion switches transitions off.
 
-## Report table (condensed)
-| Scenario | Observed | Verdict |
-|---|---|---|
-| Station (normal), keyboard | h1 focused on load; Tab → «Почати ремонт» with visible ring; Enter → Плата room, focus «Назад»; Back → station | PASS |
-| History / Settings | empty-state text with no numbers; specialist statement; toggle 294×44 | PASS |
-| Frame: start, reminder, step, pause, resume | as above | PASS (status messages FAIL 4.1.3) |
-| Reset dialog: Esc, Tab trap, confirm | as above | PASS (O-4 low) |
-| Complete → next ×3 | level 2, hist 1 | PASS |
-| Interrupt → Продовжити ремонт → resume | text kept, reminder shown | PASS |
-| Reload while paused | no reminder | note (N1) |
-| 390×844, 844×390, 100%/200% | no overlap or h-scroll; reminder text hidden at 200% | medium note |
-| Reduced motion | transitions none | PASS |
-| Console | clean | PASS |
+## What I walked
+| Scenario | Result |
+|---|---|
+| Station, keyboard focus | PASS |
+| Start → reminder → step → pause → resume → complete → next level | PASS |
+| Leave mid-task → station → return (interrupted) | PASS |
+| Reset and repeat dialogs, page hidden while open | PASS with note |
+| Frame at 390×844 and 844×390, 100% and 200%, no notice | PASS with notes |
+| Frame + notice, 100% text | PASS |
+| Frame + notice, 200% text on phones | **FAIL** |
+| Station, history, settings, room at 390×844 / 100% | PASS |
+| Reduced motion toggle | PASS |
 
-Needs a human: iOS text size and real touch, VoiceOver announcement of completion (after the fix), rotation with the dialog open (AC-12 MANUAL list in `D:\pet\hand-rehab-game\specs\000-project-setup\verification.md`).
+## Not checked
+- Normal mode, browser Back and reload in this session (the Verifier covers them).
+- Station, history, settings and room at 844×390 and at 200%: the script ran, but its output was cut off, so I claim no result.
+- The other three notice kinds inside the frame. They use the same banner, and «Не вдається зберігати поступ…» is longer.
+- 1440×900. Contrast was not re-measured, and the colour tokens did not change.
+- A real page hide; it was emulated.
 
-Files: `D:\pet\hand-rehab-game\src\view\frame\GameFrame.tsx` (lines 196-198, 295-296), `D:\pet\hand-rehab-game\specs\000-project-setup\spec.md` (AC-5, AC-6, AC-13, AC-17), `D:\pet\hand-rehab-game\specs\000-project-setup\reviews\final-clinical-safety-reviewer.md` (N1/Q1).
+## Needs a human
+- VoiceOver or TalkBack: are completion and progress spoken, and what is heard on returning to an interrupted task?
+- A real phone with large system text: the blocking case after the fix, and touch.
+- Rotation with a dialog open, and safe areas (AC-12 MANUAL).
 
 ```json factory-verdict
-{ "role": "reviewer:ux-accessibility-reviewer", "candidate_sha": "6a2c3cccf2a60dc917d013e4161a3b40fcf379da", "verdict": "FAIL",
-  "fingerprint": "wcag-4.1.3-frame-status-messages-not-announced", "summary": "Frame completion/interrupted/progress text (GameFrame.tsx:196,295-296) has no live region and focus moves to h1, so AT never announces the result (WCAG 2.2 AA 4.1.3); non-blocking: reminder text scrolled out at 200% on phone, reset-group outline mimics focus ring, no reminder after reload-restored pause (N1), O-3/O-4 low" }
+{ "role": "reviewer:ux-accessibility-reviewer", "candidate_sha": "0f7cfdbd2acba341845337cd480ec576294e623f", "verdict": "FAIL",
+  "fingerprint": "ac-13-wcag-1.4.4-frame-content-lost-with-storage-notice-at-200-percent-text-on-phone", "summary": "With a storage notice showing at 200% text, the game frame loses its content on phones: at 390x844 the middle is 0 px, so the pain/fatigue reminder, task, completion text and focused button are invisible; at 844x390 «До станції» is off-screen (AC-13, AC-12, WCAG 1.4.4, 2.4.7). The earlier 4.1.3 finding is fixed; other findings are non-blocking notes" }
 ```
