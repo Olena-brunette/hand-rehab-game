@@ -483,3 +483,16 @@ run and the Judge suite.
   plus no overlap and no horizontal scroll; include the longest notice text — files: src/view/components/NoticeBanner.module.css (and
   .tsx if needed), src/view/styles/global.css, src/view/frame/GameFrame.module.css, e2e/fixtures.ts, e2e/layout.spec.ts — AC: AC-13,
   AC-12, AC-10, AC-5 — check: the new tests FAIL before and PASS after; full e2e green
+- [ ] T-912 Fix (Verifier on a59fa62, D-4; AC-13, AC-12, AC-5; WCAG 2.2 AA 1.4.4): at 200% text on the area iPhone Safari leaves with its
+  toolbars showing, the game frame loses controls or content. (a) 390×664 with a notice: «До станції», «Повторити» and «Почати з першого
+  рівня» are outside the view, because the T-911 rule for a short frame (`height < 15rem` and `width < 38.75rem`) has no minimum width and
+  gives a narrow portrait frame the landscape layout. (b) 750×342 without a notice: the middle is 6 px high, so the task, the pain/fatigue
+  reminder and its button are not visible. Required at 390×664 and 750×342, 100% and 200% text, with 0, 1 and 2 notices, in active,
+  pause + reminder and completed: every service control inside the viewport with its label inside the button, no overlap, no horizontal
+  scroll; the middle has room for one control plus a line of text; the focused control is fully visible; all text can be scrolled into
+  view. If a size cannot meet the middle-height rule, controls in view and the focused control fully visible come first, and the measured
+  limit is reported. Also sweep smaller phones (360×640, 375×553, 667×331, 667×375) at 200%: no control may be unreachable; report
+  any that cannot be met. No change at 100% text at the five AC-12 sizes, or to wording. Test first: add both sizes to the e2e layout
+  matrix (with and without notices) — files: src/view/frame/GameFrame.module.css, src/view/styles/global.css,
+  src/view/components/NoticeBanner.module.css, e2e/fixtures.ts, e2e/layout.spec.ts — AC: AC-13, AC-12, AC-5, AC-10 — check: the new tests
+  FAIL before and PASS after; `npm run check` green; full e2e green

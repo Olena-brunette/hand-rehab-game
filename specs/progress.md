@@ -167,3 +167,7 @@ Done: Judge PASS (946 e2e passed, 23 skipped). Verifier: 15 PASS, AC-12 MANUAL, 
 Check (Lead): own Playwright measurement in Chromium and WebKit → (a) «До станції» at x 558–646 of 390; (b) middle 6 px; 390×844 and 844×390 fine with and without a notice. (a) comes from the frame rule added in T-911 (`height < 15rem` and `width < 38.75rem`), which has no minimum width, so a narrow portrait frame gets the landscape layout.
 Next: owner decides: one more round for D-4, or limit the 200% requirement to the five AC-12 sizes (spec change, new design approval). Reviewers have not run on a59fa62.
 Open questions: AC-13 names no screen sizes; the Verifier failed it because iOS Safari is the main entry. Minor: O-13 (focus lost after dismissing a notice by tap on touch WebKit), O-14 (a few text lines at 150% on 844×390 with a notice).
+
+## 2026-12-29 — 000-project-setup — owner decision after the AC-13 FAIL
+Done: owner chose to fix D-4 for iPhone → T-912; the spec stays as it is.
+Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then T-912 → advisory code and UX review of 0f7cfdb..HEAD before the candidate (advice only, no verdicts recorded) → candidate → Judge → Verifier → reviewers.
