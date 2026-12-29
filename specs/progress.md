@@ -177,3 +177,9 @@ Done: issues 1 and 2 of the 0f7cfdb review confirmed fixed; no defect introduced
 Check (Lead): reviewer's script rerun → journaled level 6 that fails the guard: level 5 restored, no notice, journal gone; the same record in IndexedDB: level 6, read-failed, 1 quarantined.
 Next: T-912 → T-913 → advisory UX review → candidate.
 Open questions (minor, deferred): write-failed promises a retry that does not happen after a failed quarantine; an invalid history record is quarantined again at every boot; no test for the App.tsx notice layout effect, which may also move the player's scroll position; no `pageshow` handling (a page from the back/forward cache could save older progress).
+
+## 2026-12-29 — 000-project-setup — T-912 frame at 200% text on iPhone Safari's visible area (attempt 3, SHA a78498d)
+Done: layout matrix extended with 390×664 and 750×342 (0, 1, 2 notices) and a smaller-phone sweep (36 red runs → green); two small-phone layouts, minimum width for the T-911 rule; pause/back/resume always pinned.
+Check (implementer's report): npx playwright test layout → 153 passed; npm run check → 332 passed; npm run build → exit 0; npm run e2e → 964 passed, 23 skipped (13.2 min).
+Next: T-913 → candidate; advisory UX review runs alongside the T-913 tests.
+Open questions: limits at 200% recorded in contracts/game-module.md: portrait under about 520 px high with a notice and landscape under about 326 px high can still cut some controls; 360×640 with a notice has a 108 px middle.
