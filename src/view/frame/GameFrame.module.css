@@ -191,7 +191,7 @@
  * Narrow (< 20rem): «Назад» · progress · pause no longer fit one row, so the progress takes its own first line of the header
  * (the header reserves it in its top padding) and the buttons wrap below it.
  */
-@container frame (width < 20rem) or ((height < 15rem) and (width < 38.75rem)) {
+@container frame (width < 20rem) or ((height < 15rem) and (24rem <= width < 38.75rem)) {
   .header {
     justify-content: flex-start;
     padding-top: calc(var(--header-padding-block) + var(--text-line-height) + var(--control-item-gap));
@@ -207,9 +207,9 @@
 /*
  * Short (< 15rem tall, e.g. 844×390 at 200% text): header and footer share one fixed row (header start, footer end) above the
  * scrolling middle, so the middle keeps room for a field control. Footer rows do not wrap: their buttons shrink and the labels
- * wrap between words instead.
+ * wrap between words instead. Below 24rem wide the row has no room for that: see "Small phones" at the end.
  */
-@container frame (height < 15rem) and (width < 38.75rem) {
+@container frame (height < 15rem) and (24rem <= width < 38.75rem) {
   .frame {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -343,8 +343,9 @@
  * Short: the notices take the room above the controls instead of narrowing the whole frame. Start column: notices, then every
  * frame control in rows that wrap; end column: marker, progress and the scrolling middle over the full height. The shell owns the
  * grid; container and frame pass its tracks on. The container stops being a query container, so no other `frame` rule applies.
+ * Conditions: 844×390 at 200% text, 750×342 at 100%; smaller frames at 200% use "Small phones" below.
  */
-@container shell (height < 24rem) and (min-width: 20rem) {
+@container shell (width >= 26.25rem) and (12rem <= height < 24rem) {
   :global(.app-shell):has(> :global(.notices)):has(> .container) {
     display: grid;
     grid-template-columns: minmax(0, 14.25rem) minmax(8.5rem, 1fr);
@@ -409,5 +410,202 @@
     right: 0;
     left: auto;
     transform: none;
+  }
+}
+
+/*
+ * Small phones at 200% text, and the area Safari leaves while its toolbars show (AC-5, AC-12, AC-13, AC-16). Two layouts, with or
+ * without a notice, both in DOM order. Buttons share rows and labels wrap; the ring of the reset group lies on its button's own
+ * border, so it takes nothing from the gap. If the controls still do not fit they scroll, but «Назад» and «Пауза» stay pinned.
+ *
+ * Portrait (390×664; not the full 390×844, which is over 26rem tall): header, middle, footer. The footer flows as one group. It
+ * gives way to one control in the middle, down to its first row («Продовжити» on the pause screen).
+ * Conditions: phones under 368 px at any height; phones under 496 px, and up to 640 px where the landscape rule does not apply,
+ * when under 832 px tall.
+ */
+@container shell (width < 11.5rem) or ((width < 15.5rem) and (height < 26rem)) or
+  ((width < 20rem) and (16rem <= height < 26rem)) {
+  /* Under 16rem tall global.css puts notices beside the screen; a portrait phone is too narrow for that. */
+  :global(.app-shell):has(> .container) {
+    display: flex;
+  }
+
+  :global(.app-shell) > .container .frame {
+    /* 9rem: marker, header and one footer row. */
+    grid-template-rows: max-content minmax(clamp(0rem, 100cqh - 9rem, 2.875rem), 1fr) minmax(2.75rem, auto);
+  }
+
+  :global(.app-shell) > .container .header {
+    gap: var(--space-1);
+    min-height: 0;
+    padding-block: var(--text-line-height) var(--space-1);
+  }
+
+  :global(.app-shell) > .container .header button {
+    padding-inline: var(--space-2);
+  }
+
+  :global(.app-shell) > .container .progress {
+    top: 0;
+  }
+
+  :global(.app-shell) > .container .footer {
+    flex-flow: row wrap;
+    gap: var(--space-1);
+    /* Room for the focus ring inside the scroller. */
+    margin: 0 -0.3125rem -0.3125rem;
+    padding: 0.125rem 0.3125rem 0.3125rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  :global(.app-shell) > .container .row {
+    display: contents;
+  }
+
+  :global(.app-shell) > .container .footer button {
+    flex: 1 1 auto;
+    padding-inline: 0.125rem;
+  }
+
+  :global(.app-shell) > .container .footer .resetGroup {
+    flex: 1 1 50%;
+    outline-offset: calc(-1 * var(--border-width));
+  }
+
+  :global(.app-shell) > .container .resetGroup button {
+    padding-block: 0.0625rem;
+    line-height: 1.125rem;
+  }
+
+  :global(.app-shell) > .container .footer .toStation {
+    flex-basis: min-content;
+    margin: 0;
+  }
+
+  /* Notices keep room for their button; the rows of the frame sit closer. */
+  :global(.app-shell):has(> .container) > :global(.notices) {
+    max-height: max(2.875rem, 100% - 16.375rem);
+    margin-block-end: 0.125rem;
+  }
+
+  :global(.notices) ~ .container :is(.shellMarker, .progress) {
+    line-height: 1.25rem;
+  }
+
+  :global(.notices) ~ .container .header {
+    padding-block: 1.25rem 0.125rem;
+  }
+}
+
+/*
+ * Landscape (750×342): the two columns of the notice layout above, also without a notice. The start column is as wide as «Назад»,
+ * «Пауза» and «Повторити» in one row where the middle can spare it. Without a notice the controls stay at the bottom, so a notice
+ * that appears does not move them. Conditions (px at 200% text): under 840 px wide; from there on only when
+ * lower than 384 px, so 844×390 keeps the layouts above.
+ */
+@container shell ((15.5rem <= width < 26.25rem) and (height < 16rem)) or
+  ((20rem <= width < 26.25rem) and (height < 24rem)) or ((width >= 26.25rem) and (height < 12rem)) {
+  :global(.app-shell):has(> .container) {
+    display: grid;
+    grid-template-columns: clamp(8rem, 100% - 6.25rem, max(13.125rem, 60%)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr minmax(0, auto);
+    column-gap: var(--space-2);
+  }
+
+  :global(.app-shell):has(> .container) > :global(.notices) {
+    z-index: 1;
+    grid-area: 1 / 1 / 3 / 2;
+    min-height: 2.875rem;
+    max-height: none;
+    margin-block-end: 0.125rem;
+  }
+
+  :global(.app-shell):has(> .container) > :global(.notices) button {
+    padding-inline: 0.125rem;
+  }
+
+  :global(.app-shell) > .container {
+    display: grid;
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    container-type: normal;
+  }
+
+  :global(.app-shell) > .container .shellMarker {
+    grid-area: 1 / 2;
+  }
+
+  :global(.app-shell) > .container .frame {
+    grid-area: 2 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    grid-template-areas: none;
+  }
+
+  :global(.app-shell) > .container .controls {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: 2 / 1;
+    gap: var(--space-1);
+    min-height: 0;
+    /* Room for the focus ring inside the scroller. */
+    margin: -0.3125rem;
+    padding: 0.3125rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: calc(var(--target-min) + var(--space-3));
+  }
+
+  :global(.app-shell) > .container :is(.header, .footer, .row) {
+    display: contents;
+  }
+
+  :global(.app-shell) > .container .controls button {
+    flex: 1 1 auto;
+    padding-inline: 0.125rem;
+  }
+
+  :global(.app-shell) > .container .header button {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  :global(.app-shell) > .container .controls .resetGroup {
+    /* At least the width of its label on two lines. */
+    flex: 1 1 max(55%, 7.75rem);
+    outline-offset: calc(-1 * var(--border-width));
+  }
+
+  :global(.app-shell) > .container .controls .toStation {
+    flex-basis: min-content;
+    margin: 0;
+  }
+
+  :global(.app-shell) > .container .middle {
+    grid-area: 1 / 2 / -1 / -1;
+    /* Below the progress. A height, not a margin: a margin would push the notice row open. */
+    align-self: end;
+    height: calc(100% - var(--text-line-height) - var(--space-1));
+  }
+
+  :global(.app-shell) > .container .progress {
+    top: 0;
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+
+  /* The column is narrower than the longest word of a title at its usual size. */
+  :global(.app-shell) > .container .title {
+    font-size: var(--font-size-base);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  :global(.app-shell) > .container :is(.reminder, .middle button) {
+    padding-inline: 0.125rem;
   }
 }

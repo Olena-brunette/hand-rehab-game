@@ -88,6 +88,19 @@ export const VIEWPORTS = [
 ] as const;
 export type NamedViewport = (typeof VIEWPORTS)[number];
 
+/** What iPhone Safari leaves of 390×844 / 844×390 while its toolbars show (Playwright's iPhone 13 profiles; T-912). */
+export const SAFARI_TOOLBAR_VIEWPORTS = [
+  { name: 'safari-landscape', width: 750, height: 342 },
+  { name: 'safari-portrait', width: 390, height: 664 },
+] as const;
+/** Smaller phones, swept at 200% text: every control must be reachable there (T-912). */
+export const SMALL_PHONE_VIEWPORTS = [
+  { name: 'small-portrait', width: 360, height: 640 },
+  { name: 'small-landscape-toolbars', width: 667, height: 331 },
+  { name: 'small-portrait-toolbars', width: 375, height: 553 },
+  { name: 'small-landscape', width: 667, height: 375 },
+] as const;
+
 /** WCAG 2.2 AA rule tags for axe (AC-13). */
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const;
 
@@ -460,13 +473,17 @@ export async function enterState(page: Page, id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Game frame with storage notices showing (T-911; AC-5, AC-10, AC-12, AC-13).
+// Game frame with and without storage notices showing (T-911, T-912; AC-5, AC-10, AC-12, AC-13).
 
-/** Frame states measured with a notice (ids of `STATE_SET`). */
+/** Frame states measured with and without notices (ids of `STATE_SET`). */
 export type NoticeFrameId = 'game-active' | 'pause-reminder' | 'game-completed';
-/** The longest notice text, and the two notices that can show at once (unreadable record at boot, then a failed save). */
-export const FRAME_NOTICE_SETS = [['storage-unavailable'], ['read-failed', 'write-failed']] as const;
-export type FrameNoticeSet = (typeof FRAME_NOTICE_SETS)[number];
+export type FrameNoticeSet = readonly NoticeKind[];
+/** No notice, the longest notice text, and two notices at once (unreadable record at boot, then a failed save). */
+export const FRAME_NOTICE_SETS: readonly FrameNoticeSet[] = [
+  [],
+  ['storage-unavailable'],
+  ['read-failed', 'write-failed'],
+];
 
 /** Activates a control without needing it on screen, so a broken layout fails the measurement and not the walk to it. */
 async function press(page: Page, name: string): Promise<void> {
@@ -475,7 +492,12 @@ async function press(page: Page, name: string): Promise<void> {
 
 /** Shows the notices of `set` and opens the check task: active, reminder closed. */
 export async function enterFrameWithNotices(page: Page, set: FrameNoticeSet): Promise<void> {
-  if (set[0] === 'storage-unavailable') {
+  if (set.length === 0) {
+    await walkFreshStation(page);
+    await walkOpenTask(page);
+    await walkStart(page);
+    await walkCloseReminder(page);
+  } else if (set[0] === 'storage-unavailable') {
     await walkNotice(page, 'storage-unavailable');
     await walkOpenTask(page);
     await walkStart(page);
@@ -493,7 +515,7 @@ export async function enterFrameWithNotices(page: Page, set: FrameNoticeSet): Pr
   }
   await expect
     .poll(async () => [...(await state(page)).notices.visible].sort(), {
-      message: `walker: exactly the notices ${set.join(' + ')} show over the frame`,
+      message: `walker: exactly these notices show over the frame: ${set.join(' + ') || 'none'}`,
     })
     .toEqual([...set].sort());
 }

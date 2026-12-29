@@ -17,11 +17,12 @@ import {
   expectInWalkState,
   FRAME_NOTICE_SETS,
   measureTargets,
-  type NamedViewport,
   type NoticeFrameId,
   overlappingPairs,
+  SAFARI_TOOLBAR_VIEWPORTS,
   setTextSize,
   setViewport,
+  SMALL_PHONE_VIEWPORTS,
   specifiedValues,
   state,
   STATE_SET,
@@ -41,8 +42,14 @@ const PAUSE_VIEWPORTS = [PHONE_LANDSCAPE, PHONE_PORTRAIT] as const;
 const CONTROL_COLUMN_BUDGET = 357;
 const TOLERANCE = 1;
 
-const sizeLabel = (v: { width: number; height: number }): string => `${String(v.width)}×${String(v.height)}`;
-const where = (stateId: string, v: { width: number; height: number }, text: TextSize): string =>
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+const sameSize = (a: Size, b: Size): boolean => a.width === b.width && a.height === b.height;
+const sizeLabel = (v: Size): string => `${String(v.width)}×${String(v.height)}`;
+const where = (stateId: string, v: Size, text: TextSize): string =>
   `${stateId} @ ${sizeLabel(v)}, ${String(text)}% text`;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -215,7 +222,7 @@ async function progressFacts(page: Page): Promise<ProgressFacts> {
 async function layoutProblems(
   page: Page,
   stateId: string,
-  v: NamedViewport,
+  v: Size,
   text: TextSize,
   options: { progressPlace?: 'pinned' | 'any' } = {},
 ): Promise<string[]> {
@@ -530,10 +537,29 @@ test.describe('AC-12: the reminder and dialogs fit or scroll within a 390 px tal
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The game frame with storage notices showing (T-911; WCAG 2.2 AA 1.4.4, 2.4.7). The notice may sit anywhere and scroll with
-// anything: the checks only ask what the player can see, reach and use.
+// The game frame on phones with 0, 1 and 2 storage notices (T-911, T-912; WCAG 2.2 AA 1.4.4, 2.4.7), on the full screen and on
+// the area iPhone Safari leaves while its toolbars show. The notice may sit anywhere and scroll with anything: the checks only ask
+// what the player can see, reach and use.
 
-const PHONES = VIEWPORTS.filter((v) => v.name === 'phone-portrait' || v.name === 'phone-landscape');
+const PHONES: readonly Size[] = [
+  ...SAFARI_TOOLBAR_VIEWPORTS,
+  ...VIEWPORTS.filter((v) => v.name === 'phone-portrait' || v.name === 'phone-landscape'),
+];
+const NOTICE_FRAMES = ['game-active', 'pause-reminder', 'game-completed'] as const;
+const withNotices = (set: readonly string[]): string =>
+  set.length === 0 ? 'without a notice' : `with ${set.join(' + ')}`;
+
+/** Resizes and checks that the page really has that size (WebKit can keep the old height after a height-only resize). */
+async function resizeTo(page: Page, v: Size, text: TextSize): Promise<void> {
+  await setViewport(page, v);
+  await setTextSize(page, text);
+  await expect
+    .poll(() => page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })), {
+      message: `setup: the page is ${sizeLabel(v)}`,
+    })
+    .toEqual({ width: v.width, height: v.height });
+}
+
 /** Texts of src/i18n/uk.ts the player must be able to read in each state (the reminder is read from its region). */
 const FRAME_TEXTS: Record<NoticeFrameId, readonly string[]> = {
   'game-active': ['Тестове завдання: зроби 3 кроки'],
@@ -545,6 +571,20 @@ const FOCUS_ON_ARRIVAL: Record<NoticeFrameId, string> = {
   'game-active': UI.step,
   'pause-reminder': UI.reminderClose,
   'game-completed': 'Перевірочне завдання',
+};
+
+/** Every control of the frame in each state (contracts/game-module.md "Frame controls by state"), the field and reminder included. */
+const FRAME_CONTROLS: Record<NoticeFrameId, readonly string[]> = {
+  'game-active': [UI.back, UI.pause, UI.repeat, UI.reset, UI.toStation, UI.step],
+  'pause-reminder': [UI.back, UI.resume, UI.reset, UI.toStation, UI.reminderClose],
+  'game-completed': [UI.back, UI.nextLevel, UI.repeat, UI.toStation, UI.step],
+};
+
+/** One action away in each state, so never behind a scroll (AC-16; contracts/game-module.md "Small phones at 200% text"). */
+const PINNED_CONTROLS: Record<NoticeFrameId, readonly string[]> = {
+  'game-active': [UI.back, UI.pause],
+  'pause-reminder': [UI.back, UI.resume],
+  'game-completed': [UI.back],
 };
 
 interface FrameView {
@@ -669,8 +709,9 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
 async function noticeFrameProblems(
   page: Page,
   id: NoticeFrameId,
-  v: NamedViewport,
+  v: Size,
   text: TextSize,
+  notices: number,
 ): Promise<string[]> {
   const at = where(id, v, text);
   const view = await frameView(page, FRAME_TEXTS[id]);
@@ -681,7 +722,9 @@ async function noticeFrameProblems(
     problems.push(
       `${at}: focused «${view.focus.name}» shows ${view.focus.visible.toFixed(0)} of ${view.focus.height.toFixed(0)} px`,
     );
-  if (view.middleHeight < view.roomNeeded - TOLERANCE)
+  // Without a notice, only T-912 asks for this room, at the Safari sizes; with one, T-911 asks for it at every phone size.
+  const roomRequired = notices > 0 || SAFARI_TOOLBAR_VIEWPORTS.some((s) => sameSize(s, v));
+  if (roomRequired && view.middleHeight < view.roomNeeded - TOLERANCE)
     problems.push(
       `${at}: the middle shows ${view.middleHeight.toFixed(0)} px, a control plus a line of text need ${view.roomNeeded.toFixed(0)} px`,
     );
@@ -689,7 +732,9 @@ async function noticeFrameProblems(
   for (const s of view.spilled) problems.push(`${at}: the label of «${s}» spills out of its button`);
   // Service controls and dismiss buttons in view or reachable, header/footer fixed, no overlap, no horizontal scroll, progress.
   // At 200% text the place of the progress is free (its pinned place holds at 100%); it must still be in view without scrolling.
-  const progressPlace = text === 100 ? 'pinned' : 'any';
+  // With a notice at the Safari sizes the place is free at 100% too: the contract lets a shell under 24rem high move it.
+  const pinnedSize = notices === 0 || VIEWPORTS.some((s) => sameSize(s, v));
+  const progressPlace = text === 100 && pinnedSize ? 'pinned' : 'any';
   return [...problems, ...(await layoutProblems(page, id, v, text, { progressPlace }))];
 }
 
@@ -702,24 +747,23 @@ async function frameBoxes(page: Page): Promise<Record<string, Box>> {
   return out;
 }
 
-test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones with a storage notice (T-911)', () => {
-  for (const id of ['game-active', 'pause-reminder', 'game-completed'] as const)
+test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones with 0, 1 and 2 storage notices (T-911, T-912)', () => {
+  for (const id of NOTICE_FRAMES)
     for (const set of FRAME_NOTICE_SETS)
-      test(`AC-13, AC-12, AC-10, AC-5: ${id} with ${set.join(' + ')}: room in the middle, focus visible, all text readable, controls in view; dismissing restores the layout`, async ({
+      test(`AC-13, AC-12, AC-10, AC-5: ${id} ${withNotices(set)}: room in the middle, focus visible, all text readable, controls in view${set.length === 0 ? '' : '; dismissing restores the layout'}`, async ({
         page,
       }) => {
         test.setTimeout(120_000);
         const sizes = PHONES.flatMap((v) => TEXT_SIZES.map((text) => ({ v, text })));
-        const resize = async ({ v, text }: (typeof sizes)[number]): Promise<void> => {
-          await setViewport(page, v);
-          await setTextSize(page, text);
-        };
+        const resize = ({ v, text }: (typeof sizes)[number]): Promise<void> => resizeTo(page, v, text);
         await setViewport(page, PHONE_PORTRAIT);
-        await enterState(page, id);
         const usual: Array<Record<string, Box>> = [];
-        for (const size of sizes) {
-          await resize(size);
-          usual.push(await frameBoxes(page));
+        if (set.length > 0) {
+          await enterState(page, id);
+          for (const size of sizes) {
+            await resize(size);
+            usual.push(await frameBoxes(page));
+          }
         }
 
         await setViewport(page, PHONE_PORTRAIT);
@@ -728,7 +772,7 @@ test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones 
         for (const size of sizes) {
           await resize(size);
           await arriveInFrameState(page, id);
-          problems.push(...(await noticeFrameProblems(page, id, size.v, size.text)));
+          problems.push(...(await noticeFrameProblems(page, id, size.v, size.text, set.length)));
         }
 
         // A real click (tap on the touch project) on each dismiss button at 200% text, the last one at 844×390.
@@ -753,10 +797,12 @@ test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones 
             .poll(async () => (await state(page)).notices.visible, { message: `AC-10: ${kind} is dismissed` })
             .not.toContain(kind);
         }
-        for (const [i, size] of sizes.entries()) {
+        for (const [i, before] of usual.entries()) {
+          const size = sizes[i];
+          if (size === undefined) throw new Error('[rehab] e2e: more layouts than sizes');
           await resize(size);
           const now = await frameBoxes(page);
-          for (const [label, box] of Object.entries(usual[i] ?? {})) {
+          for (const [label, box] of Object.entries(before)) {
             const b = now[label];
             const same =
               b !== undefined &&
@@ -768,8 +814,41 @@ test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones 
           }
         }
         await setTextSize(page, 100);
-        expect(problems, `the frame "${id}" with ${set.join(' + ')}`).toEqual([]);
+        expect(problems, `the frame "${id}" ${withNotices(set)}`).toEqual([]);
       });
+});
+
+test.describe('AC-13, AC-5, AC-10, AC-16: no frame control is lost on smaller phones at 200% text (T-912)', () => {
+  for (const set of FRAME_NOTICE_SETS)
+    test(`AC-13, AC-5, AC-10, AC-16: active, pause + reminder and completed ${withNotices(set)}: every control can be brought fully into view, none overlap, pause, resume and back need no scrolling`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await setViewport(page, PHONE_PORTRAIT);
+      await enterFrameWithNotices(page, set);
+      const problems: string[] = [];
+      for (const v of SMALL_PHONE_VIEWPORTS) {
+        await resizeTo(page, v, 200);
+        for (const id of NOTICE_FRAMES) {
+          await arriveInFrameState(page, id);
+          const items = await measureTargets(page);
+          const expected = [...FRAME_CONTROLS[id], ...set.map(() => UI.noticeDismiss)].sort();
+          // Exactly the controls the state has: a control hidden to make room is a lost control too.
+          expect(items.map((i) => i.label.replace(/^\w+ «(.*)»$/, '$1')).sort(), where(id, v, 200)).toEqual(
+            expected,
+          );
+          for (const i of items)
+            if (!i.reachable)
+              problems.push(`${where(id, v, 200)}: ${i.label} cannot be brought fully into view`);
+          for (const name of PINNED_CONTROLS[id])
+            if (!items.some((i) => i.label === `button «${name}»` && i.inViewNow))
+              problems.push(`${where(id, v, 200)}: «${name}» is not in view without scrolling`);
+          for (const pair of overlappingPairs(items)) problems.push(`${where(id, v, 200)}: overlap ${pair}`);
+        }
+      }
+      await setTextSize(page, 100);
+      expect(problems, `smaller phones ${withNotices(set)}`).toEqual([]);
+    });
 });
 
 test.describe('AC-12: two-column control column', () => {

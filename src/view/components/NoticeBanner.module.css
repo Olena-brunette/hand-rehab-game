@@ -46,3 +46,14 @@
     flex-basis: 6rem;
   }
 }
+
+/* Very narrow banner (portrait under 11.5rem, or the start column of a landscape under 16.5rem): the longest word needs the padding. */
+@container shell (width < 11.5rem) or ((15.5rem <= width < 16.5rem) and (height < 16rem)) {
+  .banner {
+    padding-inline: var(--space-1);
+  }
+
+  .banner .dismiss {
+    padding-inline: 0.125rem;
+  }
+}

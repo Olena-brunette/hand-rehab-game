@@ -173,8 +173,19 @@ metrics do not hold; the header and footer wrap (never scroll) and the middle sh
 
 **Storage notice at 200% text (T-911):** the notices share one scrolling area and the middle keeps at least one control plus one line of
 text (4.125rem) at 390×844 and 844×390. Portrait: the area sits above the frame, and header and footer give up spare padding. Short landscape
-(shell < 24rem high, ≥ 20rem wide): start column = notices, then all frame controls in wrapping rows with 4 px (0.25rem) inline padding; end column
-= marker, progress, then the scrolling middle.
+(shell < 24rem high, e.g. 844×390 at 200% text, but also 750×342 at **100%**): start column = notices, then all frame controls in wrapping rows
+with 4 px (0.25rem) inline padding; end column = marker, progress, then the scrolling middle. So with a notice at 750×342 / 100% the progress is
+always visible but not in the title row.
+
+**Small phones at 200% text (T-912), with or without a notice.** px below are measured at 200% text. Controls stay in DOM order, 8 px apart.
+- Portrait (e.g. 390×664, 375×553, 360×640): progress line, «Назад» · «Пауза», middle, then the footer as one wrapping group.
+- Landscape (e.g. 750×342, 667×331): the short landscape columns above, also without a notice. 844×390 without a notice is not included.
+- What does not fit scrolls in this order: notices (at least one dismiss button high), then footer controls. «Назад», «Пауза» and «Продовжити»
+  stay in view. The middle keeps a control plus a line of text (132 px) at 390×664 and 750×342, and one control (88 px) on smaller phones.
+- Measured limits (test-mode marker showing): with a notice at 375×553 the row «Почати з першого рівня» / «До станції» (when completed:
+  «Повторити» / «До станції») needs scrolling. Beyond these phones, controls are
+  cut by some px even after scrolling in two cases: portrait under 520 px high with a notice (560 px at about 330 px wide), landscape under
+  326 px high (the footer controls below the first row).
 
 ## Reminder (AC-5, A-7)
 `ReminderCard` is **never an overlay and not a dialog**: a non-modal `<section role="region" aria-labelledby="reminder-title">` rendered in the
