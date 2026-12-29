@@ -459,6 +459,78 @@ export async function enterState(page: Page, id: string): Promise<void> {
   await expectInWalkState(page, target);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Game frame with storage notices showing (T-911; AC-5, AC-10, AC-12, AC-13).
+
+/** Frame states measured with a notice (ids of `STATE_SET`). */
+export type NoticeFrameId = 'game-active' | 'pause-reminder' | 'game-completed';
+/** The longest notice text, and the two notices that can show at once (unreadable record at boot, then a failed save). */
+export const FRAME_NOTICE_SETS = [['storage-unavailable'], ['read-failed', 'write-failed']] as const;
+export type FrameNoticeSet = (typeof FRAME_NOTICE_SETS)[number];
+
+/** Activates a control without needing it on screen, so a broken layout fails the measurement and not the walk to it. */
+async function press(page: Page, name: string): Promise<void> {
+  await roleButton(page, name).dispatchEvent('click');
+}
+
+/** Shows the notices of `set` and opens the check task: active, reminder closed. */
+export async function enterFrameWithNotices(page: Page, set: FrameNoticeSet): Promise<void> {
+  if (set[0] === 'storage-unavailable') {
+    await walkNotice(page, 'storage-unavailable');
+    await walkOpenTask(page);
+    await walkStart(page);
+    await walkCloseReminder(page);
+  } else {
+    await walkNotice(page, 'read-failed');
+    await walkOpenTask(page);
+    await walkStart(page);
+    await walkCloseReminder(page);
+    await page.evaluate(() => {
+      window.__rehabTest?.simulateStorageFailure?.('write');
+    });
+    await walkStep(page);
+    await whenIdle(page);
+  }
+  await expect
+    .poll(async () => [...(await state(page)).notices.visible].sort(), {
+      message: `walker: exactly the notices ${set.join(' + ')} show over the frame`,
+    })
+    .toEqual([...set].sort());
+}
+
+/**
+ * Arrives in frame state `id` again from any other state of `NoticeFrameId` at the current viewport and text size, through the
+ * frame's own controls, so focus and scroll are what the player gets there (a resize alone would keep the old scroll position).
+ */
+export async function arriveInFrameState(page: Page, id: NoticeFrameId): Promise<void> {
+  const now = await state(page);
+  if (now.task?.lifecycle === 'completed') {
+    await press(page, UI.repeat);
+    await pollLifecycle(page, 'ready', `walker: «${UI.repeat}» makes the task ready`);
+    await press(page, UI.start);
+    await pollReminder(page, true, 'walker: «Почати» opens the reminder');
+    await press(page, UI.reminderClose);
+    await pollReminder(page, false, `walker: «${UI.reminderClose}» closes the reminder`);
+  } else if (now.task?.lifecycle === 'paused') {
+    await press(page, UI.resume);
+    await pollLifecycle(page, 'active', `walker: «${UI.resume}» resumes the task`);
+  }
+  if (id === 'game-completed') {
+    await page.evaluate(() => {
+      window.__rehabTest?.completeTask();
+    });
+  } else {
+    await press(page, UI.pause);
+    await pollReminder(page, true, `walker: «${UI.pause}» opens the reminder`);
+    if (id === 'game-active') {
+      await press(page, UI.reminderClose);
+      await pollReminder(page, false, `walker: «${UI.reminderClose}» closes the reminder`);
+      await press(page, UI.resume);
+    }
+  }
+  await expectInWalkState(page, walkState(id));
+}
+
 /** Asserts that the app is in walk state `s` (screen, lifecycle, reminder, dialog), via `getState()`. */
 export async function expectInWalkState(page: Page, s: WalkState): Promise<void> {
   if (!s.frame) return;

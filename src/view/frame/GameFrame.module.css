@@ -12,7 +12,7 @@
   min-height: 0;
   min-width: 0;
   /* Size containment: the short-viewport rule below queries the height; the height comes from the shell, never the content. */
-  container-type: size;
+  container: frame / size;
 }
 
 .frame {
@@ -191,7 +191,7 @@
  * Narrow (< 20rem): «Назад» · progress · pause no longer fit one row, so the progress takes its own first line of the header
  * (the header reserves it in its top padding) and the buttons wrap below it.
  */
-@container (width < 20rem) or ((height < 15rem) and (width < 38.75rem)) {
+@container frame (width < 20rem) or ((height < 15rem) and (width < 38.75rem)) {
   .header {
     justify-content: flex-start;
     padding-top: calc(var(--header-padding-block) + var(--text-line-height) + var(--control-item-gap));
@@ -209,7 +209,7 @@
  * scrolling middle, so the middle keeps room for a field control. Footer rows do not wrap: their buttons shrink and the labels
  * wrap between words instead.
  */
-@container (height < 15rem) and (width < 38.75rem) {
+@container frame (height < 15rem) and (width < 38.75rem) {
   .frame {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -241,7 +241,7 @@
 }
 
 /* 38.75rem = --two-column-min (custom properties cannot be used in container conditions). */
-@container (min-width: 38.75rem) {
+@container frame (min-width: 38.75rem) {
   .frame {
     grid-template-columns: var(--control-column-width) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -316,5 +316,98 @@
     transform: none;
     background: var(--color-bg);
     line-height: var(--line-height-title);
+  }
+}
+
+/*
+ * Storage notices over the frame at large text (AC-10, AC-12, AC-13; notice area: global.css "Storage notices").
+ * Narrow: the frame gives up its spare padding, so the notices get more than a line and the middle keeps a control plus a line.
+ */
+@container frame (width < 20rem) {
+  :global(.notices) ~ .container .header {
+    padding-top: calc(var(--text-line-height) + var(--space-1));
+    padding-bottom: var(--space-1);
+  }
+
+  :global(.notices) ~ .container .progress {
+    top: 0;
+  }
+
+  :global(.notices) ~ .container .footer {
+    gap: 0.375rem;
+    padding-block: var(--space-1) 0;
+  }
+}
+
+/*
+ * Short: the notices take the room above the controls instead of narrowing the whole frame. Start column: notices, then every
+ * frame control in rows that wrap; end column: marker, progress and the scrolling middle over the full height. The shell owns the
+ * grid; container and frame pass its tracks on. The container stops being a query container, so no other `frame` rule applies.
+ */
+@container shell (height < 24rem) and (min-width: 20rem) {
+  :global(.app-shell):has(> :global(.notices)):has(> .container) {
+    display: grid;
+    grid-template-columns: minmax(0, 14.25rem) minmax(8.5rem, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+  }
+
+  :global(.app-shell):has(> .container) > :global(.notices) {
+    /* Above the empty cells of the frame, which spans the same tracks. */
+    z-index: 1;
+    grid-area: 1 / 1 / 3 / 2;
+    max-height: none;
+    margin-block-end: 0.375rem;
+  }
+
+  :global(.notices) ~ .container {
+    display: grid;
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    container-type: normal;
+  }
+
+  :global(.notices) ~ .container .shellMarker {
+    grid-area: 1 / 2;
+  }
+
+  :global(.notices) ~ .container .frame {
+    grid-area: 2 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    grid-template-areas: none;
+  }
+
+  :global(.notices) ~ .container .controls {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: 2 / 1;
+    gap: 0.375rem;
+  }
+
+  :global(.notices) ~ .container :is(.header, .footer, .row) {
+    display: contents;
+  }
+
+  :global(.notices) ~ .container .controls button {
+    padding-inline: var(--space-1);
+  }
+
+  /* Shares its row with «До станції»: the label wraps instead of the button. */
+  :global(.notices) ~ .container .resetGroup {
+    flex: 1 1 50%;
+  }
+
+  :global(.notices) ~ .container .middle {
+    grid-area: 1 / 2 / -1 / -1;
+    margin-top: calc(var(--text-line-height) + var(--space-1));
+  }
+
+  :global(.notices) ~ .container .progress {
+    top: 0;
+    right: 0;
+    left: auto;
+    transform: none;
   }
 }

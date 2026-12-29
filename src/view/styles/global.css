@@ -62,7 +62,7 @@ textarea {
 
 /* Size container: the short-viewport rules below query its height (in rem, so they follow the text size). */
 #root {
-  container-type: size;
+  container: shell / size;
 }
 
 .app-shell {
@@ -126,29 +126,71 @@ textarea {
 }
 
 /*
+ * Storage notices (AC-10): one area for all of them. It takes what the screen can spare and scrolls beyond that, so header,
+ * footer and one control plus a line of text always keep their room (AC-12, AC-13). The reserves are the largest screen, the game
+ * frame: marker, header, footer, 4.125rem of middle and the margin below; narrow, its buttons need more rows (GameFrame.module.css);
+ * wide, its control column.
+ */
+.notices {
+  --screen-reserve: 17rem;
+
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: max(4rem, calc(100% - var(--screen-reserve)));
+  margin-block-end: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@container shell (width < 21.5rem) {
+  .notices {
+    --screen-reserve: 20.25rem;
+  }
+}
+
+@container shell (min-width: 40.25rem) {
+  .notices {
+    --screen-reserve: 15.5rem;
+  }
+}
+
+/* Phone landscape at 100% text: two notices or more sit closer, so the control column still fits below them (AC-12). */
+@container shell (height < 26rem) and (min-width: 40.25rem) {
+  .notices:has(> :nth-child(2)) {
+    --notice-padding-block: var(--space-1);
+
+    gap: var(--space-1);
+  }
+}
+
+/*
  * Short viewport for the text size (< 16rem tall: 844×390 at 200% text; at 100% text only below 256 px). AC-12.
  * The screen header drops its pinned minimum height and padding, so the middle keeps room for a control.
- * With a storage notice, the shell becomes two columns: marker and notice at the start (the notice scrolls inside itself,
- * see NoticeBanner.module.css), the current screen at the end over the full height. Header and footer still never scroll.
+ * With a storage notice, the shell becomes two columns: marker and notices at the start (the notices scroll), the current screen
+ * at the end over the full height. Header and footer still never scroll. The game frame has its own layout (GameFrame.module.css).
  */
-@container (height < 16rem) {
+@container shell (height < 16rem) {
   .screen-header {
     min-height: 0;
     padding-block: 0;
   }
 
-  .app-shell:has(> [data-notice]) {
+  .app-shell:has(> .notices) {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: var(--column-gap);
   }
 
-  .app-shell:has(> [data-notice]) > * {
-    grid-column: 1;
+  .notices {
+    grid-area: 2 / 1;
+    max-height: none;
+    margin-block-end: 0;
   }
 
-  .app-shell:has(> [data-notice]) > :last-child {
+  .notices ~ .screen {
     grid-column: 2;
     grid-row: 1 / -1;
   }

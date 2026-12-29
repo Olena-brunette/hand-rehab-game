@@ -171,6 +171,11 @@ footer buttons must keep its labels within that row (e2e: footer `clientHeight` 
 844×390 the active game state with two service controls is 24 + 6×44 + 5×8 + 16 = **344 px ≤ 357 px** (margin 13). At 200% text these
 metrics do not hold; the header and footer wrap (never scroll) and the middle shrinks.
 
+**Storage notice at 200% text (T-911):** the notices share one scrolling area and the middle keeps at least one control plus one line of
+text (4.125rem) at 390×844 and 844×390. Portrait: the area sits above the frame, and header and footer give up spare padding. Short landscape
+(shell < 24rem high, ≥ 20rem wide): start column = notices, then all frame controls in wrapping rows with 4 px (0.25rem) inline padding; end column
+= marker, progress, then the scrolling middle.
+
 ## Reminder (AC-5, A-7)
 `ReminderCard` is **never an overlay and not a dialog**: a non-modal `<section role="region" aria-labelledby="reminder-title">` rendered in the
 scrolling middle (field slot on START, pause screen middle on PAUSE), so it cannot cover «Назад» or the pause controls. One large close

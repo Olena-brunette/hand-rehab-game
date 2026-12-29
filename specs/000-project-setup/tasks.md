@@ -474,7 +474,7 @@ run and the Judge suite.
   with saving still failing the notice is visible and dismissible, and is not shown again for the same problem in that session — files:
   src/platform/storage/repository.ts, its test, e2e/storage-failure.spec.ts, data-model.md ("Notices") — AC: AC-10 — check: the new tests
   FAIL before and PASS after; `npm run check` green; full e2e green
-- [ ] T-911 Fix (final UX review of 0f7cfdb, blocking; AC-13, AC-12, WCAG 2.2 AA 1.4.4 and 2.4.7): with a storage notice showing at 200%
+- [x] T-911 Fix (final UX review of 0f7cfdb, blocking; AC-13, AC-12, WCAG 2.2 AA 1.4.4 and 2.4.7): with a storage notice showing at 200%
   text on a phone the game frame's middle shrinks to 0 px (390×844) or 10 px (844×390, where «До станції» is also off-screen), hiding the
   task, the pain/fatigue reminder and the focused button. Keep the frame usable with any notice kind showing: the middle keeps room for at
   least one control plus a line of text, the focused control is fully visible, every service control is inside the viewport, and the

@@ -9,11 +9,16 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 
 import {
+  arriveInFrameState,
+  type Box,
+  enterFrameWithNotices,
   enterState,
   expect,
   expectInWalkState,
+  FRAME_NOTICE_SETS,
   measureTargets,
   type NamedViewport,
+  type NoticeFrameId,
   overlappingPairs,
   setTextSize,
   setViewport,
@@ -212,9 +217,11 @@ async function layoutProblems(
   stateId: string,
   v: NamedViewport,
   text: TextSize,
+  options: { progressPlace?: 'pinned' | 'any' } = {},
 ): Promise<string[]> {
   const s = walkState(stateId);
   const at = where(stateId, v, text);
+  const pinned = options.progressPlace !== 'any';
   const problems: string[] = [];
   const facts = await regionFacts(page);
   if (facts.scrollWidth > facts.clientWidth)
@@ -258,9 +265,9 @@ async function layoutProblems(
           problems.push(
             `${at}: task progress «${p.text}» is not visible without scrolling${when} (covered or outside)`,
           );
-        if (p.layout === 'stacked' && !p.inHeader)
+        if (pinned && p.layout === 'stacked' && !p.inHeader)
           problems.push(`${at}: stacked layout, task progress is not in the fixed header${when}`);
-        if (p.layout === 'two-columns' && !p.endsTitleRow)
+        if (pinned && p.layout === 'two-columns' && !p.endsTitleRow)
           problems.push(`${at}: two columns, task progress does not end the sticky title row${when}`);
       }
     }
@@ -520,6 +527,249 @@ test.describe('AC-12: the reminder and dialogs fit or scroll within a 390 px tal
       expect(await state(page), 'AC-12: getState() is unchanged by the resize').toEqual(before);
     });
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The game frame with storage notices showing (T-911; WCAG 2.2 AA 1.4.4, 2.4.7). The notice may sit anywhere and scroll with
+// anything: the checks only ask what the player can see, reach and use.
+
+const PHONES = VIEWPORTS.filter((v) => v.name === 'phone-portrait' || v.name === 'phone-landscape');
+/** Texts of src/i18n/uk.ts the player must be able to read in each state (the reminder is read from its region). */
+const FRAME_TEXTS: Record<NoticeFrameId, readonly string[]> = {
+  'game-active': ['Тестове завдання: зроби 3 кроки'],
+  'pause-reminder': ['Відпочинь скільки потрібно.'],
+  'game-completed': ['Чудова робота! Завдання виконано.', 'Тестове завдання: зроби 3 кроки'],
+};
+/** What has focus on arrival: a control, or the heading on completion (contracts/game-module.md "Focus restore"). */
+const FOCUS_ON_ARRIVAL: Record<NoticeFrameId, string> = {
+  'game-active': UI.step,
+  'pause-reminder': UI.reminderClose,
+  'game-completed': 'Перевірочне завдання',
+};
+
+interface FrameView {
+  /** Height of the scrolling middle the player really sees (clipped by the viewport and every clipping ancestor). */
+  middleHeight: number;
+  /** One control plus one line of text at the current text size (tokens --target-min and --text-line-height). */
+  roomNeeded: number;
+  focus: { name: string; height: number; visible: number };
+  /** Text lines that no scrolling brings fully into view uncovered. */
+  unreadable: string[];
+  /** Buttons whose label spills out of the button box. */
+  spilled: string[];
+}
+
+/** Call right after arriving in the state: focus is measured first, before anything scrolls. */
+async function frameView(page: Page, texts: readonly string[]): Promise<FrameView> {
+  return page.evaluate((wanted) => {
+    const scrolls = (el: Element): boolean => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+    const ancestors = (el: Element): Element[] => {
+      const out: Element[] = [];
+      for (let p = el.parentElement; p !== null && p !== document.body; p = p.parentElement) out.push(p);
+      return out;
+    };
+    /** The part of `r` left after the viewport and every clipping ancestor of `el`. */
+    const shownPart = (el: Element, r: DOMRect): { width: number; height: number } => {
+      let left = Math.max(r.left, 0);
+      let top = Math.max(r.top, 0);
+      let right = Math.min(r.right, document.documentElement.clientWidth);
+      let bottom = Math.min(r.bottom, document.documentElement.clientHeight);
+      for (const p of ancestors(el)) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'contents' || (cs.overflowX === 'visible' && cs.overflowY === 'visible')) continue;
+        const c = p.getBoundingClientRect();
+        left = Math.max(left, c.left);
+        top = Math.max(top, c.top);
+        right = Math.min(right, c.right);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      return { width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+    };
+    const linesOf = (el: Element): DOMRect[] => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+    };
+    const name = (el: Element): string => el.textContent.replace(/\s+/g, ' ').trim();
+
+    const active = document.activeElement ?? document.body;
+    // A heading may be taller than the middle: its first line is what tells the player where focus is.
+    const focusRect =
+      active.tagName === 'H1' ? (linesOf(active)[0] ?? new DOMRect()) : active.getBoundingClientRect();
+    const focus = {
+      name: name(active),
+      height: focusRect.height,
+      visible: shownPart(active, focusRect).height,
+    };
+
+    const heading = document.querySelector('main h1');
+    const middle = heading === null ? undefined : ancestors(heading).find(scrolls);
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:absolute;visibility:hidden;height:calc(var(--target-min) + var(--text-line-height))';
+    document.body.append(probe);
+    const roomNeeded = probe.getBoundingClientRect().height;
+    probe.remove();
+
+    const texts = Array.from(document.querySelectorAll('main p, main h1, main h2')).filter(
+      (el) => wanted.includes(name(el)) || el.tagName === 'H1' || el.closest('[role=region]') !== null,
+    );
+    const unreadable = wanted
+      .filter((w) => !texts.some((el) => name(el) === w))
+      .map((w) => `«${w}» is missing`);
+    const offsets = Array.from(document.querySelectorAll('*'))
+      .filter(scrolls)
+      .map((el) => ({ el, top: el.scrollTop }));
+    for (const el of [...texts, ...Array.from(document.querySelectorAll('[data-notice] p'))]) {
+      const count = linesOf(el).length;
+      let bad = count === 0 ? 1 : 0;
+      for (let i = 0; i < count; i++) {
+        // Scroll every scrolling ancestor, inside out, to put this line in its middle: the best the player can do.
+        for (const p of ancestors(el).filter(scrolls)) {
+          const r = linesOf(el)[i];
+          const c = p.getBoundingClientRect();
+          if (r !== undefined) p.scrollTop += (r.top + r.bottom) / 2 - (c.top + c.bottom) / 2;
+        }
+        const r = linesOf(el)[i];
+        if (r === undefined) continue;
+        const part = shownPart(el, r);
+        const y = (r.top + r.bottom) / 2;
+        const uncovered = [r.left + 2, (r.left + r.right) / 2, r.right - 2].every((x) => {
+          const hit = document.elementFromPoint(x, y);
+          return hit !== null && el.contains(hit);
+        });
+        if (part.width < r.width - 1 || part.height < r.height - 1 || !uncovered) bad++;
+      }
+      if (bad > 0) unreadable.push(`${String(bad)} of ${String(count)} lines of «${name(el)}»`);
+    }
+    for (const o of offsets) o.el.scrollTop = o.top;
+
+    const spilled = Array.from(document.querySelectorAll('button'))
+      .filter((b) => {
+        const box = b.getBoundingClientRect();
+        return linesOf(b).some(
+          (r) =>
+            r.left < box.left - 1 ||
+            r.right > box.right + 1 ||
+            r.top < box.top - 1 ||
+            r.bottom > box.bottom + 1,
+        );
+      })
+      .map(name);
+    return {
+      middleHeight: middle === undefined ? 0 : shownPart(middle, middle.getBoundingClientRect()).height,
+      roomNeeded,
+      focus,
+      unreadable,
+      spilled,
+    };
+  }, texts);
+}
+
+async function noticeFrameProblems(
+  page: Page,
+  id: NoticeFrameId,
+  v: NamedViewport,
+  text: TextSize,
+): Promise<string[]> {
+  const at = where(id, v, text);
+  const view = await frameView(page, FRAME_TEXTS[id]);
+  const problems: string[] = [];
+  if (view.focus.name !== FOCUS_ON_ARRIVAL[id])
+    problems.push(`${at}: focus is on «${view.focus.name}», expected «${FOCUS_ON_ARRIVAL[id]}»`);
+  if (view.focus.visible < view.focus.height - TOLERANCE)
+    problems.push(
+      `${at}: focused «${view.focus.name}» shows ${view.focus.visible.toFixed(0)} of ${view.focus.height.toFixed(0)} px`,
+    );
+  if (view.middleHeight < view.roomNeeded - TOLERANCE)
+    problems.push(
+      `${at}: the middle shows ${view.middleHeight.toFixed(0)} px, a control plus a line of text need ${view.roomNeeded.toFixed(0)} px`,
+    );
+  for (const u of view.unreadable) problems.push(`${at}: cannot be scrolled fully into view: ${u}`);
+  for (const s of view.spilled) problems.push(`${at}: the label of «${s}» spills out of its button`);
+  // Service controls and dismiss buttons in view or reachable, header/footer fixed, no overlap, no horizontal scroll, progress.
+  // At 200% text the place of the progress is free (its pinned place holds at 100%); it must still be in view without scrolling.
+  const progressPlace = text === 100 ? 'pinned' : 'any';
+  return [...problems, ...(await layoutProblems(page, id, v, text, { progressPlace }))];
+}
+
+/** Service controls (not the notices' own) and the scrolling middle, for "the layout is back to usual". */
+async function frameBoxes(page: Page): Promise<Record<string, Box>> {
+  const out: Record<string, Box> = {};
+  for (const i of await measureTargets(page)) if (i.bar !== null) out[i.label] = i.box;
+  const middle = (await regionFacts(page)).middle;
+  if (middle !== null) out['middle'] = middle.box;
+  return out;
+}
+
+test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones with a storage notice (T-911)', () => {
+  for (const id of ['game-active', 'pause-reminder', 'game-completed'] as const)
+    for (const set of FRAME_NOTICE_SETS)
+      test(`AC-13, AC-12, AC-10, AC-5: ${id} with ${set.join(' + ')}: room in the middle, focus visible, all text readable, controls in view; dismissing restores the layout`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        const sizes = PHONES.flatMap((v) => TEXT_SIZES.map((text) => ({ v, text })));
+        const resize = async ({ v, text }: (typeof sizes)[number]): Promise<void> => {
+          await setViewport(page, v);
+          await setTextSize(page, text);
+        };
+        await setViewport(page, PHONE_PORTRAIT);
+        await enterState(page, id);
+        const usual: Array<Record<string, Box>> = [];
+        for (const size of sizes) {
+          await resize(size);
+          usual.push(await frameBoxes(page));
+        }
+
+        await setViewport(page, PHONE_PORTRAIT);
+        await enterFrameWithNotices(page, set);
+        const problems: string[] = [];
+        for (const size of sizes) {
+          await resize(size);
+          await arriveInFrameState(page, id);
+          problems.push(...(await noticeFrameProblems(page, id, size.v, size.text)));
+        }
+
+        // A real click (tap on the touch project) on each dismiss button at 200% text, the last one at 844×390.
+        const large = sizes.filter((s) => s.text === 200);
+        for (const [i, kind] of set.entries()) {
+          const size = large[large.length - set.length + i];
+          if (size === undefined) throw new Error('[rehab] e2e: more notices than phone sizes');
+          await resize(size);
+          const dismiss = page
+            .locator(`[data-notice="${kind}"]`)
+            .getByRole('button', { name: UI.noticeDismiss, exact: true });
+          const at = where(id, size.v, size.text);
+          try {
+            await (test.info().project.use.hasTouch === true
+              ? dismiss.tap({ timeout: 3_000 })
+              : dismiss.click({ timeout: 3_000 }));
+          } catch {
+            problems.push(`${at}: «${UI.noticeDismiss}» of ${kind} cannot be pressed`);
+            await dismiss.dispatchEvent('click');
+          }
+          await expect
+            .poll(async () => (await state(page)).notices.visible, { message: `AC-10: ${kind} is dismissed` })
+            .not.toContain(kind);
+        }
+        for (const [i, size] of sizes.entries()) {
+          await resize(size);
+          const now = await frameBoxes(page);
+          for (const [label, box] of Object.entries(usual[i] ?? {})) {
+            const b = now[label];
+            const same =
+              b !== undefined &&
+              (['x', 'y', 'width', 'height'] as const).every((k) => Math.abs(b[k] - box[k]) <= TOLERANCE);
+            if (!same)
+              problems.push(
+                `${where(id, size.v, size.text)}: after dismissing, ${label} is at ${JSON.stringify(b)}, usual ${JSON.stringify(box)}`,
+              );
+          }
+        }
+        await setTextSize(page, 100);
+        expect(problems, `the frame "${id}" with ${set.join(' + ')}`).toEqual([]);
+      });
 });
 
 test.describe('AC-12: two-column control column', () => {
