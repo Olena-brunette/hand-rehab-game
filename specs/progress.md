@@ -171,3 +171,9 @@ Open questions: AC-13 names no screen sizes; the Verifier failed it because iOS 
 ## 2026-12-29 — 000-project-setup — owner decision after the AC-13 FAIL
 Done: owner chose to fix D-4 for iPhone → T-912; the spec stays as it is.
 Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then T-912 → advisory code and UX review of 0f7cfdb..HEAD before the candidate (advice only, no verdicts recorded) → candidate → Judge → Verifier → reviewers.
+
+## 2026-12-29 — 000-project-setup — advisory code review of 0f7cfdb..a59fa62 (no verdict)
+Done: issues 1 and 2 of the 0f7cfdb review confirmed fixed; no defect introduced by T-909..T-911. New finding on an older path: unusable write-journal data is dropped at boot without a notice (AC-10) → T-913, added by the Lead because the final review would fail on it.
+Check (Lead): reviewer's script rerun → journaled level 6 that fails the guard: level 5 restored, no notice, journal gone; the same record in IndexedDB: level 6, read-failed, 1 quarantined.
+Next: T-912 → T-913 → advisory UX review → candidate.
+Open questions (minor, deferred): write-failed promises a retry that does not happen after a failed quarantine; an invalid history record is quarantined again at every boot; no test for the App.tsx notice layout effect, which may also move the player's scroll position; no `pageshow` handling (a page from the back/forward cache could save older progress).

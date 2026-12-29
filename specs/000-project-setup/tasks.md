@@ -496,3 +496,17 @@ run and the Judge suite.
   matrix (with and without notices) — files: src/view/frame/GameFrame.module.css, src/view/styles/global.css,
   src/view/components/NoticeBanner.module.css, e2e/fixtures.ts, e2e/layout.spec.ts — AC: AC-13, AC-12, AC-5, AC-10 — check: the new tests
   FAIL before and PASS after; `npm run check` green; full e2e green
+- [ ] T-913 Fix (advisory code review of a59fa62, finding 1; AC-10, AC-9): at boot, write-journal data that cannot be used is dropped with only
+  a log line, although the journal can hold the only copy of the player's progress. Cases: an entry that fails validation or has a newer
+  version; an entry on a suspended key; a journal that is not readable as a whole (truncated JSON, `v: 2`), which the next save then
+  overwrites. AC-10 ("shall show a visible notice … shall not delete or silently overwrite previously saved data") outranks the "ignored
+  and logged" rule in data-model.md. Required: such data is never applied to the state (as now), its raw value is kept unchanged on the
+  device (single entries through the existing quarantine path, an unreadable journal as its raw text), and it leaves the journal only
+  after that copy has committed; the player sees `read-failed`, or `unsupported-version` for a newer version, at most once each; if the
+  copy cannot be made, nothing is lost: it stays and `write-failed` is shown. Valid entries are still replayed as now, stored records are
+  not changed by unusable entries, and a later boot does not copy or report the same data again. The existing tests that pin "ignored and
+  logged" / "journal entries are never quarantined" are updated only where they contradict this, each named in the commit message; their
+  other assertions stay. Test first: unit tests per case and one e2e (real reload with an invalid journaled entry → notice, stored level
+  unchanged, raw entry kept) — files: src/platform/storage/repository.ts, journal.ts, schema.ts if needed, their tests,
+  e2e/storage-failure.spec.ts, specs/000-project-setup/data-model.md ("Write journal", "Notices", "Safe recovery order") — AC: AC-10,
+  AC-9 — check: the new tests FAIL before and PASS after; `npm run check` green; full e2e green
