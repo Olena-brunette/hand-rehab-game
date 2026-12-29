@@ -143,3 +143,9 @@ Open questions: non-blocking notes, for the owner to include or defer: focus ski
 ## 2026-12-29 — 000-project-setup — owner decision after the second final reviews
 Done: owner chose one more round that fixes only the three blocking defects: R1 → T-909, R2 → T-910, R3 → T-911. All other notes of the 2026-12-29 reviews are deferred to later features.
 Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then T-909 → T-910 → T-911 → candidate → Judge → Verifier → reviewers.
+
+## 2026-12-29 — 000-project-setup — T-909 unread saved data is never overwritten (attempt 3, SHA 2817f1a)
+Done: e2e reproduces the overwrite (12 red → green, 6 reset guards); boot decision moved to src/app/boot-session.ts: if restore fails, the session runs on a memory store without a journal and shows storage-unavailable.
+Check (implementer's report): npm run check → 329 passed; storage-failure.spec → 45 passed; npm run build → ok; npm run e2e → 922 passed, 23 skipped (11.5 min).
+Next: T-910 (notice when the boot replay fails) → T-911 (notice at 200% text on phones) → candidate.
+Open questions: none.
