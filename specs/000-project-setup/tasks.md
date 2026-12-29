@@ -456,3 +456,30 @@ run and the Judge suite.
   «останній поступ» → «останні зміни»; add a calm line «Відпочинь скільки потрібно.» under the «Пауза» heading on the pause screen (new
   dictionary key). Update every test that pins these strings — files: src/i18n/uk.ts, src/view/frame/PauseScreen.tsx, e2e specs that pin
   the texts (a11y, reset, storage-failure, frame) — AC: AC-1, AC-8, AC-10, AC-16 — check: `npm run check` green; full e2e green
+- [ ] T-909 Fix (final code review of 0f7cfdb, issue 1; AC-10, AC-9): when the boot read fails (`load()` in `restore` rejects), `hydrate` in
+  main.tsx starts with empty state but keeps writing to the same database and journal, so default records overwrite saved data that was
+  never read, and the unread journal is replaced. For the rest of that session write nothing to that database or its journal: run the
+  session on a memory store without a journal (as the `VersionError` path does) and show `storage-unavailable` (its text is true here;
+  `read-failed` says the data was set aside, which is not). Move the boot/hydrate decision out of main.tsx into a testable module if
+  needed. Test first, both review scenarios: (A) a closed connection makes `getAll` throw; (B) one store's `getAll` rejects while writes
+  work and the journal holds an unsaved completion. In both, after further play the stored records and the journal are unchanged, and the
+  next healthy boot restores level 5 and (B) the journaled completion. Player mode and test mode, including `reset()` after such a boot —
+  files: src/main.tsx (+ a new module under src/app/ or src/platform/storage/), src/platform/storage/repository.ts if needed, their tests,
+  specs/000-project-setup/data-model.md ("Notices", "Write journal") — AC: AC-10, AC-9 — check: the new tests FAIL before and PASS after;
+  `npm run check` green; full e2e green
+- [ ] T-910 Fix (final code review of 0f7cfdb, issue 2 = O-8; AC-10): a failed boot replay of the write journal only logs. Pass `notify`
+  into `replayJournal` and send `write-failed` from its catch, without awaiting it (`restore` ends before the provider mounts, so awaiting
+  would deadlock the boot). Correct the comment that says the failure was already reported. Test first: unit test — journal with one put,
+  the replay write fails → exactly one `write-failed` notice, `restore` resolves, the put stays kept and journaled; e2e — after a reload
+  with saving still failing the notice is visible and dismissible, and is not shown again for the same problem in that session — files:
+  src/platform/storage/repository.ts, its test, e2e/storage-failure.spec.ts, data-model.md ("Notices") — AC: AC-10 — check: the new tests
+  FAIL before and PASS after; `npm run check` green; full e2e green
+- [ ] T-911 Fix (final UX review of 0f7cfdb, blocking; AC-13, AC-12, WCAG 2.2 AA 1.4.4 and 2.4.7): with a storage notice showing at 200%
+  text on a phone the game frame's middle shrinks to 0 px (390×844) or 10 px (844×390, where «До станції» is also off-screen), hiding the
+  task, the pain/fatigue reminder and the focused button. Keep the frame usable with any notice kind showing: the middle keeps room for at
+  least one control plus a line of text, the focused control is fully visible, every service control is inside the viewport, and the
+  notice's text and dismiss button are reachable. No change to notice wording, to the pinned frame metrics or to the look at 100% text.
+  Test first: e2e states notice × (active, pause + reminder, completed) at 390×844 and 844×390, 100% and 200% text, asserting the above
+  plus no overlap and no horizontal scroll; include the longest notice text — files: src/view/components/NoticeBanner.module.css (and
+  .tsx if needed), src/view/styles/global.css, src/view/frame/GameFrame.module.css, e2e/fixtures.ts, e2e/layout.spec.ts — AC: AC-13,
+  AC-12, AC-10, AC-5 — check: the new tests FAIL before and PASS after; full e2e green

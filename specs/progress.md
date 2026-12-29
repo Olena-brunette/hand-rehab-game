@@ -139,3 +139,7 @@ Done: Verifier PASS (16 PASS, AC-12 MANUAL); clinical-safety PASS_WITH_NOTES; T-
 Check (Lead): reviewer's storage script rerun → level 5 overwritten by 1, no notice on failed replay; own Playwright measurement at 200% → middle 0 px with the notice vs 236 px without (390×844), 10 vs 98 px and «До станції» at x 841–929 of 844 (844×390).
 Next: owner decides on one more round (R1–R3). The code-review FAIL was held back until the UX review finished, so both sets of findings are on the same SHA.
 Open questions: non-blocking notes, for the owner to include or defer: focus skips the reminder when a dialog closes after the page was hidden; sticky message can hide a focused field control (matters from 001); shared journal key for two tabs (O-11); queued writes not journaled (O-10); record the "no reminder after reload" decision in docs/knowledge/decisions.md and the contract.
+
+## 2026-12-29 — 000-project-setup — owner decision after the second final reviews
+Done: owner chose one more round that fixes only the three blocking defects: R1 → T-909, R2 → T-910, R3 → T-911. All other notes of the 2026-12-29 reviews are deferred to later features.
+Next: owner runs `! node .claude/factory/run.mjs resume 000-project-setup`; then T-909 → T-910 → T-911 → candidate → Judge → Verifier → reviewers.
