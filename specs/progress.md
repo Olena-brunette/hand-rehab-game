@@ -188,3 +188,9 @@ Open questions: limits at 200% recorded in contracts/game-module.md: portrait un
 Done: the 0f7cfdb blocker (frame + notice at 200%) confirmed fixed live in Chrome; 585 screen/size/text/notice combinations swept. New finding: room, and tightly history/settings, with a notice at 150–200% text leave less than one line for the message (AC-13) → T-914, added by the Lead because the final review would fail on it.
 Next: T-913 → T-914 → candidate → Judge → Verifier → reviewers.
 Open questions (deferred): an arriving notice moves controls the player may be reaching for; weak scroll cue for a cut-off notice in landscape; 4 px gap between the middle's control and the footer at 390×664 / 200%; keyboard scrolling of room/history in real Safari to check by hand.
+
+## 2026-12-30 — 000-project-setup — T-913 unusable write-journal data is kept and reported (attempt 3, SHA 5a5b59d)
+Done: 19 unit tests red → green, 1 e2e (reload); journal-recovery.ts sorts the journal at boot, unusable data goes to quarantine before it leaves the journal, notice read-failed.
+Check (implementer's report): npm run check → 350 passed; storage-failure.spec → 54 passed; npm run build → exit 0; npm run e2e → 967 passed, 23 skipped (13.2 min).
+Next: T-914 (other screens with a notice at large text) → candidate; advisory code review of T-913 alongside.
+Open questions: none for the owner; residual risks are in the implementer's report and data-model.md.
