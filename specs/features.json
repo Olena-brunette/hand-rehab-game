@@ -3,7 +3,7 @@
     {
       "id": "000-project-setup",
       "title": "Project skeleton: app shell, test mode, checks",
-      "status": "in_progress",
+      "status": "blocked",
       "priority": 0,
       "dependsOn": [],
       "acceptance": [
