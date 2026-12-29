@@ -149,3 +149,9 @@ Done: e2e reproduces the overwrite (12 red → green, 6 reset guards); boot deci
 Check (implementer's report): npm run check → 329 passed; storage-failure.spec → 45 passed; npm run build → ok; npm run e2e → 922 passed, 23 skipped (11.5 min).
 Next: T-910 (notice when the boot replay fails) → T-911 (notice at 200% text on phones) → candidate.
 Open questions: none.
+
+## 2026-12-29 — 000-project-setup — T-910 notice when the boot replay cannot save (attempt 3, SHA 3de8c0e)
+Done: 2 unit and 2 e2e tests red → green; replayJournal sends write-failed (not awaited) when its write fails.
+Check (implementer's report): npm run check → 332 passed; storage-failure.spec → 51 passed; npm run build → exit 0; npm run e2e → 928 passed, 23 skipped (11.7 min).
+Next: T-911 (frame with a storage notice at 200% text on phones) → candidate → Judge → Verifier → reviewers.
+Open questions: write-failed and read-failed can show together; included in the T-911 tests.
