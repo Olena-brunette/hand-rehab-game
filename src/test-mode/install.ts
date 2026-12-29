@@ -13,6 +13,7 @@ import type { SimInputSource } from '../platform/input/input-source';
 import { createSimInputSource } from '../platform/input/sim-source';
 import { log } from '../platform/log';
 import type { RestoreModules } from '../domain/validation';
+import { createMemoryStore } from '../platform/storage/memory-store';
 import { openRecordStore, type OpenedStore, type RecordStore } from '../platform/storage/repository';
 import { toFrameModule } from '../view/frame/GameFrame';
 import { dbNameFor } from './mode';
@@ -25,6 +26,8 @@ export interface TestModeOptions {
 
 export interface TestMode {
   readonly store: RecordStore;
+  /** An empty memory store for a mount whose saved data cannot be read (T-909); `simulateStorageFailure` works on it too. */
+  readonly createFallbackStore: () => RecordStore;
   /** The notice from the latest open of the sim database (memory fallback), if any. */
   readonly notice: OpenedStore['notice'];
   readonly modules: Modules;
@@ -63,6 +66,7 @@ function deleteDb(factory: IDBFactory, name: string): Promise<void> {
 /** A store that forwards to a replaceable backend, so `reset()` can drop the sim database without changing the store object. */
 async function createResettableStore(): Promise<{
   store: RecordStore;
+  createFallbackStore: () => RecordStore;
   notice: () => OpenedStore['notice'];
   clear: () => Promise<void>;
   setFailWrites: (on: boolean) => void;
@@ -71,16 +75,21 @@ async function createResettableStore(): Promise<{
   const name = dbNameFor('sim');
   let inner = await openRecordStore(name, idbFactory());
   let failWrites = false;
+  const switchable = (target: () => RecordStore): RecordStore => ({
+    get kind() {
+      return target().kind;
+    },
+    write: (puts) =>
+      failWrites
+        ? Promise.reject(new Error('simulated storage failure: transaction aborted'))
+        : target().write(puts),
+    getAll: (store) => target().getAll(store),
+  });
   return {
-    store: {
-      get kind() {
-        return inner.store.kind;
-      },
-      write: (puts) =>
-        failWrites
-          ? Promise.reject(new Error('simulated storage failure: transaction aborted'))
-          : inner.store.write(puts),
-      getAll: (store) => inner.store.getAll(store),
+    store: switchable(() => inner.store),
+    createFallbackStore: () => {
+      const memory = createMemoryStore();
+      return switchable(() => memory);
     },
     notice: () => inner.notice,
     setFailWrites: (on) => {
@@ -99,7 +108,8 @@ async function createResettableStore(): Promise<{
 }
 
 export async function installTestMode({ remount }: TestModeOptions): Promise<TestMode> {
-  const { store, notice, clear, setFailWrites, closeConnection } = await createResettableStore();
+  const { store, createFallbackStore, notice, clear, setFailWrites, closeConnection } =
+    await createResettableStore();
   const source = createSimInputSource();
   const modules: Modules = { check: lifecycleStep(checkModule) };
   const frameModules: FrameModules = { check: toFrameModule(checkModule) };
@@ -139,6 +149,7 @@ export async function installTestMode({ remount }: TestModeOptions): Promise<Tes
   log('test: sim mode');
   return {
     store,
+    createFallbackStore,
     get notice() {
       return notice();
     },

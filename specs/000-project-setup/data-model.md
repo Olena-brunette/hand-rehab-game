@@ -133,7 +133,7 @@ is in state; with a failing quarantine tx the original is still byte-for-byte pr
 ## Notices (`NoticeKind`)
 | Kind | Trigger | Data effect |
 |---|---|---|
-| `storage-unavailable` | `indexedDB.open` throws/errors (private mode, blocked) | app runs on memory store for the session |
+| `storage-unavailable` | `indexedDB.open` throws/errors (private mode, blocked), or the database opens but the boot read (`restore`) fails | app runs on memory store for the session; after a failed read it starts from defaults and writes nothing to the unread database or its journal, and the next boot tries them again (T-909) |
 | `write-failed` | a transaction aborts/errors (incl. `QuotaExceededError`) | in-memory state kept; the failed puts are kept (and mirrored in the write journal) and retried with the next write, on page hide and at the next boot; nothing deleted |
 | `read-failed` | a record fails validation / unknown module | defaults for that key; original kept until the quarantine copy has committed and this notice is shown (safe recovery order) |
 | `unsupported-version` | IDB `VersionError` or record `v > 1` | DB not written (memory store) / record quarantined |
@@ -153,6 +153,8 @@ database), as `{ v: 1, puts: [{ store, value }, …] }`, oldest first, at most o
   invalid ones and those on a suspended (quarantined) key are ignored and logged, never applied, and never delete stored data. The rest
   are written in their original order in one transaction; only after it commits is the journal removed. If it fails, they stay kept and
   journaled (counted in `storageHealth.pendingWrites`) and go with the next write. The restored state includes them.
+- If the saved records cannot be read at boot, the session runs on a memory store without a journal: the journal is neither replayed
+  nor changed, so the next healthy boot still finds it (T-909).
 - Used only on the IndexedDB backend. No `localStorage`, or one that throws (private mode, quota): behaviour is as without the journal,
   with no new notice; a journal update that cannot be stored removes the older journal, so a stale put is never replayed. No timers.
 - Test-mode `reset()` clears the sim journal together with the sim database.
@@ -176,3 +178,4 @@ A unit test opens a v1 database, re-opens it with the same code (no-op upgrade),
   is shown; unsupported versions never overwritten); restore rule uses contract names and the disabled-movement check; continue target
   excludes left `ready`/`completed` tasks; session `nav` state for ADR 0009.
 - 2026-12-27 — v3 (T-905, verification a3 D-3, owner decision): write journal in `localStorage` for kept puts; write-failed row updated.
+- 2026-12-29 — v4 (T-909, final code review of 0f7cfdb, issue 1): a failed boot read leaves the unread database and its journal untouched.

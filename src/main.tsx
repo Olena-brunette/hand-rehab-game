@@ -4,13 +4,15 @@
 // Write journal (T-905, data-model.md "Write journal"): each mode's database has its own `localStorage` journal of kept puts; it is
 // used only on IndexedDB (a memory store does not outlive the page, and replaying into it would lose the journal). A test-mode
 // `reset()` clears the sim journal with the sim database, and a repository of an earlier mount no longer writes to it.
+// Saved data that cannot be read is left alone: that mount runs on a memory store without a journal (T-909, app/boot-session.ts).
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import './view/styles/global.css';
 import { App } from './app/App';
-import { AppProvider, createNoticePort, type NoticePort } from './app/AppProvider';
-import { appReducer, initialAppState, type AppState, type Modules } from './domain/app-state';
+import { AppProvider, createNoticePort } from './app/AppProvider';
+import { startSession } from './app/boot-session';
+import type { Modules } from './domain/app-state';
 import type { RestoreModules } from './domain/validation';
 import { t } from './i18n/t';
 import { log, warn } from './platform/log';
@@ -22,12 +24,8 @@ import {
   journalKey,
   type WriteJournal,
 } from './platform/storage/journal';
-import {
-  createRepository,
-  openRecordStore,
-  type OpenedStore,
-  type Repository,
-} from './platform/storage/repository';
+import { createMemoryStore } from './platform/storage/memory-store';
+import { openRecordStore, type OpenedStore } from './platform/storage/repository';
 import { dbNameFor, detectMode } from './test-mode/mode';
 
 function idbFactory(): IDBFactory | undefined {
@@ -77,28 +75,6 @@ async function boot(): Promise<void> {
   // One controller for the page: it survives test-mode remounts, so the base entry stays the station (ADR 0009).
   const nav = createNavHistory({ history: window.history, target: window });
 
-  /** Restores the saved records into the state after `HYDRATE`; an unreadable store starts empty with a notice. */
-  async function hydrate(repository: Repository, notices: NoticePort): Promise<AppState> {
-    const base = initialAppState();
-    try {
-      // Recovery notices arrive once the quarantine has committed; the port holds them until the provider connects.
-      const restored = await repository.restore({
-        modules: restoreModules,
-        newSeed,
-        notify: (kind) => notices.notify(kind),
-      });
-      return appReducer(
-        base,
-        { type: 'HYDRATE', games: restored.games, history: restored.history, app: restored.app ?? base.app },
-        modules,
-      );
-    } catch (error) {
-      warn(`boot: saved data could not be read: ${error instanceof Error ? error.message : String(error)}`);
-      void notices.notify('read-failed');
-      return appReducer(base, { type: 'HYDRATE', games: {}, history: [], app: base.app }, modules);
-    }
-  }
-
   /** One session: a fresh repository on the store, restored state, a new provider (test-mode `reset()` remounts). */
   async function mount(): Promise<void> {
     if (store === undefined) return;
@@ -113,15 +89,17 @@ async function boot(): Promise<void> {
             },
           }
         : undefined;
-    const repository = createRepository(store, {
-      onError: () => {
-        void notices.notify('write-failed');
-      },
-      ...(mountJournal === undefined ? {} : { journal: mountJournal }),
-    });
     const openNotice = testMode === null ? (opened?.notice ?? null) : testMode.notice;
     if (openNotice !== null) void notices.notify(openNotice);
-    const initialState = await hydrate(repository, notices);
+    const { repository, initialState } = await startSession({
+      store,
+      journal: mountJournal,
+      fallbackStore: testMode?.createFallbackStore ?? createMemoryStore,
+      modules,
+      restoreModules,
+      newSeed,
+      notify: (kind) => notices.notify(kind),
+    });
     if (mountGeneration !== generation) return;
     root.render(
       <StrictMode>

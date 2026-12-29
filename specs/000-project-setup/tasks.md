@@ -456,7 +456,7 @@ run and the Judge suite.
   «останній поступ» → «останні зміни»; add a calm line «Відпочинь скільки потрібно.» under the «Пауза» heading on the pause screen (new
   dictionary key). Update every test that pins these strings — files: src/i18n/uk.ts, src/view/frame/PauseScreen.tsx, e2e specs that pin
   the texts (a11y, reset, storage-failure, frame) — AC: AC-1, AC-8, AC-10, AC-16 — check: `npm run check` green; full e2e green
-- [ ] T-909 Fix (final code review of 0f7cfdb, issue 1; AC-10, AC-9): when the boot read fails (`load()` in `restore` rejects), `hydrate` in
+- [x] T-909 Fix (final code review of 0f7cfdb, issue 1; AC-10, AC-9): when the boot read fails (`load()` in `restore` rejects), `hydrate` in
   main.tsx starts with empty state but keeps writing to the same database and journal, so default records overwrite saved data that was
   never read, and the unread journal is replaced. For the rest of that session write nothing to that database or its journal: run the
   session on a memory store without a journal (as the `VersionError` path does) and show `storage-unavailable` (its text is true here;

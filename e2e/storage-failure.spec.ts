@@ -27,6 +27,8 @@ const TO_STATION = 'До станції';
 const BACK = 'Назад';
 const RESUME = 'Продовжити';
 const NEXT_LEVEL = 'Наступний рівень';
+const SETTINGS = 'Налаштування';
+const REDUCED_MOTION = 'Зменшити анімацію';
 
 const NOTICE_ICON = 'Увага';
 const NOTICE_DISMISS = 'Закрити повідомлення';
@@ -657,4 +659,381 @@ test.describe('storage failure notices and safe recovery', () => {
 
     expect(await dumpDb(page, PLAYER_DB), 'AC-10: reset() leaves the player DB as it was').toEqual(before);
   });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-909 (final code review of 0f7cfdb, issue 1): the saved data cannot be read at boot. Nothing that was not read may be overwritten,
+// neither in the database nor in the write journal, and the next healthy boot finds it all again (AC-10, AC-9).
+
+/**
+ * How the boot read fails. `closed-connection` (scenario A): the database opens, but its connection is closed before the first read,
+ * so every read and write of the session throws `InvalidStateError`. `unreadable-store` (scenario B): reading `store` always fails,
+ * every other read and all writes work.
+ */
+type ReadFault =
+  { kind: 'closed-connection'; db: string } | { kind: 'unreadable-store'; db: string; store: string };
+
+const FAULT_KEY = 'e2e:read-fault';
+const FAULT_HITS_KEY = 'e2e:read-fault-hits';
+
+/**
+ * Installs the fault (off until `armReadFault`). Only the app's page has it: init scripts are per page and the switch is in this tab's
+ * `sessionStorage`, so it survives the reload and the `observerPage` reads the same database without it.
+ */
+async function installReadFault(page: Page): Promise<void> {
+  await page.addInitScript(
+    ([faultKey, hitsKey]) => {
+      const fault = (dbName: string): ReadFault | null => {
+        const text = sessionStorage.getItem(faultKey);
+        const armed = text === null ? null : (JSON.parse(text) as ReadFault);
+        return armed?.db === dbName ? armed : null;
+      };
+      const hit = (): void => {
+        sessionStorage.setItem(hitsKey, String(Number(sessionStorage.getItem(hitsKey) ?? '0') + 1));
+      };
+
+      const open = Object.getOwnPropertyDescriptor(IDBFactory.prototype, 'open')?.value as IDBFactory['open'];
+      IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+        const request = version === undefined ? open.call(this, name) : open.call(this, name, version);
+        if (fault(name)?.kind === 'closed-connection')
+          // Registered before the app's own handler, so the app always receives an already closed connection.
+          request.addEventListener('success', () => {
+            hit();
+            request.result.close();
+          });
+        return request;
+      };
+
+      const getAll = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, 'getAll')
+        ?.value as IDBObjectStore['getAll'];
+      IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args) {
+        const armed = fault(this.transaction.db.name);
+        if (armed?.kind === 'unreadable-store' && armed.store === this.name) {
+          hit();
+          throw new DOMException('read failure injected by the e2e test', 'UnknownError');
+        }
+        return getAll.apply(this, args);
+      };
+    },
+    [FAULT_KEY, FAULT_HITS_KEY] as const,
+  );
+}
+
+async function armReadFault(page: Page, fault: ReadFault | null): Promise<void> {
+  await page.evaluate(
+    ([key, value]) => {
+      if (value === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, value);
+    },
+    [FAULT_KEY, fault === null ? null : JSON.stringify(fault)] as const,
+  );
+}
+
+/** Guards against a vacuous pass: the boot really ran into the injected failure. */
+async function expectFaultHit(page: Page): Promise<void> {
+  expect(
+    await page.evaluate((key) => Number(sessionStorage.getItem(key) ?? '0'), FAULT_HITS_KEY),
+    'precondition: the injected read failure was hit at boot',
+  ).toBeGreaterThan(0);
+}
+
+/** A blank page of the app's origin without the app or the fault, to read and seed the raw databases. */
+async function observerPage(page: Page): Promise<Page> {
+  const observer = await page.context().newPage();
+  const url = `${DEV_URL}/__e2e-observer`;
+  await observer.route(url, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>e2e observer</title>' }),
+  );
+  await observer.goto(url);
+  await page.bringToFront();
+  return observer;
+}
+
+async function putRecords(observer: Page, name: string, puts: { store: string; value: unknown }[]) {
+  await observer.evaluate(
+    ([dbName, records]) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(dbName);
+        req.onerror = () => {
+          reject(new Error(`[rehab] e2e: cannot open ${dbName}`));
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['games', 'history', 'app'], 'readwrite');
+          for (const { store, value } of records) tx.objectStore(store).put(value);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onabort = () => {
+            db.close();
+            reject(new Error(`[rehab] e2e: cannot write ${dbName}: ${String(tx.error)}`));
+          };
+        };
+      }),
+    [name, puts] as const,
+  );
+}
+
+/** The raw write journal of database `db` (data-model.md "Write journal"), `null` when there is none. */
+async function rawJournal(page: Page, db: string): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), `${db}:write-journal`);
+}
+
+/** Exactly one notice is shown, `storage-unavailable`. Soft, so a wrong notice does not hide what happened to the saved data. */
+async function expectOnlyStorageUnavailable(page: Page, when: string): Promise<void> {
+  const banners = page.getByRole('button', { name: NOTICE_DISMISS, exact: true });
+  await expect.soft(banners, `AC-10: exactly one notice is shown ${when}`).toHaveCount(1);
+  for (const kind of Object.keys(NOTICE_TEXT) as NoticeKind[])
+    await expect
+      .soft(page.getByText(NOTICE_TEXT[kind]), `AC-10: the ${kind} notice ${when}`)
+      .toHaveCount(kind === 'storage-unavailable' ? 1 : 0);
+}
+
+const PLATA_LEVEL = 5;
+const SAVED_PLATA = [
+  {
+    store: 'games',
+    value: {
+      v: 1,
+      gameId: 'plata',
+      level: PLATA_LEVEL,
+      seed: 11,
+      generatorVersion: 1,
+      activeTask: null,
+      settings: {},
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  },
+  {
+    store: 'history',
+    value: {
+      v: 1,
+      id: 'e2e-level-4',
+      gameId: 'plata',
+      moduleId: 'check',
+      level: PLATA_LEVEL - 1,
+      seed: 10,
+      generatorVersion: 1,
+      completedAt: '2026-01-01T00:00:00.000Z',
+      outcome: 'completed',
+    },
+  },
+];
+
+/** Плата saved at level 5 with one completed task in history, restored by the app. */
+async function savedLevelFive(page: Page): Promise<Page> {
+  await installReadFault(page);
+  await openFreshStation(page);
+  await whenIdle(page);
+  const observer = await observerPage(page);
+  await putRecords(observer, SIM_DB, SAVED_PLATA);
+  await reload(page);
+  const plata = (await state(page)).games.plata;
+  expect(plata.level, 'precondition: Плата is restored at level 5').toBe(PLATA_LEVEL);
+  expect(plata.historyCount, 'precondition: one completed task').toBe(1);
+  return observer;
+}
+
+/** The level-5 task is completed while saving fails, so the completion is only in the write journal. */
+async function completeWithoutSaving(page: Page): Promise<void> {
+  await openTask(page, 'plata');
+  await startTask(page);
+  await whenIdle(page);
+  await simulateStorageFailure(page, 'write');
+  await page.evaluate(() => {
+    window.__rehabTest?.completeTask();
+  });
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+  await whenIdle(page);
+  expect(await rawJournal(page, SIM_DB), 'precondition: the completion is journaled').toContain('"history"');
+}
+
+/** The same game is played on after the failed read: a task from start to completion, then the next level. */
+async function playPlata(page: Page): Promise<void> {
+  await openTask(page, 'plata');
+  await startTask(page);
+  await page.evaluate(() => {
+    window.__rehabTest?.completeTask();
+  });
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+  await button(page, NEXT_LEVEL).click();
+  await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('ready');
+  await toStation(page);
+  await whenIdle(page);
+}
+
+test.describe('saved data that cannot be read at boot is never overwritten (T-909)', () => {
+  const scenarios: { name: string; fault: ReadFault; journaledCompletion: boolean }[] = [
+    {
+      name: 'A: the connection is closed before the first read',
+      fault: { kind: 'closed-connection', db: SIM_DB },
+      journaledCompletion: false,
+    },
+    {
+      name: 'B: one store cannot be read, writes work and the journal holds an unsaved completion',
+      fault: { kind: 'unreadable-store', db: SIM_DB, store: 'games' },
+      journaledCompletion: true,
+    },
+  ];
+
+  for (const { name, fault, journaledCompletion } of scenarios) {
+    test(`AC-10, AC-9: ${name}; play goes on, saved data and journal stay, the next boot restores them`, async ({
+      page,
+    }) => {
+      const observer = await savedLevelFive(page);
+      if (journaledCompletion) await completeWithoutSaving(page);
+      const before = await state(page);
+      const dbBefore = await dumpDb(observer, SIM_DB);
+      const journalBefore = await rawJournal(page, SIM_DB);
+
+      await armReadFault(page, fault);
+      await reload(page);
+      await expectFaultHit(page);
+      await expectOnlyStorageUnavailable(page, 'after the failed read');
+
+      await playPlata(page);
+      await expectAppUsable(page, 'pult');
+      await expectOnlyStorageUnavailable(page, 'after further play');
+      expect
+        .soft(await dumpDb(observer, SIM_DB), 'AC-10: the stored records are unchanged after further play')
+        .toEqual(dbBefore);
+      expect
+        .soft(await rawJournal(page, SIM_DB), 'AC-10: the write journal is unchanged after further play')
+        .toBe(journalBefore);
+
+      await armReadFault(page, null);
+      await reload(page);
+      const after = await state(page);
+      expect.soft(after.games.plata.level, 'AC-9: the next healthy boot restores level 5').toBe(PLATA_LEVEL);
+      expect
+        .soft(
+          after.games.plata.historyCount,
+          journaledCompletion
+            ? 'AC-9, AC-10: the saved and the journaled completion are restored'
+            : 'AC-9: the saved completion is restored',
+        )
+        .toBe(journaledCompletion ? 2 : 1);
+      expect.soft(after.repair, 'AC-9: the same repair progress as before').toEqual(before.repair);
+      expect.soft(after.notices.visible, 'AC-10: no notice after a healthy boot').toEqual([]);
+      expect.soft(after.storage.backend, 'AC-9: saving works again').toBe('indexeddb');
+    });
+
+    test(`AC-10, AC-14: reset() after such a boot starts a clean saved session again (${name.slice(0, 1)})`, async ({
+      page,
+    }) => {
+      const observer = await savedLevelFive(page);
+      if (journaledCompletion) await completeWithoutSaving(page);
+      await armReadFault(page, fault);
+      await reload(page);
+      await expectFaultHit(page);
+      await playPlata(page);
+
+      // The failure was temporary: `reset()` deletes the sim data and opens the database again.
+      await armReadFault(page, null);
+      await resetSim(page);
+      await whenIdle(page);
+      const fresh = await state(page);
+      expect(fresh.screen.name, 'AC-14: reset() shows the station').toBe('station');
+      expect(fresh.games.plata.level, 'AC-14: reset() clears the levels').toBe(1);
+      expect(fresh.games.plata.historyCount, 'AC-14: reset() clears the history').toBe(0);
+      expect(fresh.storage.backend, 'AC-14: the session after reset() saves to the sim database').toBe(
+        'indexeddb',
+      );
+      expect(fresh.notices.visible, 'AC-14: reset() clears the notice').toEqual([]);
+      expect((await dumpDb(observer, SIM_DB)).stores.games?.keys, 'AC-14: the sim database is empty').toEqual(
+        [],
+      );
+      expect(await rawJournal(page, SIM_DB), 'AC-14: the sim journal is empty').toBeNull();
+
+      // Saving works again: the new progress survives a reload and nothing of the old data comes back.
+      await playPlata(page);
+      await reload(page);
+      const after = await state(page);
+      expect(after.games.plata.level, 'AC-9: progress made after reset() is saved').toBe(2);
+      expect(after.games.plata.historyCount, 'AC-9: only the completion made after reset()').toBe(1);
+    });
+  }
+
+  // Player mode has no game modules in 000, so its saved data is the settings record (reduced-motion choice).
+  const appRecord = (reducedMotionOverride: boolean) => ({
+    v: 1,
+    key: 'app',
+    reducedMotionOverride,
+    lastActiveGameId: 'pult',
+  });
+  const playerScenarios: { name: string; fault: ReadFault; stored: boolean; journaled: boolean | null }[] = [
+    {
+      name: 'A: the connection is closed before the first read',
+      fault: { kind: 'closed-connection', db: PLAYER_DB },
+      stored: true,
+      journaled: null,
+    },
+    {
+      name: 'B: the settings cannot be read, writes work and the journal holds an unsaved choice',
+      fault: { kind: 'unreadable-store', db: PLAYER_DB, store: 'app' },
+      stored: false,
+      journaled: true,
+    },
+  ];
+
+  for (const { name, fault, stored, journaled } of playerScenarios) {
+    test(`AC-10, AC-9: player mode, ${name}; the saved choice is not overwritten and comes back`, async ({
+      page,
+    }) => {
+      const main = page.locator('main');
+      const option = main
+        .getByRole('switch', { name: REDUCED_MOTION, exact: true })
+        .or(main.getByRole('checkbox', { name: REDUCED_MOTION, exact: true }));
+      const openSettings = () => main.getByRole('button', { name: SETTINGS, exact: true }).click();
+
+      await installReadFault(page);
+      await page.goto(DEV_URL + '/');
+      await expect(main.getByRole('button', { name: SETTINGS, exact: true })).toBeVisible();
+      const observer = await observerPage(page);
+      await putRecords(observer, PLAYER_DB, [{ store: 'app', value: appRecord(stored) }]);
+      if (journaled !== null)
+        await page.evaluate(
+          ([key, text]) => {
+            localStorage.setItem(key, text);
+          },
+          [
+            `${PLAYER_DB}:write-journal`,
+            JSON.stringify({ v: 1, puts: [{ store: 'app', value: appRecord(journaled) }] }),
+          ] as const,
+        );
+      const dbBefore = await dumpDb(observer, PLAYER_DB);
+      const journalBefore = await rawJournal(page, PLAYER_DB);
+
+      await armReadFault(page, fault);
+      await page.reload();
+      await openSettings();
+      await expectFaultHit(page);
+      await expectOnlyStorageUnavailable(page, 'after the failed read');
+
+      // The option works in the session: on, then off again (the opposite of the saved choice).
+      await expect(option, 'the unread choice is not known: the device default').not.toBeChecked();
+      await option.click();
+      await expect(option, 'AC-10: the app stays usable').toBeChecked();
+      await option.click();
+      await expect(option, 'AC-10: the app stays usable').not.toBeChecked();
+      await button(page, BACK).click();
+      await expect(main.getByRole('button', { name: SETTINGS, exact: true })).toBeVisible();
+      await expectOnlyStorageUnavailable(page, 'after a change of settings');
+      expect
+        .soft(await dumpDb(observer, PLAYER_DB), 'AC-10: the stored records are unchanged')
+        .toEqual(dbBefore);
+      expect
+        .soft(await rawJournal(page, PLAYER_DB), 'AC-10: the write journal is unchanged')
+        .toBe(journalBefore);
+
+      await armReadFault(page, null);
+      await page.reload();
+      await openSettings();
+      await expect.soft(option, 'AC-9: the next healthy boot restores the saved choice').toBeChecked();
+      await expect
+        .soft(page.getByRole('button', { name: NOTICE_DISMISS, exact: true }), 'AC-10: no notice any more')
+        .toHaveCount(0);
+    });
+  }
 });
