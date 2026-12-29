@@ -155,3 +155,9 @@ Done: 2 unit and 2 e2e tests red → green; replayJournal sends write-failed (no
 Check (implementer's report): npm run check → 332 passed; storage-failure.spec → 51 passed; npm run build → exit 0; npm run e2e → 928 passed, 23 skipped (11.7 min).
 Next: T-911 (frame with a storage notice at 200% text on phones) → candidate → Judge → Verifier → reviewers.
 Open questions: write-failed and read-failed can show together; included in the T-911 tests.
+
+## 2026-12-29 — 000-project-setup — T-911 frame usable with storage notices at 200% text (attempt 3, SHA ac72b6a)
+Done: 18 layout tests red → green; notices share one scrolling area; in the short 200% layout notices and controls form the start column and the middle the end column.
+Check (implementer's report): npm run check → 332 passed; npm run build → exit 0; npm run e2e → 946 passed, 23 skipped (12.4 min). After the full e2e only a CSS comment and the tick changed; T-911 tests, check and build were rerun. Lead looked at 4 of the screenshots: controls, progress and the focused button are visible.
+Next: candidate → Judge → Verifier (Chrome) → reviewers.
+Open questions for the reviewers: two notices at 200% on phones smaller than the AC-12 sizes (667×375, 360×640) push footer controls off-screen; at 200% portrait the reminder text is scrolled above «Зрозуміло» on arrival (deferred note); CSS subgrid needs iOS 16+ / Chrome 117+ (no browser floor in the documents); at 844×390 / 100% a future game with two service controls will not fit while a notice shows.
