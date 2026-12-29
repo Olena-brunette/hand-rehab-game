@@ -156,6 +156,22 @@ describe('startSession', () => {
     expect(notices).toEqual(['storage-unavailable']);
   });
 
+  test('AC-10: a journal replay that fails to save shows write-failed; the session stays on its store with the journaled data (T-910)', async () => {
+    const { store, inner } = await savedStore();
+    const { journal } = savedJournal();
+    const journaled = journal.read();
+    const failing: RecordStore = { ...store, write: () => Promise.reject(new Error('write failed')) };
+    const fallbackStore = vi.fn(createMemoryStore);
+    const { session, notices } = start(failing, journal, fallbackStore);
+    const { repository, initialState } = await session;
+    expect(repository.backend).toBe('indexeddb');
+    expect(fallbackStore).not.toHaveBeenCalled();
+    expect(initialState.history.map((entry) => entry.id).sort()).toEqual(['t-4', 't-5']);
+    expect(journal.read(), 'the unsaved completion stays journaled').toEqual(journaled);
+    expect(await inner.getAll('history'), 'the saved data is unchanged').toEqual([history('t-4', 4)]);
+    expect(notices).toEqual(['write-failed']);
+  });
+
   test('AC-9: a healthy restore keeps the store and the journal', async () => {
     const { store, inner } = await savedStore();
     const { journal, save } = savedJournal();

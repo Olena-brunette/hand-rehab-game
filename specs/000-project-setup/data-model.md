@@ -134,7 +134,7 @@ is in state; with a failing quarantine tx the original is still byte-for-byte pr
 | Kind | Trigger | Data effect |
 |---|---|---|
 | `storage-unavailable` | `indexedDB.open` throws/errors (private mode, blocked), or the database opens but the boot read (`restore`) fails | app runs on memory store for the session; after a failed read it starts from defaults and writes nothing to the unread database or its journal, and the next boot tries them again (T-909) |
-| `write-failed` | a transaction aborts/errors (incl. `QuotaExceededError`) | in-memory state kept; the failed puts are kept (and mirrored in the write journal) and retried with the next write, on page hide and at the next boot; nothing deleted |
+| `write-failed` | a transaction aborts/errors (incl. `QuotaExceededError`) | in-memory state kept; the failed puts are kept (and mirrored in the write journal) and retried with the next write, on page hide and at the next boot; nothing deleted. A failed boot replay of the write journal is such a failure and shows this notice in the new session (T-910); a failed retry of puts already reported in the session adds none |
 | `read-failed` | a record fails validation / unknown module | defaults for that key; original kept until the quarantine copy has committed and this notice is shown (safe recovery order) |
 | `unsupported-version` | IDB `VersionError` or record `v > 1` | DB not written (memory store) / record quarantined |
 

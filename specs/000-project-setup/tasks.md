@@ -467,7 +467,7 @@ run and the Judge suite.
   files: src/main.tsx (+ a new module under src/app/ or src/platform/storage/), src/platform/storage/repository.ts if needed, their tests,
   specs/000-project-setup/data-model.md ("Notices", "Write journal") — AC: AC-10, AC-9 — check: the new tests FAIL before and PASS after;
   `npm run check` green; full e2e green
-- [ ] T-910 Fix (final code review of 0f7cfdb, issue 2 = O-8; AC-10): a failed boot replay of the write journal only logs. Pass `notify`
+- [x] T-910 Fix (final code review of 0f7cfdb, issue 2 = O-8; AC-10): a failed boot replay of the write journal only logs. Pass `notify`
   into `replayJournal` and send `write-failed` from its catch, without awaiting it (`restore` ends before the provider mounts, so awaiting
   would deadlock the boot). Correct the comment that says the failure was already reported. Test first: unit test — journal with one put,
   the replay write fails → exactly one `write-failed` notice, `restore` resolves, the put stays kept and journaled; e2e — after a reload

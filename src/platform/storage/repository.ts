@@ -8,14 +8,14 @@
 // is still tried on its own, so a kept put can never block later saves. Puts to suspended keys are never kept or replayed. A value
 // that can never be stored (`DataCloneError`, `DataError`) is reported and not kept. `pendingWrites` = queued ops + kept puts.
 // `replayKept` (T-904) queues a replay of the kept puts with no new op, for when no later write may come (the page is hidden);
-// it runs after the writes already queued and does nothing when nothing is kept. A failing replay keeps the puts, unreported.
+// it runs after the writes already queued and does nothing when nothing is kept. If it fails the puts stay kept, with no new report (see `replay`).
 // Write journal (T-905, D-3; write-ahead since T-906): with a `journal`, synchronously before each store write of an op or a replay the
 // journal is set to the puts of that write plus the kept puts not in it; after the commit, or a failure, it goes back to the kept puts.
 // So it never holds an older value of a key than a write that may have committed, even if the page dies before it hears of the
 // commit, and it survives a real reload. At boot `restore` validates the journal puts with the same validators as stored records,
 // drops invalid ones and those of suspended keys (logged), writes the rest in their original order in one transaction and clears the
 // journal only after that write has committed; the restored state includes them. If that write fails they stay kept (and journaled)
-// for the next write.
+// for the next write, and `restore` sends `write-failed` (T-910): the page that wrote the journal may never have seen a failure.
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -211,7 +211,7 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     }
   }
 
-  /** Writes the kept puts that are still allowed; on failure they stay kept (already reported when they first failed). */
+  /** Writes the kept puts that are still allowed; on failure they stay kept, silently: this session has already reported them (`onError` or `replayJournal`). */
   async function replay(): Promise<void> {
     const kept = allowedOf(retry);
     if (kept.length === 0) return;
@@ -241,10 +241,11 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
 
   /**
    * Boot replay of the journal (T-905): the valid puts not on a suspended key, in their original order (the last put of a key wins),
-   * written in one transaction through the queue. The journal is cleared after the commit; on failure the puts stay kept and journaled.
+   * written in one transaction through the queue. The journal is cleared after the commit; on failure the puts stay kept and journaled
+   * and `write-failed` is sent (T-910).
    * Returns the puts to merge into the restored state.
    */
-  async function replayJournal(modules: RestoreModules): Promise<StorePut[]> {
+  async function replayJournal({ modules, notify }: RestoreOptions): Promise<StorePut[]> {
     const journal = options.journal;
     const entries = journal?.read() ?? [];
     if (journal === undefined || entries.length === 0) return [];
@@ -269,6 +270,8 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
       } catch {
         warn(`retry failed: ${String(puts.length)} journaled record(s) kept for the next write`);
         keep(puts);
+        // Not awaited: at boot it settles only once the provider has mounted, which is after `restore`.
+        void notify('write-failed');
       } finally {
         pending -= 1;
       }
@@ -340,7 +343,7 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     for (const value of raw.app) app = setAside('app', value, validateAppRecord(value)) ?? app;
 
     // T-905: the journal puts of the previous page, validated, written before the state is used, then merged into it.
-    for (const put of await replayJournal(options.modules)) {
+    for (const put of await replayJournal(options)) {
       if (put.store === 'games') {
         const record = put.value as GameRecord;
         games[record.gameId] = record;

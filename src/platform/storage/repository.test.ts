@@ -1067,6 +1067,54 @@ describe('write journal (T-905)', () => {
     warn.mockRestore();
   });
 
+  // T-910 (final code review of 0f7cfdb, issue 2): the page that wrote the journal may never have reported the failure.
+  test('AC-10: a failing boot replay sends one write-failed notice without waiting for it; the put stays kept and journaled (T-910)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { journal, state } = memoryJournal([gamePut(2)]);
+    const { store, attempts } = failingWhen(() => true);
+    const onError = vi.fn();
+    const repo = createRepository(store, { journal, onError });
+    const notices: string[] = [];
+    const restoring = repo.restore({
+      ...restoreOptions,
+      // Like the app's notice port at boot: it settles only once the provider has mounted, which is after `restore`.
+      notify: (kind) => {
+        notices.push(kind);
+        return new Promise<void>(() => undefined);
+      },
+    });
+    const restored = await Promise.race([
+      restoring,
+      new Promise<'blocked'>((resolve) => setTimeout(resolve, 500, 'blocked')),
+    ]);
+    if (restored === 'blocked') throw new Error('AC-10: restore waits for the notice, the app never mounts');
+    await restored.recovery;
+    await repo.whenIdle();
+
+    expect(attempts, 'precondition: the replay was tried once and failed').toEqual([
+      { puts: [gamePut(2)], ok: false },
+    ]);
+    expect(restored.games.pult, 'the journaled record is in the restored state').toEqual(record(2));
+    expect(repo.pendingWrites, 'the put stays kept').toBe(1);
+    expect(state.current, 'the put stays journaled').toEqual([gamePut(2)]);
+    expect(onError, 'no op failed, so only the notice reports it').not.toHaveBeenCalled();
+    expect(notices, 'AC-10: exactly one write-failed notice').toEqual(['write-failed']);
+    warn.mockRestore();
+  });
+
+  test('AC-10: a successful boot replay sends no notice (T-910)', async () => {
+    const { journal, state } = memoryJournal([gamePut(2)]);
+    const { store, attempts } = failingWhen(() => false);
+    const repo = createRepository(store, { journal });
+    const notify = vi.fn();
+    const restored = await repo.restore({ ...restoreOptions, notify });
+    await restored.recovery;
+    await repo.whenIdle();
+    expect(attempts).toEqual([{ puts: [gamePut(2)], ok: true }]);
+    expect(state.current).toEqual([]);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   test('AC-10: an empty journal writes nothing at boot', async () => {
     const { journal, state } = memoryJournal();
     const { store, attempts } = failingWhen(() => false);

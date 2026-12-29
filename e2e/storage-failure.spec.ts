@@ -299,7 +299,8 @@ function noticeBanner(page: Page, kind: NoticeKind): Locator {
     .last();
 }
 
-async function expectNoticeShown(page: Page, kind: NoticeKind): Promise<void> {
+/** What the player sees, without the test API (it does not exist in player mode). */
+async function expectNoticeOnPage(page: Page, kind: NoticeKind): Promise<void> {
   await expect(page.getByText(NOTICE_TEXT[kind]), `AC-10: the ${kind} notice text is visible`).toBeVisible();
   const banner = noticeBanner(page, kind);
   await expect(banner, `AC-10: the ${kind} notice has its own dismiss control`).toBeVisible();
@@ -307,6 +308,10 @@ async function expectNoticeShown(page: Page, kind: NoticeKind): Promise<void> {
     banner.getByRole('img', { name: NOTICE_ICON, exact: true }),
     `AC-10: the ${kind} notice has an icon named «${NOTICE_ICON}»`,
   ).toBeVisible();
+}
+
+async function expectNoticeShown(page: Page, kind: NoticeKind): Promise<void> {
+  await expectNoticeOnPage(page, kind);
   await expect
     .poll(async () => (await state(page)).notices.visible, { message: `AC-10: ${kind} is a visible notice` })
     .toContain(kind);
@@ -1036,4 +1041,170 @@ test.describe('saved data that cannot be read at boot is never overwritten (T-90
         .toHaveCount(0);
     });
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-910 (final code review of 0f7cfdb, issue 2): saving still fails after a real reload, so the boot replay of the write journal
+// fails. `simulateStorageFailure` ends with the page, so the failure is injected below the app and outlives the reload.
+
+const WRITE_FAULT_KEY = 'e2e:write-fault';
+const WRITE_FAULT_HITS_KEY = 'e2e:write-fault-hits';
+
+/** While armed, every `put` to the armed database fails as on a full disk. The hit count starts at 0 on every page load. */
+async function installWriteFault(page: Page): Promise<void> {
+  await page.addInitScript(
+    ([faultKey, hitsKey]) => {
+      sessionStorage.setItem(hitsKey, '0');
+      const put = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, 'put')
+        ?.value as IDBObjectStore['put'];
+      IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args) {
+        if (sessionStorage.getItem(faultKey) === this.transaction.db.name) {
+          sessionStorage.setItem(hitsKey, String(Number(sessionStorage.getItem(hitsKey) ?? '0') + 1));
+          throw new DOMException('write failure injected by the e2e test', 'QuotaExceededError');
+        }
+        return put.apply(this, args);
+      };
+    },
+    [WRITE_FAULT_KEY, WRITE_FAULT_HITS_KEY] as const,
+  );
+}
+
+async function armWriteFault(page: Page, db: string | null): Promise<void> {
+  await page.evaluate(
+    ([key, name]) => {
+      if (name === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, name);
+    },
+    [WRITE_FAULT_KEY, db] as const,
+  );
+}
+
+/** Failed puts since this page was loaded. */
+async function writeFaultHits(page: Page): Promise<number> {
+  return page.evaluate((key) => Number(sessionStorage.getItem(key) ?? '0'), WRITE_FAULT_HITS_KEY);
+}
+
+async function expectMoreFailedWrites(page: Page, than: number, when: string): Promise<void> {
+  await expect
+    .poll(() => writeFaultHits(page), { message: `precondition: a write failed ${when}` })
+    .toBeGreaterThan(than);
+}
+
+test.describe('saving still fails when the write journal is replayed at boot (T-910)', () => {
+  test('AC-10: the write-failed notice is shown after the reload, and once dismissed it stays away in that session', async ({
+    page,
+  }) => {
+    await installWriteFault(page);
+    await openFreshStation(page);
+    await openTask(page, 'plata');
+    await startTask(page);
+    await whenIdle(page);
+    await armWriteFault(page, SIM_DB);
+    await page.evaluate(() => {
+      window.__rehabTest?.completeTask();
+    });
+    await expect.poll(async () => (await state(page)).task?.lifecycle ?? null).toBe('completed');
+    await whenIdle(page);
+    expect(await rawJournal(page, SIM_DB), 'precondition: the completion is journaled').toContain(
+      '"history"',
+    );
+
+    await reload(page);
+    await expectMoreFailedWrites(page, 0, 'in the boot replay');
+    const booted = await state(page);
+    expect(booted.games.plata.historyCount, 'AC-10: the journaled completion is in the restored state').toBe(
+      1,
+    );
+    expect(booted.storage.pendingWrites, 'AC-10: it still waits for a retry').toBeGreaterThan(0);
+    expect(await rawJournal(page, SIM_DB), 'AC-10: it is still journaled').toContain('"history"');
+    expect(
+      (await dumpDb(page, SIM_DB)).stores.history?.keys,
+      'precondition: nothing reached the database',
+    ).toEqual([]);
+
+    await expectNoticeShown(page, 'write-failed');
+    await expect(
+      page.getByRole('button', { name: NOTICE_DISMISS, exact: true }),
+      'AC-10: exactly one notice',
+    ).toHaveCount(1);
+    await dismissNotice(page, 'write-failed');
+
+    const hits = await writeFaultHits(page);
+    await openTask(page, 'pult');
+    await startTask(page);
+    await steps(page, 1);
+    await toStation(page);
+    await whenIdle(page);
+    await expectMoreFailedWrites(page, hits, 'after the dismissal');
+    await expectNoticeHidden(page, 'write-failed', 'after another failed save in the same session');
+    await expectAppUsable(page, 'plata');
+
+    // Storage works again: everything is saved and there is nothing to report.
+    await armWriteFault(page, null);
+    await reload(page);
+    await whenIdle(page);
+    const healthy = await state(page);
+    expect(healthy.games.plata.historyCount, 'AC-10: the completion was never lost').toBe(1);
+    expect(healthy.storage.pendingWrites, 'AC-10: nothing is left to retry').toBe(0);
+    expect(healthy.notices.visible, 'AC-10: no notice after a successful replay').toEqual([]);
+    expect(
+      (await dumpDb(page, SIM_DB)).stores.history?.keys,
+      'AC-10: the completion reached the database',
+    ).toHaveLength(1);
+  });
+
+  test('AC-10: player mode: the write-failed notice is shown after the reload, and once dismissed it stays away in that session', async ({
+    page,
+  }) => {
+    const main = page.locator('main');
+    const settings = main.getByRole('button', { name: SETTINGS, exact: true });
+    const option = main
+      .getByRole('switch', { name: REDUCED_MOTION, exact: true })
+      .or(main.getByRole('checkbox', { name: REDUCED_MOTION, exact: true }));
+    const dismiss = page.getByRole('button', { name: NOTICE_DISMISS, exact: true });
+
+    await installWriteFault(page);
+    await page.goto(DEV_URL + '/');
+    await settings.click();
+    await expect(option, 'precondition: the device default').not.toBeChecked();
+    await armWriteFault(page, PLAYER_DB);
+    await option.click();
+    await expect(option).toBeChecked();
+    await expectNoticeOnPage(page, 'write-failed');
+    expect(await rawJournal(page, PLAYER_DB), 'precondition: the choice is journaled').toContain(
+      '"reducedMotionOverride":true',
+    );
+
+    await page.reload();
+    await expect(settings).toBeVisible();
+    await expectMoreFailedWrites(page, 0, 'in the boot replay');
+    await expectNoticeOnPage(page, 'write-failed');
+    await expect(dismiss, 'AC-10: exactly one notice').toHaveCount(1);
+    await dismiss.click();
+    await expect(dismiss, 'AC-10: the notice can be dismissed').toHaveCount(0);
+
+    await settings.click();
+    await expect(option, 'AC-10: the journaled choice is in the restored state').toBeChecked();
+    // Two more failed saves: off, then on again (the choice differs from the device default).
+    for (const checked of [false, true]) {
+      const hits = await writeFaultHits(page);
+      await option.click();
+      await expect(option, 'AC-10: the app stays usable').toBeChecked({ checked });
+      await expectMoreFailedWrites(page, hits, 'after the dismissal');
+    }
+    await button(page, BACK).click();
+    await expect(settings).toBeVisible();
+    await expect(dismiss, 'AC-10: not shown again after more failed saves').toHaveCount(0);
+
+    // Storage works again: the choice is saved and there is nothing to report.
+    await armWriteFault(page, null);
+    await page.reload();
+    await settings.click();
+    await expect(option, 'AC-10: the choice was never lost').toBeChecked();
+    expect(
+      recordOf(await dumpDb(page, PLAYER_DB), 'app', 'app'),
+      'AC-10: the choice reached the database',
+    ).toMatchObject({ reducedMotionOverride: true });
+    await expect(dismiss, 'AC-10: no notice after a successful replay').toHaveCount(0);
+  });
 });
