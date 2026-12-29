@@ -510,3 +510,14 @@ run and the Judge suite.
   unchanged, raw entry kept) — files: src/platform/storage/repository.ts, journal.ts, schema.ts if needed, their tests,
   e2e/storage-failure.spec.ts, specs/000-project-setup/data-model.md ("Write journal", "Notices", "Safe recovery order") — AC: AC-10,
   AC-9 — check: the new tests FAIL before and PASS after; `npm run check` green; full e2e green
+- [ ] T-914 Fix (advisory UX review of a78498d, finding 1; AC-13, AC-12, WCAG 2.2 AA 1.4.4): on the screens outside the game frame a storage
+  notice at large text leaves the scrolling middle less than one line high, so the room screen's only message («Цей відсік ще
+  ремонтують…») cannot be read even by scrolling. Measured middle: 14 px at 750×342 / 200%, 1 px at 375×553 / 200%, 3 px at 667×331 / 200%,
+  30 px at 844×390 / 150% for «Вантажний відсік» (one line: 44 px at 200%, 33 px at 150%). Required for room (all five names), history,
+  settings and station with 0, 1 and 2 notices at 100%, 150% and 200% text, at the five AC-12 sizes, 390×664 and 750×342: the middle has
+  room for one control plus a line of text (4.125rem), or the whole screen content below «Назад» scrolls; «Назад» stays in view without
+  scrolling; every control and all text can be brought fully into view; labels inside their buttons, including «Закрити повідомлення»; no
+  overlap, no horizontal scroll. Sweep 375×553, 360×640, 667×331 and 667×375 at 200% too and report limits. No visual change at 100%
+  text at the five AC-12 sizes. Test first: e2e states screen × notices, including the longest room name — files:
+  src/view/styles/global.css, src/view/components/NoticeBanner.module.css, screen CSS/TSX only if needed, e2e/fixtures.ts,
+  e2e/layout.spec.ts — AC: AC-13, AC-12, AC-10 — check: the new tests FAIL before and PASS after; `npm run check` green; full e2e green
