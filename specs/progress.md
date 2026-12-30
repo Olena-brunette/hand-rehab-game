@@ -217,3 +217,9 @@ Done: unusable journal entries are marked in the journal before the quarantine c
 Check (implementer's report): npm run check → 354 passed; npm run build → exit 0; npm run e2e → 1021 passed, 23 skipped (7.6 min).
 Next: candidate → Judge → Verifier → reviewers.
 Open questions: none.
+
+## 2026-12-30 — 000-project-setup — candidate cb6c2b0 passed all gates (attempt 3, SHA cb6c2b0)
+Done: Judge PASS (354 unit, e2e 1021 passed, 23 skipped, 454 s); Verifier 16 PASS, AC-12 MANUAL; code, clinical and UX reviews PASS_WITH_NOTES.
+Check (Lead's rerun): npm run check → 354 passed; npm run build → ok; Playwright storage-failure, persistence, reset, prod-build → 111 passed.
+Next: owner: phone checklist in verification.md, then /sdd-approve 000-project-setup result. After it: push feat branch, PR, merge.
+Open questions, all minor, to carry into 001: (1) first: reminder text scrolled above «Зрозуміло» at 150-200% text; (2) completion praise off-screen at 200% on small phones; (3) history order scrambled after a reload (sort by completedAt); (4) input accepted behind an open dialog, repeat dialog can get stuck (before camera games); (5) failed-read notice should say earlier progress is unchanged; (6) taps within ~300 ms after «Зрозуміло» ignored in Chromium; (7) O-15, O-16 label and heading clipping at 200%; (8) D-06 wording for a reload-restored pause.

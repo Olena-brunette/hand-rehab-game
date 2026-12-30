@@ -3,64 +3,64 @@
     {
       "id": "000-project-setup",
       "title": "Project skeleton: app shell, test mode, checks",
-      "status": "in_progress",
+      "status": "ready_for_owner",
       "priority": 0,
       "dependsOn": [],
       "acceptance": [
         {
           "id": "AC-1",
           "text": "When the player opens the app, the system shall show the station screen titled «Космічна майстерня» with all interface text in Ukrainian, no untranslated or placeholder text, and every user-visible string taken from a single shared dictionary of interface texts.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-2",
           "text": "When the station screen is shown, the system shall display: the station repair progress derived only from real saved results per A-6 (on a fresh start stated in words as not yet repaired, never as \"0%\" or an invented number, and never decreasing after a reset or easing); the five rooms Плата, Пульт керування, Енергоконтакти, Маніпулятор and Вантажний відсік distinguishable by name and icon (not by colour alone), each with its current level (level 1 on a fresh start) and, for a room whose game is not built yet, the text label «Ремонтується»; a start/continue button («Почати ремонт» on a fresh start) that resumes the last active task if one exists or otherwise opens the first room, Плата; and entries to history and settings; every room shall be enterable and none locked.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-3",
           "text": "When the player enters a room whose game is not built yet, the system shall show that room's screen with its name, an encouraging, clearly worded \"under repair / in development\" message, keyboard focus placed on «Назад», a working «Назад» at the top and «До станції» at the bottom, both returning to the station, and shall show no game controls that do nothing.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-4",
           "text": "When a game screen is open, the system shall show «Назад» at the top and «До станції» at the bottom, the mode name, the current level, a short task text, the field area, the current task progress, and the controls pause, «Повторити» and «Почати з першого рівня» while the task is in progress, and «Наступний рівень», «Повторити» and exit once it is completed, with «Почати з першого рівня» visually set apart from pause and «Повторити»; every shown control shall perform its action; when «Повторити» is activated mid-task, the system shall ask for confirmation before discarding in-task progress and change nothing if cancelled; when «Повторити» is activated after completion, the system shall start the same level again.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-5",
           "text": "When the player starts a game, and again when the player pauses it, the system shall show a calm, number-free reminder that if pain or fatigue appears the player should stop and that the game only complements the programme agreed with their specialist; the reminder shall close with a single large button, require no other acknowledgement, never cover or disable «Назад» and never sit on top of the pause controls; when the player resumes from pause, the system shall return to the same task with its progress unchanged.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-6",
           "text": "When a task is completed, the system shall show warm, non-punitive feedback that is also given as text (so it is present when reduced motion is on) and record exactly one history entry; when the player then activates «Наступний рівень», including several fast repeated activations, the system shall raise that game's level by exactly one.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-7",
           "text": "When the player leaves an unfinished task with «Назад» or «До станції», the system shall mark it interrupted without any penalty, failure message or credit, and on return shall offer the same task at the same level with its in-task progress kept; when the app is hidden or minimised during an active task, the system shall put the task into the paused state with its in-task progress kept and show the pause screen on return, crediting nothing while hidden.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-8",
           "text": "When the player activates «Почати з першого рівня», the system shall ask for confirmation in a dialog that names the game and states that the level will become 1 and the history is kept, with verb-labelled confirm and cancel actions, initial focus on cancel, and Escape or a tap outside the dialog cancelling; if confirmed (once, even on repeated activation), only that game returns to level 1 with a new task variant while its history, the station repair progress and all other games stay unchanged; if cancelled, nothing changes.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-9",
           "text": "When the app is reloaded or reopened, the system shall restore each game's own level, active task together with its in-task progress, and history independently of the other games, and the station screen shall show the same levels and repair progress as before.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-10",
           "text": "When saving fails or saved data cannot be read or belongs to an unsupported data version, the system shall show a visible, plain-language Ukrainian notice with an icon and text that the player can dismiss and that is not shown again for the same problem in the same session, keep the app usable, and shall not delete or silently overwrite previously saved data.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-11",
           "text": "When the player opens history on a fresh start, the system shall show a calm empty-state message without numbers, norms or targets; when the player opens settings, the system shall show the statement that the game complements but does not replace the programme agreed with a specialist and a reduced-motion option that by default follows the device preference; both screens shall have a working «Назад» to the station.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-12",
@@ -70,27 +70,27 @@
         {
           "id": "AC-13",
           "text": "When the player uses any service control, the system shall present it with a target of at least 44×44 CSS px whose target area does not overlap any adjacent target, operable by touch, mouse and keyboard alone, never requiring drag, long-press, double-tap or press-and-hold, with a clearly visible focus indicator, text and controls meeting WCAG 2.2 AA contrast, state never conveyed by colour alone, and all text and controls still readable and usable without loss of content when text is enlarged to 200% by browser zoom or the device text-size setting; when reduced motion is requested, the system shall show no non-essential animation.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-14",
           "text": "When the app is opened with the test-mode switch, the system shall show a visible \"test mode\" marker, let an automated checker drive input, complete the check task, simulate a storage failure, and read the current screen, game lifecycle state and per-game levels, while keeping its data separate from the player's normal data so that no test-mode completion ever enters the player's history or station repair progress; the test-mode switch shall never be remembered, so a later opening without the switch is normal use; when opened without the switch, none of these capabilities, the marker or the check task shall be available.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-15",
           "text": "When the documented project checks are run from a clean checkout, the system shall complete a clean install from the committed dependency lock, type check, lint, unit tests and a production build, each succeeding, with the exact commands documented for the team.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-16",
           "text": "When a task is paused, the system shall show a pause screen on which resume, «Назад» and «Почати з першого рівня» are each reachable with one action, and pause itself shall be reachable with one action from any active task.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-17",
           "text": "When the screen changes, the system shall move keyboard and screen-reader focus to the new screen's heading (except where another AC names the initial focus); when a confirmation dialog opens, the system shall move focus into it and keep it there until it closes, then return focus to the control that opened it; when the pain/fatigue reminder opens (a non-modal part of the screen, not a dialog), the system shall move focus to its close button without trapping it and shall not move focus away from it while the reminder is open, so «Назад» stays reachable in one action; and every icon-only control shall have a text name announced by assistive technology.",
-          "passes": false
+          "passes": true
         }
       ],
       "notes": "Slice before S1 (src: .source-docs/space-workshop-harness.md#6 step 1); stack per constitution."

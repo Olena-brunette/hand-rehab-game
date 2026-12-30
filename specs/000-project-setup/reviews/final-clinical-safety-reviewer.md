@@ -1,83 +1,52 @@
 Verdict: PASS_WITH_NOTES
 
-Independent final clinical-safety review of feature 000-project-setup, candidate `0f7cfdbd2acba341845337cd480ec576294e623f`. Nothing was changed.
-
-**Basis for the SHA match.** I had no shell, so I could not run `git rev-parse HEAD` or a diff. `.git` shows `feat/000-project-setup` at `c1e38f4`. `specs/000-project-setup/verification.md:11-12` records that the diff from the candidate to that commit touches only `specs/features.json` and `specs/progress.md`. I rely on that and on the brief for "working tree code = candidate".
-
-**Method.** I read the code. Runtime results below are the Verifier's or the Judge's, and are cited as such.
+Independent clinical safety review of 000-project-setup. The branch ref reads `cb6c2b0de4f45f2d2e8fb92349d460da01d0cad2`. I had no shell, so I did not hash the spec or check the working tree against the commit. Findings come from reading code; runtime results are the Verifier's or the Judge's. File paths are under `D:\pet\hand-rehab-game\`.
 
 ## Blockers (FAIL)
 None.
 
-## What I checked
-
-**1. Pain/fatigue reminder: OK** (constitution I; D-06; AC-5, AC-17)
-- The text is calm, has no numbers, tells the player to stop and rest, and says the game only complements the specialist's programme (`D:\pet\hand-rehab-game\src\i18n\uk.ts:66-70`).
-- It opens on START (from ready or interrupted) and on every change from active to paused: player, hidden page or lost input (`D:\pet\hand-rehab-game\src\domain\app-state.ts:117-122`).
-- After the restructure it still renders in the scrolling middle, outside the control area (`D:\pet\hand-rehab-game\src\view\frame\GameFrame.tsx:264-292`). It is a non-modal region with one button and no focus trap (`D:\pet\hand-rehab-game\src\view\frame\ReminderCard.tsx:15-33`).
-- If the player pauses while the start reminder is open, the card remounts and takes focus again (`GameFrame.tsx:208-216`). The Verifier's case K5 confirms this at runtime.
-- Input is ignored while it is open (`app-state.ts:214-215`), and the field is disabled (`GameFrame.tsx:255`).
-
-**2. Pause and stop access: OK** (constitution I; `.claude/rules/rehab-safety.md` "Fatigue", "Stop signal"; AC-4, AC-7, AC-16)
-- «Назад» is in the header in every lifecycle state, and «Пауза» is there whenever the task is active (`GameFrame.tsx:266-281`). «До станції» is always in the footer (`D:\pet\hand-rehab-game\src\view\frame\FrameControls.tsx:70-76`).
-- The pause screen, now inside the shared `<main>`, keeps «Продовжити», «Назад», «Почати з першого рівня» and «До станції», each one action away (`GameFrame.tsx:282-286`; `FrameControls.tsx:33-34, 59-77`).
-- The header and footer stay outside the scrolling middle in the stacked and wide layouts (`D:\pet\hand-rehab-game\src\view\frame\GameFrame.module.css:18-31, 89-96, 244-259`).
-- Leaving marks the task `interrupted`, with progress kept and no history entry (`D:\pet\hand-rehab-game\src\domain\lifecycle.ts:219-220`; `D:\pet\hand-rehab-game\src\domain\persist-ops.ts:36-41`).
-- A confirmation dialog can always be cancelled by button, Escape, a tap outside or browser Back. Initial focus is on cancel (`D:\pet\hand-rehab-game\src\view\components\ConfirmDialog.tsx:42-78`).
-
-**3. Wording without pressure: OK** (constitution I; `docs/knowledge/clinical-constraints.md` "No pressure")
-- I read every string in `uk.ts` and found no urgency, blame, loss, streak or norm.
-- New texts: «Відпочинь скільки потрібно.» (`uk.ts:63`) sets no rest duration, so it invents no norm. «Не скидати» (`uk.ts:76`) is a clear, safe cancel label. «Не вдалося зберегти останні зміни…» (`uk.ts:87`) does not blame the player.
-- The shared status region holds only progress and the completed or interrupted text (`GameFrame.tsx:199-205`). Neither text is punitive.
-- There are no game timers. The only `setTimeout` calls outside unit tests are 0 ms plumbing (`D:\pet\hand-rehab-game\src\app\AppProvider.tsx:91`; `D:\pet\hand-rehab-game\src\test-mode\rehab-test-api.ts:329`).
-
-**4. Progress and difficulty: OK** (constitution I, II, V; A-6; AC-6, AC-8)
-- The level rises by one, only from a completed task and only on the player's action (`lifecycle.ts:249-261`). Reset returns that game to level 1 (`lifecycle.ts:163-180`).
-- Repair progress is the sum of the best completed level per game, taken from history, so a reset cannot lower it. Zero is stated in words, with no target or percentage (`D:\pet\hand-rehab-game\src\domain\progress.ts:15-32`).
-- Easing results that would be harder, or would re-enable a disabled movement, are rejected (`D:\pet\hand-rehab-game\src\domain\ease.ts:63-72`).
-- No medical numbers appear. The "3 steps" task is test-only and is not a clinical parameter.
-
-**5. Input loss: OK** (constitution I; rehab-safety "Input failure"; AC-7)
-- Lost tracking pauses the task (`lifecycle.ts:195`). Hiding or leaving the page pauses it synchronously (`D:\pet\hand-rehab-game\src\platform\visibility.ts:26-37`). Neither path adds credit, and nothing resumes by itself.
-
-**6. Data handling: OK** (constitution III; AC-9, AC-10, AC-14)
-- My search of `src` found no network calls, external URLs or camera use. The production CSP is limited to the own origin, plus inline styles and `data:` images (`D:\pet\hand-rehab-game\vite.config.ts:5`).
-- History holds only ids, game, level, seed, version, time and outcome (`persist-ops.ts:16-26`). There is no name, diagnosis or strength.
-- The write-ahead journal holds the same records, on the device only. It is set before each write starts and shrinks after the commit (`D:\pet\hand-rehab-game\src\platform\storage\repository.ts:186-212`). Journal entries are validated at boot, and entries for quarantined keys are skipped (`repository.ts:247-257`).
-- My earlier note N2 (a stale journal could overwrite a newer level) is resolved. The Verifier's K1 and K2 pass, and K1 fails on the old storage code as intended.
-- Test mode needs a dev build plus `?input=sim`, and uses a separate database and journal key (`D:\pet\hand-rehab-game\src\test-mode\mode.ts:14-27`; `D:\pet\hand-rehab-game\src\main.tsx:51`).
-- Log lines contain record kinds, game names, record keys, counts and error text. I found no medical data in them.
-
-**7. Not applicable in this feature**
-- Calibration, target range, camera consent and compensatory movements: no movement is measured here (spec "Edge cases", "Out of scope"; constitution "Deviations").
-- Session limits are replaced by the reminder (D-06; constitution "Deviations").
+## Checked and OK
+- **Pause and stop** (constitution I; AC-7, AC-16):
+  - «Назад» is always in the header, and «Пауза» is there while a task is active (`src/view/frame/GameFrame.tsx:266-281`).
+  - The large-text layouts keep the header out of the scrolling area or sticky (`src/view/frame/GameFrame.module.css:426-499, 570-574`). The Verifier's matrix G passed at 390×664 and 750×342, 200% text, 0–2 notices.
+  - Leaving gives `interrupted`: progress kept, no history entry (`src/domain/lifecycle.ts:219-220`).
+- **Reminder** (D-06, AC-5): calm, number-free, says stop and rest (`src/i18n/uk.ts:67-70`). It opens on start and on every pause (`src/domain/app-state.ts:117-122`), is not an overlay, and blocks input while open (`app-state.ts:215`).
+- **No pressure** (constitution I): I read every string in `uk.ts` and found no urgency, blame, streak or norm. There are no game timers.
+- **Levels and reset** (AC-6, AC-8): +1 only from a completed task on the player's action. Reset affects one game. Repair progress comes from history, so reset cannot lower it (`src/domain/progress.ts:15-21`). The ease rule rejects harder results (`src/domain/ease.ts:63-72`).
+- **Saved data** (AC-9, AC-10): a failed boot read leaves the saved database and journal untouched (`src/app/boot-session.ts:58-66`). Entries judged unusable are marked and not replayed (`src/platform/storage/journal-recovery.ts:66-89`). I found no path that credits a task that was not completed.
+- **Input loss** (constitution I): lost tracking or a hidden page pauses the task; nothing resumes by itself.
+- **Privacy** (constitution III): my search of `src` found no network calls or camera use; the production CSP is own-origin.
+- **Test mode** (AC-14): needs a dev build plus `?input=sim` (`src/test-mode/mode.ts:14-17`) and uses a separate database. The Verifier reports its code absent from production, apart from an unused marker text.
+- **Not applicable here:** calibration, camera consent and compensatory movements (spec "Edge cases", "Out of scope"; constitution "Deviations").
 
 ## Notes (none block acceptance)
-- **[N1] Record the owner's reminder decision in a durable place (documentation only).**
-  - The owner decided on 2026-12-27 that no reminder is shown after a reload-restored pause (`specs/progress.md:110`). I treat this as decided.
-  - It does not violate AC-5, whose triggers are the player starting or pausing. I also read constitution I "on pause" as the pause event.
-  - However, D-06 says "on the pause screen" (`docs/knowledge/decisions.md:21`), and `contracts/game-module.md:138` lists the card on that screen. `rehab-safety.md` asks for deviations to be recorded in a spec, ADR or the constitution.
-  - Suggestion: add the exception to `decisions.md` and the contract so later camera games do not inherit it unnoticed.
-- **[N2] Rare loss of the last actions (Verifier O-10, O-11; low).**
-  - Operations still queued behind a running write are not journaled (`repository.ts:380-385`). Two tabs also share one journal key.
-  - Besides a lost completion, a just-confirmed reset could in principle be lost the same way, and the previous higher level would return after reload. This is my inference from the code; nobody has reproduced it for a reset.
-  - The harm is limited: the task returns paused or not started, nothing starts by itself, and reset can be repeated.
-  - Suggestion: include queued operations in the journal before games with real physical movement ship.
-- **[N3] No immediate notice if the boot replay fails (Verifier O-8; low).** The records stay kept and journaled, but only a log line is written (`repository.ts:269-271`). The player is not told at once that saving is failing (AC-10). It affects trust in saved data, not physical safety.
-- **[N4] Focus when the page is hidden with a dialog open (low, from code reading, not run).**
-  - The task pauses and the reminder renders behind the still-open dialog. When the dialog closes, focus is restored to the opener or «Продовжити» (`GameFrame.tsx:99-111`), not to «Зрозуміло», which AC-17 names.
-  - The reminder is still shown and every exit works, so this is not a safety failure. Suggestion: the UX reviewer or a later test should confirm it.
-- **[N5] Future local data clearing.** When export and clearing are built (out of scope here), clearing must also remove the `localStorage` journal, not only IndexedDB (constitution III).
+- **[N1] Input is still accepted behind an open confirmation dialog (new; fix before S3).**
+  - `INPUT` is refused when the reminder is open, but not when a dialog is open (`app-state.ts:214-222`), and opening a dialog does not pause the task. `contracts/input-source.md:39` does not list dialogs either.
+  - Today a player cannot reach the field behind the modal, so there is no current harm. With a camera, hand movement while reading the dialog could be credited, against constitution I (nothing credited "by guess").
+  - Suggestion: ignore input, or pause, while a dialog is open.
+- **[N2] After a failed boot read, the station can look as if progress is gone (new wording note).**
+  - The session starts from defaults, so it shows level 1 and «Станцію ще не відремонтовано». The notice says only that new progress will not be saved (`uk.ts:85-86`), not that earlier data is untouched.
+  - The data is safe and the shown level is lower, never harder. AC-10's required behaviour is met.
+  - Suggestion: for this case, say that earlier progress could not be opened and was not changed.
+- **[N3] Two notices can be untrue when the quarantine copy fails (retry part already recorded, `specs/progress.md:179`).**
+  - `write-failed` promises a retry, but the key stays suspended for the session. `read-failed` is also sent and says the data was "set aside separately", although no copy was made (`src/platform/storage/repository.ts:305-316`).
+  - The original is not deleted. This touches AC-10 clarity, not physical safety.
+- **[N4] At 200% text in portrait, the reminder text can be scrolled above «Зрозуміло» on arrival (recorded and deferred, `progress.md:163`).**
+  - The player can close it without seeing the pain and fatigue sentence. It is reachable by scrolling, so AC-5 and AC-12 hold.
+  - I would fix this first among the deferred items, before the first game with real hand movement.
+- **[N5] The "no reminder after a reload-restored pause" decision is only in `progress.md:110`.** D-06 still says "on the pause screen" (`docs/knowledge/decisions.md:21`). `rehab-safety.md` asks for deviations in a spec, ADR or the constitution. Documentation only; raised in the previous review.
+- **[N6] History order after a reload (new, minor, not run).** `src/view/screens/HistoryScreen.tsx:17` reverses the list to show newest first, but restored entries come back in random-id order and I found no sort by `completedAt`. Entries and repair progress stay correct; only the order is wrong. No player-mode game writes history yet. Fix in 001.
+- **[N7] Known storage limits (recorded).** Two tabs share one journal (O-11). Queued writes are not journaled (O-10). A back/forward-cache page could save older progress (`progress.md:179`). By inference, a just-confirmed reset could be lost the same way and the higher level return; the task would still not start by itself.
 
-## What I could not check
-- Live behaviour, screenshots and test runs. I rely on `verification.md`: 904 e2e and 322 unit tests passed, plus the live Chrome walkthrough.
-- A real phone: safe areas, rotation, minimise and system Back, and screen readers. These remain on the owner's MANUAL list; AC-12 is MANUAL.
-- `.source-docs/` directly. I used the digest in `docs/knowledge/` and the constitution's references.
+## Not checked
+- Live behaviour, screenshots and test runs: I relied on `verification.md` (1021 e2e, 354 unit).
+- Real phone, safe areas, iOS text size, screen readers: on the owner's MANUAL list; AC-12 is MANUAL.
+- `.source-docs/` directly: I used the digest and the constitution's references.
 
 ## Questions for the user or clinician
-None. The earlier Q1 is decided.
+None.
 
 ```json factory-verdict
-{ "role": "reviewer:clinical-safety-reviewer", "candidate_sha": "0f7cfdbd2acba341845337cd480ec576294e623f", "verdict": "PASS_WITH_NOTES",
-  "fingerprint": "", "summary": "No safety blockers: reminder, one-action pause and stop, pressure-free wording, non-decreasing repair progress and local-only data hold after the frame and journal changes; notes: record the reload-reminder decision, rare queued-write loss, silent boot-replay failure, reminder focus after hide with a dialog open" }
+{ "role": "reviewer:clinical-safety-reviewer", "candidate_sha": "cb6c2b0de4f45f2d2e8fb92349d460da01d0cad2", "spec_sha256": "0e9ef93c504ff9982e3c838dfba01ddd2ec82f8ebbdf14a22ae71d4e3bdf7c15", "verdict": "PASS_WITH_NOTES",
+  "fingerprint": "", "summary": "No safety blockers: one-action pause and stop, calm reminder, no pressure, safe levels and reset, local-only data. Notes: input accepted behind an open dialog (fix before camera games), failed-read wording, reminder text scrolled at 200%, history order after reload" }
 ```

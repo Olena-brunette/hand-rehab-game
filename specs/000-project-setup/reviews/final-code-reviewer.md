@@ -1,116 +1,59 @@
-Verdict: REQUEST_CHANGES (FAIL)
+Verdict: APPROVE (PASS_WITH_NOTES)
 
-I reviewed candidate 0f7cfdbd2acba341845337cd480ec576294e623f. HEAD is c1e38f4, and `git diff 0f7cfdb HEAD` shows no change in `src`, `e2e` or `package.json`. The sha256 of spec.md matches the brief.
-
-**The previous blocking finding is fixed.** The superseded put left in the journal during an in-flight write no longer occurs. `mirror([...replay, ...allowed])` runs synchronously before every write in `apply` (repository.ts:192), and `keep()` shrinks the journal only after the write settles. The new T-906 tests hold the write pending, inspect the journal, and boot from it, so they would catch a regression.
-
-**The candidate still fails.** I found a different AC-10 data-loss path at boot that neither earlier report mentions, and O-8 is a literal AC-10 breach.
+HEAD is cb6c2b0de4f45f2d2e8fb92349d460da01d0cad2, and the spec.md sha256 matches the brief. **Nothing blocks acceptance.** I found two new minor defects and reproduced both. Fixing them now would void the current verdicts, so I suggest carrying them into 001.
 
 ## Issues
 
-### 1. [major, blocking] A failed read at boot lets the app overwrite the saved data it could not read
-Location: D:\pet\hand-rehab-game\src\main.tsx:95-99, with D:\pet\hand-rehab-game\src\platform\storage\repository.ts:305-315 and :186-212.
+**1. [minor, new] History order is scrambled after a reload**
+- **Where:** D:\pet\hand-rehab-game\src\view\screens\HistoryScreen.tsx:18 and D:\pet\hand-rehab-game\src\platform\storage\repository.ts:351-355.
+- **What's wrong:** the screen reverses `state.history` to show "newest first". After a boot that array comes from `getAll('history')`, which IndexedDB sorts by `id`, and ids are random.
+- **Scenario:** I saved completions of levels 1 to 8 and reopened the database. The screen's order would be 8, 3, 4, 5, 7, 2, 1, 6. Later completions are then placed correctly on top of the shuffled list.
+- **Why it doesn't block:**
+  - No entry is lost, and levels and repair progress don't depend on order.
+  - "Newest first" appears only in a code comment. I found no ordering requirement in the ACs or data-model.md.
+  - Player mode has no games yet, so today it shows only in test mode.
+- **Fix:** sort by `completedAt` in `restore`, after the journal merge. Add a test whose ids sort differently from their times. Do this before 001 gives players real history.
 
-**What is wrong**
-- `restore()` starts with `load()`, a `Promise.all` of three `getAll` calls. If any one rejects, `restore` throws before it suspends a key, quarantines anything or reads the journal.
-- `hydrate` catches this, shows `read-failed` and starts with empty state. It keeps the same repository, still attached to the real IndexedDB and the real journal.
-- Every later write is then a normal write of default-based records.
-- The notice says «Їх відкладено окремо, нічого не видалено» (set aside, nothing deleted). On this path nothing is set aside.
+**2. [minor, new] A task that completes behind an open «Повторити» dialog leaves the dialog stuck**
+- **Where:** D:\pet\hand-rehab-game\src\domain\app-state.ts, `INPUT` case; D:\pet\hand-rehab-game\src\domain\lifecycle.ts, `REPEAT_CONFIRMED`; D:\pet\hand-rehab-game\src\view\components\ConfirmDialog.tsx, `settled`.
+- **What's wrong:** `INPUT` is blocked while the reminder is open, but not while a dialog is open.
+- **Scenario:** open the repeat dialog, then send three `step` inputs through the input source. The task becomes `completed`. Confirming is rejected and the dialog stays in state (both reproduced in the reducer). From reading the component, `settled` is then true, so its buttons, Escape and backdrop do nothing. Browser Back still cancels it.
+- **Reach:** only the test API today, because the modal dialog blocks the field and player mode has no input source. It matters once a feature adds a camera or sensor.
+- **Fix:** ignore `action` inputs while `state.dialog !== null`, but keep handling `tracking: lost`. Alternatively, clear the dialog on completion.
 
-**Requirements broken**
-- AC-10: when saved data cannot be read, the system "shall not delete or silently overwrite previously saved data".
-- AC-9 (levels and history restored).
-- The data-model.md principle "the original is never overwritten first".
+**Already recorded in progress.md or verification.md (all minor, not grounds for FAIL)**
+- Two tabs share one journal (O-11), and queued writes are not journaled (O-10).
+- An invalid history record is quarantined again at every boot.
+- There is no `pageshow` handling for pages restored from the back/forward cache.
+- The `App.tsx` notice layout effect has no test of its own.
+- Marks cannot be stored if `localStorage` refuses every write.
 
-**Scenario A: connection lost once at boot**
-1. Плата is stored at level 5. The database opens, but the connection closes before the first read. `idb.ts:35` does this itself on `versionchange`, and a browser can also drop the connection.
-2. `getAll` throws `InvalidStateError`, so the state is empty and the room shows level 1.
-3. The player opens the task. `putGame(level 1)` fails on the dead connection and goes into the journal.
-4. The next, healthy boot replays the journal and writes level 1 over the stored level 5.
+## Changes since 0f7cfdb
+- **Both blockers from my 0f7cfdb review are fixed.**
+  - A failed boot read now runs the session on a memory store without a journal, so unread data is not overwritten (boot-session.ts).
+  - A failed boot replay now sends `write-failed`. It is not awaited, so it cannot deadlock the boot.
+- **Journal and recovery (T-913, T-915):** unusable entries are marked before any later save. They leave the journal only after the quarantine copy commits, and marked entries are never replayed. I found no defect in this code.
+- **Notices layout and CSS:** I read the rules and found no code defect. The rendered result rests on the Judge's and Verifier's evidence.
+- **e2e changes (T-916):** `setViewport` waits for the real page size, and both helpers force layout. I found no removed assertion in the `fixtures.ts` diff. With traces off, a failure still leaves the error, a screenshot and the DOM.
+- **`repository.test.ts`:** the changed expectation (quarantined 0 → 7) follows the T-913 contract. It is not a weakened test.
 
-Result of my reproduction: `{"threw":"InvalidStateError","storedAfterPage1":5,"storedAfterPage2":1,"restoredLevel":1}`. One temporary failure becomes permanent loss, and the write journal is what carries it into the next session.
+## Also checked
+- Lifecycle idempotency, record validators, listener clean-up, focus restore and browser-history mirroring.
+- Privacy: a search of `src` and `index.html` found no network calls or external URLs. The build injects a CSP, and test mode loads only behind the DEV guard.
 
-**Scenario B: one store unreadable, writes still work**
-1. `games` holds level 5, and the journal holds a completion the previous page could not save. `getAll('games')` rejects.
-2. The player opens the task.
-
-Result: stored level is 1, `suspendedKeys` is `[]`, history is `[]` and the journal is `[]`. The level is overwritten. The journaled completion is also lost, because the first `mirror()` replaces a journal nobody has read.
-
-**How I reproduced it**
-- I ran the real `createRepository`, `openRecordStore`, `appReducer`, `derivePersistOps` and check module on fake-indexeddb.
-- The body of `hydrate`'s catch was copied into the script, because `main.tsx` cannot be imported there.
-- Scenario A uses a really closed connection. Scenario B injects the rejection.
-- I did not reproduce it in a browser. How often real browsers fail this way is an assumption.
-
-**Reach today**
-- In test mode, all game data is affected.
-- In player mode, 000 registers no game modules, so only the `app` record can be overwritten (reduced-motion choice and last active game).
-- From 001 on, the same shell code would overwrite real levels.
-
-**Test gap:** no existing test makes `getAll` or `load()` reject.
-
-**Fix**
-- When `load()` fails, write nothing to that database or its journal for the rest of the session. For example, build the session's repository on `createMemoryStore()` without a journal, as the `VersionError` path already does.
-- Show a notice that is true for this case. `storage-unavailable` already says progress will not be saved.
-- Add tests for both scenarios: stored records and journal are unchanged after further play, and a following healthy boot restores level 5 and the journaled completion.
-
-### 2. [major, blocking under a literal reading of AC-10] O-8: a failed boot replay shows no notice
-Location: D:\pet\hand-rehab-game\src\platform\storage\repository.ts:269-271, and also :222-224.
-
-**What is wrong**
-- The catch in `replayJournal` only logs. AC-10 says "when saving fails … the system shall show a visible … notice". The data-model.md "Notices" table lists `write-failed` for any transaction that aborts, including `QuotaExceededError`.
-- The comment at :214 says the failure was "already reported when they first failed". That is untrue in a new session. Since T-906 it can be untrue altogether, because the journal may come from a page that closed mid-write and never saw a failure.
-
-**Scenario (reachable in player mode)**
-1. Storage is full. The player turns on «Зменшити анімацію» and the save fails.
-2. They reload. The setting looks saved, the replay fails, and no notice appears.
-3. If they change nothing else, every later session is silent too.
-
-Result of my reproduction: `notices: []`, `onError` calls 0, `pendingWrites: 1`, nothing stored. The Verifier's J15 shows the same in a browser.
-
-**Severity**
-- No data is lost; the puts stay in the journal.
-- On its own I would rate this low in harm. It is still a real AC-10 non-conformance, it sits in the same function area as issue 1, and it is a very small fix.
-
-**Fix:** pass `notify` into `replayJournal` and send `write-failed` from its catch. The notice port already queues notices until the provider connects. Do not await it: `restore` finishes before the provider mounts, so awaiting would deadlock the boot. Add a unit test.
-
-### 3. [minor] O-11: two tabs share one journal
-Location: repository.ts:166-176.
-- **Confirmed:** tab A's journal had 2 failed puts; after one ordinary save in tab B it had 0. T-906 widened this, because before it a tab with nothing kept never touched the journal.
-- **Loss requires** A's writes failing while B's succeed, and A then closing before a successful retry. The spec does not cover several tabs, so this breaks no AC.
-- **Fix later:** one journal key per tab or session with all keys merged at boot, or a single-writer lock.
-
-### 4. [minor] O-10: queued writes are not in the journal
-Location: repository.ts:380-385.
-- **Confirmed:** while a `putGame` write is running, a `completeTask` queued behind it is not in the journal.
-- **Loss requires** the page to die while an earlier write is still in flight. The Verifier's K3b shows an ordinary last step followed by a reload is safe. This matches data-model.md, which promises write-ahead per write, not per queue. It is not an AC failure in realistic use.
-- **Fix later:** journal the kept puts plus all queued puts, newest per key, at `enqueue`. Take care that a multi-op queue never leaves an older value for a key.
-
-### 5. [minor, assumption] The status message may cover scrolled content in the wide layout
-Location: D:\pet\hand-rehab-game\src\view\frame\GameFrame.module.css:132-141 and :304-310.
-- `.message` is a float overflowing a sticky title row with `z-index: 1`. When the field column scrolls, the completed or interrupted text should stay pinned and cover the content beneath it.
-- I derived this from the CSS and did not check it in a browser. It is for the UX reviewer to judge.
-
-Already deferred and not grounds for this verdict: O-9 (`openCheckTask` accepts unknown ids, test mode only).
-
-## What I checked
-- **T-906:** `apply`, `replay`, `replayJournal`, the combined-write failure branch, never-storable values, suspended keys and the test-mode generation guard. I found no other defect in them.
-- **T-907:** the status region sits at a stable position in one `<main>` through every lifecycle state. The dialog is no longer remounted when a task pauses. Focus restore still targets «Продовжити» on the pause screen. `status-region.spec.ts` pins the DOM node, so it does test for remounting.
-- **T-908:** the strings match the owner's decision and come from the dictionary.
-- **Lifecycle and cleanup:** idempotency of completion, next level and reset; removal of the input, visibility and popstate listeners. No defects found.
-- **Privacy:** no network calls or external URLs in `src`, `index.html` or `vite.config.ts`. The production CSP is injected at build. Test mode loads only behind `import.meta.env.DEV`.
-
-## What I did not check
-- I ran no Playwright and no browser, as the brief said.
-- I did not build. The existing `dist/` has no `__rehabTest`, but it is older than the candidate commit, so that point rests on the Judge and Verifier.
-- For code unchanged since 6a2c3cc I concentrated on storage, boot, state and the frame. I did not re-read every e2e spec or the station and history screens line by line.
+## Not checked
+- I ran no browser, e2e suite or build, as the brief required.
+- I did not read every e2e spec line by line, nor all of the new layout, storage-failure and unusable-journal tests.
+- Real devices, Safari toolbars and screen readers remain MANUAL.
 
 Checks:
-- `npm run check` → typecheck, ESLint and Prettier OK; Vitest 19 files, 322 tests passed.
-- Throwaway reproduction: `npx vitest run --config C:/Users/olena/AppData/Local/Temp/claude/s/609551724275/scratchpad/vitest.config.mjs` → 5 scripts ran. They print observed values and assert nothing, so "passed" there is not a verdict. Script: C:\Users\olena\AppData\Local\Temp\claude\s\609551724275\scratchpad\review.test.ts; output: C:\Users\olena\AppData\Local\Temp\claude\s\609551724275\scratchpad\out.txt.
-- `specs/000-project-setup/evidence/judge-0f7cfdb-a3.json` → I read only its tail: e2e 904 passed, 23 skipped.
+- `npm run check` → typecheck and lint passed; 21 files, 354 tests passed.
+- Throwaway script on the real repository, journal and reducer → both defects reproduced. It also ran 16,000 simulated boots with random write failures, page deaths and some unusable journal entries: 0 lost or regressed saves, 0 bad records applied, 0 unusable entries without a notice. It did not cover failing `localStorage` writes, unreadable journals or several tabs. Script: C:\Users\olena\AppData\Local\Temp\claude\s\609551724275\scratchpad\review-cb6c2b0\r.test.ts
+- `judge-cb6c2b0-a3.json` (read) → PASS from a clean checkout; e2e 1021 passed, 23 skipped, 454 s.
+
+I changed no tracked files. During my review, `reviews/final-clinical-safety-reviewer.md` also became modified in the working tree; that was not me.
 
 ```json factory-verdict
-{ "role": "reviewer:code-reviewer", "candidate_sha": "0f7cfdbd2acba341845337cd480ec576294e623f", "verdict": "FAIL",
-  "fingerprint": "boot-read-failure-keeps-writable-store-and-journal-overwrites-unread-saved-data", "summary": "The T-906 stale-journal defect is fixed, but when the boot read fails the app keeps writing default-based records to the same database and journal, so an unread level 5 becomes level 1 and a journaled completion can be lost (AC-10, AC-9; reproduced). Also AC-10: a failed boot replay of the journal shows no write-failed notice (O-8). O-10 and O-11 are minor." }
+{ "role": "reviewer:code-reviewer", "candidate_sha": "cb6c2b0de4f45f2d2e8fb92349d460da01d0cad2", "spec_sha256": "0e9ef93c504ff9982e3c838dfba01ddd2ec82f8ebbdf14a22ae71d4e3bdf7c15", "verdict": "PASS_WITH_NOTES",
+  "fingerprint": "", "summary": "No blocking defects; both 0f7cfdb blockers are fixed. Two new minor notes for 001: history order is scrambled after a reload, and input that completes a task behind an open repeat dialog leaves the dialog stuck (test API only today)." }
 ```
