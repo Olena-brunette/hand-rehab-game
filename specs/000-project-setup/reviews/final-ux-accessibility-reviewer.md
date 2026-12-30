@@ -1,82 +1,67 @@
-Verdict: **PASS_WITH_NOTES**
+Verdict: **FAIL**, for one cause: a held Enter key. The changes made since cb6c2b0 all work.
 
-No blocking defect. The earlier blocker (frame, reminder and controls lost at 200% text with a storage notice) is fixed at every size I tested, including 390×664 and 750×342.
+HEAD and `spec_sha256` match the brief. Only `specs/` files are modified.
 
-HEAD is cb6c2b0 and only `specs/` files are modified. `spec_sha256` matches. In my own Chrome tab I walked the task at desktop size, and at 390×664 / 200% text with a notice (iframe), clicking by script. The full matrix below ran in standalone Playwright. Nothing was downloaded, sim data is reset, my tab is closed.
+## Blocking
 
-## Issues
-No finding blocks acceptance or, in my judgement, breaks an AC or a WCAG 2.2 AA criterion.
+**[high] Holding Enter runs through several controls and can make the screen flash**
 
-**[medium, already recorded and deferred] The reminder text is scrolled away when the reminder opens at large text**
-- **Steps:** root font 200% → `openCheckTask('plata')` → «Почати».
-- **Measured:** focus on «Зрозуміло» scrolls the card down, so only part of the pain/fatigue text is visible:
+`Button.tsx` accepts every keyboard click and nothing checks for key repeat. Focus moves to the next control, so one held press keeps acting. This confirms clinical note N8 and shows it is wider than N8 assumed. I reproduced it with Playwright in Chromium and WebKit, using trusted auto-repeat (first repeat about 0.5 s, then about 33 ms apart).
 
-| Size, text | No notice | One notice |
-|---|---|---|
-| 390×844, 200% | 16% | 2% |
-| 390×664, 200% | 13% | 2% |
-| 390×664, 150% | 36% | 4% |
-| 750×342, 200% | 3–9% | 3–9% |
+| Hold Enter on | Result |
+|---|---|
+| «Почати з першого рівня» or «Повторити» | The dialog opens and closes 22–27 times a second, about 11–13 flashes a second. Reduced motion does not stop it |
+| «Пауза» | About 0.52 s: reminder gone. 0.56 s: resumed. By 0.65 s: 2 steps credited. About 0.6–0.65 s in a longer hold: task completed, history entry written |
+| «Почати» | The reminder closes unread and the task completes in about 0.6 s |
+| A room, or «Почати ремонт» (**normal mode**, 0.9 s) | The room opens, then «Назад» fires, and the player is back on the station |
 
-- At 100% text it is always fully visible.
-- **Why it does not fail AC-5, AC-12 or AC-13:** the text can be scrolled back and the button is always reachable. But a low-vision player can press «Зрозуміло» without seeing the safety text, so I would fix this first in feature 001.
-- **Fix:** focus with `preventScroll`, then scroll the card's top into view. Add `aria-describedby` from the button to the reminder text.
+- **WCAG 2.2 SC 2.3.1 (Level A):** the largest flashing area in a 341×256 window is 27,555–44,307 px² at 200% text. The limit is 21,824. It is exceeded in every 200% case I ran: 390×844, 768×1024, 1024×768 and 1440×900. At 100% text it stays under (11,266–16,130).
+- **Project rule:** `accessibility.md` allows no more than 3 flashes a second. This is broken at any text size.
+- **AC-5, AC-16:** both work with a normal press. A slow release undoes the pause and hides the reminder, which is likely for a player with a weak or stiff hand.
+- **Not affected:** Space, touch and mouse. «Наступний рівень» raises the level once. Reset is never confirmed.
+- **Fix:** in `Button`, cancel `keydown` when `event.repeat` is true and the key is Enter. A page-level prototype gave 1 dialog change in a 1.5 s hold, and pause held for 1 s stayed paused with the reminder open, in both engines. Add tests for pause, reset and a room.
 
-**[medium, new] The completion praise is off-screen at 200% text on small phones**
-- **Steps:** 200% text → finish the task.
-- **Measured:** «Чудова робота! Завдання виконано.» is 0% visible at 390×844 and 390×664 with one notice. It is 0% (WebKit) to 20% (Chromium) visible at 750×342, with or without a notice.
-- The player does see «Готово: 3 з 3» and «Наступний рівень», the text is announced, and it can be scrolled to. So AC-6 and AC-13 hold.
-- The task text is also below the fold when the task opens at these sizes with a notice.
-- **Fix:** on completion scroll the message into view, or show it before the title at large text.
+**This is a judgement call.** AC-13 names only WCAG contrast, and the frame is reachable only in test mode for now. The clinical reviewer rated N8 as non-blocking from code, without the flashing or the room case. I block because it is a measured Level A failure with a small fix. The owner may still choose to defer it.
 
-**[low, new] Quick taps after «Зрозуміло» can be ignored without feedback (Chromium)**
-- **Steps:** 844×390, 200% text, touch → tap «Зрозуміло», then «Зробити крок», which appears in almost the same place.
-- **Measured:** with 150 or 300 ms between taps, the first two steps are not credited and the third is. With 450 ms or more every tap counts. WebKit always counts them.
-- This is a side effect of the deliberate T-903 guard (`src/view/components/Button.tsx`). It is the safe direction, with no false credit, but tremor or fast tapping can trigger it.
-- **Fix:** in 001, check that field controls do not inherit this rule unnoticed.
+## Not blocking
 
-**[low, partly recorded]**
-- The first line or two of a notice is all that shows at 390×664 / 200% (area 92 px high). «Закрити повідомлення» must be scrolled to, and the cue for this is weak.
-- At 390×664 / 200% with a notice, «Зробити крок» ends 4 px above «Повторити». A mis-tap only opens a confirmation.
-- The heading's focus outline is clipped in the frame. With notices it is also partly covered by the sticky «Назад» on history and settings. The heading is not a control, and no control is affected.
-- The yellow outline around «Почати з першого рівня» still resembles a focus ring.
-- After completion, focus is on the heading, which comes after the controls in the DOM. «Наступний рівень» therefore needs Shift+Tab, or Tab wrapping round.
-- axe reports `scrollable-region-focusable` for room and history (14 cases). Chromium does focus these areas; real Safari with a keyboard needs a hand check (already recorded).
-- O-16 confirmed: at 360×640 / 200% the label «Продовжити завдання» overflows its button by 6 px. It stays readable.
+- **[medium, partly recorded in progress.md] Text below the fold at large sizes.**
+  - The «Щоб почати…» line is 0% visible at 200% text on every phone size, and at 150% on 390×844 and 390×664 with a notice.
+  - The next step is still clear, because «Почати» or «Продовжити» is always in view and is the only green button.
+  - The interrupted message is also mostly hidden there.
+  - Fix in 001: put the hint before the task text at large sizes.
+- **[low, wider than O-18] Little reminder text on opening.** With a notice, 390×664 at 150% shows 0–1 whole lines. 390×844 at 150% and 200% shows 1. All of it can be scrolled clear of «Зрозуміло». Putting "stop and rest" first would help.
+- **[low, O-19] Confirm ignores very quick taps.** It was ignored at 0.25 s after opening the dialog, acted at 0.6 s, and a second tap always worked. It should not feel broken in normal use.
+- **[low, new] Task text off-screen after dismissing a notice** at 844×390, 200%. «Зробити крок» stays in view. In Chromium focus goes to the heading, which is scrolled out of sight.
+- **[low, recorded]**
+  - 4 px between «Зробити крок» and «Повторити» at 390×664, 200%.
+  - The yellow frame around reset looks like a focus ring (O-20).
+  - «Продовжити завдання» overflows by 6 px at 360×640, 200% (O-16).
+  - «Скинути рівень» is partly below the dialog fold at 390×844, 200%. It scrolls, and the safe choice is in view.
+  - axe reports `scrollable-region-focusable` 14 times. Check with a keyboard in real Safari.
 
-## What I checked
-**Matrix:** 12 states × 0, 1, 2 notices. Sizes were 390×844, 844×390, 390×664, 750×342 and 360×640 at 100/150/200% text, and 1440×900 at 100/200%: 612 combinations in Chromium.
-- **States:** station, room, history, settings, interrupted, start reminder, active, pause with reminder, paused, reset dialog, repeat dialog, completed.
-- **Result:** no button under 44×44, no horizontal scroll, no page errors. No contrast violation from axe at 390 px, 750 px and 1440 px widths (100/200% text).
+## What works now
+- **Start:** no dead step button. After «Зрозуміло», «Зробити крок» is fully in view and focused in all 108 runs (9 sizes, 3 text sizes, 0 or 1 notice, both engines).
+- **Reminder:** it opens at its title, with «Зрозуміло» fully visible and at least 44 px high. The clipped focus ring is still clear.
+- **Praise:** whole in all 63 completed states.
+- **Scroll:** pause, resume, repeat and next level land in sensible places by touch. «Відпочинь скільки потрібно.» is visible once the reminder closes.
+- **Quick taps:** steps count at 150 and 300 ms.
+- **Wording:** calm and without blame.
 
-**Focus never covered**
-- Forward Tab: every control reached was uncovered with a visible ring.
-- Backward Shift+Tab is the risky direction for the sticky «Назад». I tested six sizes (also 667×331 and 375×553), three text sizes, 0 and 1 notice. There were 1,458 focus stops in Chromium and 1,476 in WebKit, with **0 covered**. My first WebKit run showed false failures because I measured before it finished scrolling.
-
-**Focus moves (live):**
-- «Почати» → «Зрозуміло» → «Зробити крок».
-- Both dialogs open on the safe choice and return focus to the button that opened them.
-- Pause → «Зрозуміло» → «Продовжити» → «Зробити крок».
-- Completion → heading.
-
-**Announcements:** the progress region is one stable node through pause, resume and an arriving notice. It changes to «Готово: 1 з 3», then 2, then 3 plus the praise, in both engines.
-
-**Reduced motion:** with the device setting on, no transition or animation remains.
-
-## Strengths
-- Pause, «Назад» and resume are always visible, even in the tightest layout.
-- «Не скидати» and «Продовжити завдання» are clear, focused, safe defaults.
-- «Відпочинь скільки потрібно.» is calm and fully visible after the reminder closes, at 390×664, 750×342, 390×844 and 844×390 with 200% text.
-- Leaving a task carries no blame, and the way back is stated.
+## Checked
+- **Chromium matrix:** 756 combinations (12 states, 0/1/2 notices, 8 sizes from 360×640 to 1440×900, up to 3 text sizes).
+  - No button under 44×44, no horizontal scroll, no page errors.
+  - Forward Tab: no focused control covered.
+  - axe (390, 750 and 1440 px widths, 100/200% text): no contrast violation.
+- **Chrome, own tab:** the task at 390×664, 200% text, in an iframe. Four separate Enter presses from «Пауза» also ran through to completion, which shows the same focus chain. I could not hold a key there. Console clean.
+- Sim data reset, both my tabs closed, nothing downloaded, server still running.
 
 ## Not checked
-- Real phone, safe areas, real rotation, Safari toolbars, iOS Text Size, VoiceOver/TalkBack: all MANUAL for the owner.
-- 768×1024 and 1024×768, and browser page zoom (the Verifier covers these).
-- The matrix in WebKit: there I ran only the backward focus, message-visibility, tap and announcement checks.
-- The `unsupported-version` notice, player mode, and Back or reload.
+- A physically held key, a real phone, iOS Text Size, VoiceOver/TalkBack.
+- Backward Tab (last checked on cb6c2b0), the full matrix in WebKit, browser page zoom, live rotation.
 
-Scripts and screenshots: `C:\Users\olena\AppData\Local\Temp\claude\s\609551724275\scratchpad\ux-final-cb6`
+Scripts and screenshots: `C:\Users\olena\AppData\Local\Temp\claude\s\609551724275\scratchpad\ux-final-be96` (`hold.cjs`, `hold2.cjs` and `flash.cjs` reproduce the blocker).
 
 ```json factory-verdict
-{ "role": "reviewer:ux-accessibility-reviewer", "candidate_sha": "cb6c2b0de4f45f2d2e8fb92349d460da01d0cad2", "spec_sha256": "0e9ef93c504ff9982e3c838dfba01ddd2ec82f8ebbdf14a22ae71d4e3bdf7c15", "verdict": "PASS_WITH_NOTES", "fingerprint": "", "summary": "No blocker: 612 state/size/text/notice combinations clean for targets and horizontal scroll, no focused control covered. Notes: reminder text (deferred) and completion praise scrolled out of view at 200% text on small phones; quick taps after the reminder ignored in Chromium" }
+{ "role": "reviewer:ux-accessibility-reviewer", "candidate_sha": "be96c74a094c40e46c797eb9883652959a3a2918", "spec_sha256": "0e9ef93c504ff9982e3c838dfba01ddd2ec82f8ebbdf14a22ae71d4e3bdf7c15", "verdict": "FAIL", "fingerprint": "held-enter-key-repeat-activates-successive-buttons", "summary": "Held Enter repeats button clicks: reset/repeat dialog flashes about 11-13 times a second (WCAG 2.3.1 area limit exceeded at 200% text), pause and reminder are undone within 0.6 s, a room bounces back to the station in normal mode. Fix: ignore repeated Enter keydown in Button. The T-917 to T-921 changes work." }
 ```

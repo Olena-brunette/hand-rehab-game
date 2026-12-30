@@ -277,3 +277,9 @@ Done: clicks matched to presses by pointerId from the newest calm press on; the 
 Check (implementer's report): npm run check → 396 passed; Verifier reproductions a8e 8 passed, a8b 9 passed; full e2e run 1 → 1 failed, 1208 passed, 99 skipped; run 2, unchanged code → 1209 passed, 99 skipped. The failed test ([webkit] storage-failure.spec.ts:1156, «Назад» never became stable within 60 s, no click was sent) passed 30 of 30 repeats.
 Next: candidate → Judge → Verifier → reviewers.
 Open questions: WebKit under Playwright on this laptop stalls now and then (this run, the hang on 8ef2f9a, T-908, T-914). Cause not proven. It can fail the Judge without a product defect; no retries or longer limits were added.
+
+## 2026-12-31 — 000-project-setup — be96c74: UX review FAIL, run blocked (attempt limit)
+Done: Judge PASS (1209 passed, 99 skipped, 575 s); Verifier 16 PASS, AC-12 MANUAL; code and clinical reviews PASS_WITH_NOTES; UX FAIL for one cause: a held Enter key runs through several controls.
+Check (Lead's rerun of the reviewer's hold.cjs and flash.cjs): confirmed in Chromium and WebKit; from «Пауза» the task resumes after about 0.5 s and completes by 0.65 s; the dialogs flash 11-14 times a second. Space is not affected.
+Next: the owner resumes the run → T-922 → candidate → Judge → Verifier → reviewers.
+Open questions, minor, for 001: room cards outside the press rule for double clicks; unused parts of presses.ts; COMPLETE behind a dialog; Button.tsx header text; the start line below the fold at 200% text; O-17 to O-23.

@@ -592,3 +592,14 @@ run and the Judge suite.
   files: src/view/components/presses.ts, its unit test, e2e/quick-taps.spec.ts, contracts/game-module.md — AC: AC-4, AC-13, AC-6, AC-8 —
   check: V-1 (webkit-touch) and V-2 (chromium multi-touch) as e2e and unit tests FAIL before, PASS after; a randomised unit test of the
   general rule over mixed press histories; quick-taps, frame, reset green; full e2e green
+
+## Fixes, attempt 4 (UX review of be96c74; needs the owner's resume)
+- [ ] T-922 Fix (UX review of be96c74, clinical note N8; WCAG 2.2 SC 2.3.1, .claude/rules/accessibility.md, AC-5, AC-16): one held Enter
+  key activates several controls in a row, because key repeat sends more clicks and focus moves on: a pause is undone within about 0.6 s,
+  the reminder closes unread, steps are credited, the reset and repeat dialogs flash 11-14 times a second, and a room opens and closes
+  again (normal mode). One key press activates one control once, however long it is held: ignore repeated Enter keydowns on every button,
+  the station's room cards included; the next press after a release works at once; Space, touch, mouse and Tab repeat unchanged. State the
+  rule in contracts/game-module.md "Which presses count" — files: src/view/components/Button.tsx (or presses.ts),
+  src/view/screens/StationScreen.tsx, contracts/game-module.md, unit/e2e tests — AC: AC-5, AC-13, AC-16, AC-17, AC-3 — check: e2e with
+  trusted key repeat for 1.5 s on «Почати», «Пауза», «Почати з першого рівня», «Повторити», «Наступний рівень», a room card and «Почати
+  ремонт» in chromium and webkit: exactly one activation; FAILS before, PASSES after; full e2e green
