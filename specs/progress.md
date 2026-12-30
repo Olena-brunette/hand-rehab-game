@@ -253,3 +253,9 @@ Done: each click is matched to its press at document level; destructive confirm 
 Check (implementer's report): npm run check → 382 passed; Playwright quick-taps, frame, reset, focus, station, reminder, start-hint, room, back, history-settings, a11y → 814 passed, 59 skipped (36 new: touch or mouse cases that do not apply to a project).
 Next: T-919 → candidate.
 Open questions: on a real iPhone: near-miss taps, VoiceOver activation of the confirm button, real tapping speed.
+
+## 2026-12-30 — 000-project-setup — T-919 reminder opens at its text, praise in view (attempt 1, SHA d6cd090)
+Done: sticky «Зрозуміло» with the reminder text shown from its start, praise scrolled into view on completion, headings focused without a late scroll.
+Check (implementer's report): npm run check → 382 passed; npm run build → ok; full npm run e2e → 1189 passed, 570 s.
+Next: candidate → Judge → Verifier → reviewers (review base 44c9446).
+Open questions: none. For the reviewers: the button is lower (48 px) than its neighbours at 200% text; its focus ring is clipped by a few px at 390×664 / 200%.
