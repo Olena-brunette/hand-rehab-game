@@ -271,3 +271,9 @@ Done: Judge PASS on unchanged code (1189 passed, 59 skipped, 555 s), so the earl
 Check: verification.md; evidence/qa/negative-a8b.spec.ts, negative-a8e.spec.ts.
 Next: T-921. The near-miss exception came from the Lead's clarification of T-918 and is narrowed now.
 Open questions: O-17 to O-20 (minor) recorded in verification.md.
+
+## 2026-12-30 — 000-project-setup — T-921 a calm tap on a button always acts (attempt 3, SHA c49422a)
+Done: clicks matched to presses by pointerId from the newest calm press on; the gone-button box applies only within a fast series.
+Check (implementer's report): npm run check → 396 passed; Verifier reproductions a8e 8 passed, a8b 9 passed; full e2e run 1 → 1 failed, 1208 passed, 99 skipped; run 2, unchanged code → 1209 passed, 99 skipped. The failed test ([webkit] storage-failure.spec.ts:1156, «Назад» never became stable within 60 s, no click was sent) passed 30 of 30 repeats.
+Next: candidate → Judge → Verifier → reviewers.
+Open questions: WebKit under Playwright on this laptop stalls now and then (this run, the hang on 8ef2f9a, T-908, T-914). Cause not proven. It can fail the Judge without a product defect; no retries or longer limits were added.
