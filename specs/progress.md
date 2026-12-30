@@ -223,3 +223,10 @@ Done: Judge PASS (354 unit, e2e 1021 passed, 23 skipped, 454 s); Verifier 16 PAS
 Check (Lead's rerun): npm run check → 354 passed; npm run build → ok; Playwright storage-failure, persistence, reset, prod-build → 111 passed.
 Next: owner: phone checklist in verification.md, then /sdd-approve 000-project-setup result. After it: push feat branch, PR, merge.
 Open questions, all minor, to carry into 001: (1) first: reminder text scrolled above «Зрозуміло» at 150-200% text; (2) completion praise off-screen at 200% on small phones; (3) history order scrambled after a reload (sort by completedAt); (4) input accepted behind an open dialog, repeat dialog can get stuck (before camera games); (5) failed-read notice should say earlier progress is unchanged; (6) taps within ~300 ms after «Зрозуміло» ignored in Chromium; (7) O-15, O-16 label and heading clipping at 200%; (8) D-06 wording for a reload-restored pause.
+
+## 2026-12-30 — 000-project-setup — owner's iPhone test and device retest (SHA cb6c2b0, not accepted)
+Done: the owner reports that «Зробити крок» does not react on a real iPhone. qa-evaluator retested desktop, emulated Android and iPhone; report: evidence/qa/retest-devices.md (gitignored).
+Check: iPhone emulation 12/12 runs pass, fault not reproduced; desktop 8/8 pass; Android 7/8 at 0.5 s between taps, 4/8 at about 0.2 s.
+Findings: D1 (medium) the T-903 guard silently drops a second tap within ~300 ms on a button that appears in the same place (Android); D2 (medium) the step button is shown disabled before «Почати» with only 60% opacity as a cue; D3 (possible) the guard drops iOS clicks without a pointerdown; D4 (low) 640×280 at 200% text.
+Next: owner's answers about the iPhone; decision to rework D1-D3.
+Open questions: was the button pale, was «Почати» → «Зрозуміло» pressed, does «Пауза» work, which iPhone/iOS/browser.
