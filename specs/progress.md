@@ -235,3 +235,9 @@ Open questions: was the button pale, was «Почати» → «Зрозуміл
 Done: the owner believes the iPhone button was the disabled one (D2) and asked to fix everything. Tasks written: disabled step button, lost quick taps, reminder and praise scrolled away, history order and input behind a dialog.
 Next: the owner cancels the run (no reject transition exists from ready_for_owner), then the Lead starts a new run on the same branch. Reviewers of the new candidate use base 44c9446, not the new run's base.
 Open questions: none. Still deferred: O-15, O-16, D4 (very small screens at 200% text), notice wording after a failed read.
+
+## 2026-12-30 — 000-project-setup — new run started; T-920 history order and input behind a dialog (attempt 1, SHA 5fb32bf)
+Done: the owner cancelled the old run, new run on the same branch (review base stays 44c9446). 11 unit tests red → green.
+Check (implementer's report): npm run check → 367 passed; Playwright reset, reminder, persistence, history-settings, test-mode → 177 passed.
+Next: T-917 → T-918 → T-919 → candidate.
+Open questions: none.
