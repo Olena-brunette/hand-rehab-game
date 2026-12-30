@@ -199,3 +199,9 @@ Open questions: none for the owner; residual risks are in the implementer's repo
 Done: no finding that would fail the final review; 3,000 fuzz runs with random storage failures and page deaths → 0 lost or regressed saves. Notes 1 and 3 (held entry replayed by a later version; untested fallback) → small task T-915.
 Next: T-914 → T-915 → candidate → Judge → Verifier → reviewers.
 Open questions: accepted limit: when localStorage refuses every write, even a shorter one, and the quarantine copy fails too, an older ordinary put can stay journaled.
+
+## 2026-12-30 — 000-project-setup — T-914 screens readable with storage notices at large text (attempt 3, SHA e5a4507)
+Done: 46 red T-914 runs → green, CSS only; 60/60 screenshots at 100% text byte-identical before and after.
+Check (implementer's report): layout → 207 passed; npm run check → 350 passed; npm run build → ok; npm run e2e → 1021 passed, 23 skipped, 954 s. One webkit-touch stall in an intermediate run (fixtures.ts:641, page.evaluate timeout 120 s), not repeated.
+Next: bring the e2e suite well under the Judge limit of 900 s without losing coverage → T-915 → candidate.
+Open questions: none yet.
