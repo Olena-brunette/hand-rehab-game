@@ -530,3 +530,10 @@ run and the Judge suite.
   quarantine unchanged, `read-failed`; (b) `setItem` refuses the full journal but accepts a shorter one → exactly the held entries remain,
   no stale ordinary put (guard for the existing fallback) — files: src/platform/storage/journal-recovery.ts, journal.ts, their tests,
   data-model.md ("Write journal") — AC: AC-10, AC-9 — check: test (a) FAILS before and PASSES after; `npm run check` green; full e2e green
+- [ ] T-916 Test speed (Lead; AC-15): `npm run e2e` takes 954 s, the Judge allows 900 s per command. Bring the full suite to 780 s or less on
+  the owner's laptop on AC power without losing coverage: every test title × project still exists, or its assertions demonstrably moved
+  into another test; same screens, sizes, text sizes and notice sets; no longer timeouts, no retries, no skips, no more workers than now, no
+  change to .claude/harness.json. Look first at repeated page loads and resizes in layout.spec.ts and a11y.spec.ts, fixed waits, repeated
+  in-page measuring, and the cost of `trace: 'retain-on-failure'` with screenshots (a failure must still leave an error, a DOM snapshot
+  and a screenshot) — files: e2e/**, playwright.config.ts — AC: AC-15 — check: full e2e green in ≤ 780 s; the before/after list of tests
+  and checked combinations matches; a deliberately broken layout rule still makes the layout tests fail
