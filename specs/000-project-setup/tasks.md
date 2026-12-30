@@ -563,7 +563,7 @@ run and the Judge suite.
   first and the button is reachable by scrolling. On completion the praise is in view. No smooth scrolling under reduced motion — files:
   src/view/frame/ReminderCard.tsx, GameFrame.tsx, CSS, e2e — AC: AC-5, AC-6, AC-12, AC-13, AC-17 — check: e2e at 390×844, 390×664,
   750×342 × 100/150/200% text × 0 and 1 notice; FAILS before, PASSES after; the focused control is never covered
-- [ ] T-920 Fix (code and clinical reviews; AC-11, AC-6, constitution I): (a) history restored after a reload is in random id order: sort by
+- [x] T-920 Fix (code and clinical reviews; AC-11, AC-6, constitution I): (a) history restored after a reload is in random id order: sort by
   `completedAt`, newest shown first, also after the journal merge; (b) an `action` input while a confirm dialog is open is credited, and
   completing behind the repeat dialog leaves it stuck: ignore actions while a dialog is open, still handle lost tracking; add it to
   contracts/input-source.md — files: src/platform/storage/repository.ts, src/domain/app-state.ts, contracts/input-source.md, unit tests —

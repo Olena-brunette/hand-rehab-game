@@ -6,6 +6,7 @@
 // T-072: `restore` validation and the safe recovery order (AC-9, AC-10) are tested at the end of this file.
 import { describe, expect, test, vi } from 'vitest';
 
+import { appReducer, initialAppState, lifecycleStep, type AppEvent } from '../../domain/app-state';
 import type { HistoryEntry, PersistOp, StoredGameRecord } from '../../domain/persist-ops';
 import { makeDoubleModule } from '../../domain/testing/doubles';
 import { createWriteJournal } from './journal';
@@ -867,6 +868,105 @@ describe('retry of failed writes', () => {
 // `restore` validates the journal puts like stored records, writes the valid ones to the store in their original order and clears
 // the journal only after that write has committed; invalid entries are set aside in `quarantine` (T-913, unusable-journal.test.ts);
 // suspended keys are never written.
+// T-920 (a): `restored.history` is oldest first by `completedAt`, entries of equal time by ascending `id` (the only tie order that is the
+// same before and after a journal entry has moved into the store); the history screen shows it reversed, so newest first (AC-11).
+describe('history order after a reload (T-920)', () => {
+  const restoreOptions = { modules: {}, newSeed: () => 9, notify: () => undefined };
+  const entryAt = (id: string, minute: number, level = 1): HistoryEntry => ({
+    ...history(id),
+    level,
+    completedAt: `2026-12-27T10:${String(minute).padStart(2, '0')}:00.000Z`,
+  });
+  const put = (value: HistoryEntry): StorePut => ({ store: 'history', value });
+  const ids = (entries: readonly HistoryEntry[]) => entries.map((entry) => entry.id);
+  const journalOf = (entries: readonly HistoryEntry[]) => {
+    let current: readonly unknown[] = entries.map(put);
+    return {
+      read: () => [...current],
+      save: (puts: readonly unknown[]) => {
+        current = [...puts];
+      },
+    };
+  };
+
+  // Completed in this order; sorted by id they would be a-third, k-second, m-fourth, z-first.
+  const inTimeOrder = [
+    entryAt('z-first', 1),
+    entryAt('k-second', 2),
+    entryAt('a-third', 3),
+    entryAt('m-fourth', 4),
+  ];
+
+  /** Saves `entries` in IndexedDB, reopens the database and restores, with `journaled` left in the write journal. */
+  async function reload(entries: readonly HistoryEntry[], journaled: readonly HistoryEntry[] = []) {
+    const name = dbName();
+    const first = await openRecordStore(name, indexedDB);
+    await first.store.write(entries.map(put));
+    first.close();
+    const second = await openRecordStore(name, indexedDB);
+    const repo = createRepository(second.store, { journal: journalOf(journaled) });
+    const restored = await repo.restore(restoreOptions);
+    await restored.recovery;
+    second.close();
+    return restored;
+  }
+
+  test('AC-9, AC-11: restored history is ordered by completion time, not by id', async () => {
+    const restored = await reload(inTimeOrder);
+    expect(ids(restored.history)).toEqual(['z-first', 'k-second', 'a-third', 'm-fourth']);
+  });
+
+  test('AC-9, AC-11: entries from the write journal take their place by completion time', async () => {
+    const [first, second, third, fourth] = inTimeOrder as [
+      HistoryEntry,
+      HistoryEntry,
+      HistoryEntry,
+      HistoryEntry,
+    ];
+    // Journaled: one older than a stored entry, one already stored (committed, but the page never heard of it).
+    const restored = await reload([first, third, fourth], [second, third]);
+    expect(ids(restored.history)).toEqual(['z-first', 'k-second', 'a-third', 'm-fourth']);
+  });
+
+  test('AC-9, AC-11: entries of equal time are ordered by id, the same with and without the journal', async () => {
+    const [a, b, c] = [entryAt('a', 5), entryAt('b', 5), entryAt('c', 5)];
+    const older = entryAt('x', 1);
+    const expected = ['x', 'a', 'b', 'c'];
+    const journaled = await reload([b, c, older], [a]);
+    expect.soft(ids(journaled.history), 'a journaled').toEqual(expected);
+    const stored = await reload([c, b, a, older]);
+    expect(ids(stored.history), 'all stored').toEqual(expected);
+  });
+
+  test('AC-9, AC-11: a completion after the reload is shown on top of the restored history', async () => {
+    const restored = await reload(inTimeOrder);
+    const modules = { plata: lifecycleStep(makeDoubleModule()) };
+    const step: AppEvent = {
+      type: 'INPUT',
+      gameId: 'plata',
+      input: { type: 'action', name: 'rep' },
+      at: '2026-12-27T11:00:00.000Z',
+    };
+    const events: readonly AppEvent[] = [
+      { type: 'HYDRATE', games: {}, history: restored.history, app: initialAppState().app },
+      { type: 'OPEN', gameId: 'plata', moduleId: 'plata', fresh: { taskId: 'b-new', seed: 1 } },
+      { type: 'START', gameId: 'plata' },
+      { type: 'REMINDER_CLOSE' },
+      step,
+      step,
+      step,
+    ];
+    const state = events.reduce((s, event) => appReducer(s, event, modules), initialAppState());
+    expect(ids([...state.history].reverse()), 'as the history screen shows it').toEqual([
+      'b-new',
+      'm-fourth',
+      'a-third',
+      'k-second',
+      'z-first',
+    ]);
+  });
+});
+
 describe('write journal (T-905)', () => {
   /** A journal in memory that records every save. */
   function memoryJournal(initial: unknown[] = []) {

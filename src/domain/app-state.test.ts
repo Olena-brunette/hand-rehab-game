@@ -237,6 +237,79 @@ describe('dialog state and tokens', () => {
   });
 });
 
+// T-920 (b): a confirm dialog covers the field, so an `action` behind it is not credited; lost tracking still pauses (constitution I).
+describe('input while a confirm dialog is open (T-920)', () => {
+  const lost: AppEvent = {
+    type: 'INPUT',
+    gameId: GAME,
+    input: { type: 'tracking', status: 'lost' },
+    at: AT,
+  };
+  const cancel: AppEvent = { type: 'DIALOG_CANCEL', via: 'button' };
+  const dialogs = [
+    ['repeat', { type: 'REPEAT_REQUEST', gameId: GAME, token: 'd1' }],
+    ['reset', { type: 'RESET_REQUEST', gameId: GAME, token: 'd1' }],
+  ] as const;
+
+  test.each(dialogs)(
+    'AC-6: an action behind the open %s dialog changes nothing: progress, lifecycle, history',
+    (kind, request) => {
+      const s = run(active(1), [request]);
+      expect(s.dialog?.kind).toBe(kind);
+      const after = run(s, [rep]);
+      expect.soft(task(after).progress.done, 'progress').toBe(1);
+      expect.soft(task(after).lifecycle, 'lifecycle').toBe('active');
+      expect(after, 'the event is rejected, so nothing is saved').toBe(s);
+    },
+  );
+
+  test.each(dialogs)(
+    'AC-6: actions behind the open %s dialog never complete the task or add a history entry',
+    (_kind, request) => {
+      const after = run(active(2), [request, rep, rep, rep]);
+      expect.soft(task(after).lifecycle, 'lifecycle').toBe('active');
+      expect.soft(task(after).progress.done, 'progress').toBe(2);
+      expect(after.history, 'history').toEqual([]);
+    },
+  );
+
+  test.each(dialogs)(
+    'AC-6: lost tracking behind the open %s dialog still pauses, keeping the progress and the dialog',
+    (_kind, request) => {
+      const s = run(active(1), [request]);
+      const after = run(s, [lost]);
+      expect(task(after).lifecycle).toBe('paused');
+      expect(task(after).progress.done).toBe(1);
+      expect(after.dialog).toEqual(s.dialog);
+      expect(after.history).toEqual([]);
+    },
+  );
+
+  test.each(dialogs)(
+    'AC-6: after the %s dialog is cancelled only new actions count, and completion adds one history entry',
+    (_kind, request) => {
+      const cancelled = run(active(1), [request, rep, cancel]);
+      expect(cancelled.dialog).toBeNull();
+      expect(task(cancelled).progress.done, 'the action behind the dialog is not credited').toBe(1);
+      const next = run(cancelled, [rep]);
+      expect(task(next).progress.done).toBe(2);
+      expect(task(next).lifecycle).toBe('active');
+      const done = run(next, [rep]);
+      expect(task(done).lifecycle).toBe('completed');
+      expect(done.history).toHaveLength(1);
+    },
+  );
+
+  test('AC-6: the repeat dialog can still be confirmed after enough ignored actions to finish the task', () => {
+    const s = run(active(0), [{ type: 'REPEAT_REQUEST', gameId: GAME, token: 'd2' }, rep, rep, rep]);
+    const confirmed = run(s, [{ type: 'REPEAT_CONFIRMED', gameId: GAME, token: 'd2' }]);
+    expect(confirmed.dialog, 'the dialog is not stuck').toBeNull();
+    expect(task(confirmed).lifecycle).toBe('ready');
+    expect(task(confirmed).taskState).toEqual({ done: 0 });
+    expect(confirmed.history).toEqual([]);
+  });
+});
+
 describe('HYDRATE', () => {
   function storedWith(lifecycle: ActiveTask['lifecycle']): GameRecord {
     const record = task(active(1));

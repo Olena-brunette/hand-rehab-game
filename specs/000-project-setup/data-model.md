@@ -74,6 +74,8 @@ Restore rule: `module.isChallenge(challenge) && module.validate(challenge, setti
 | `outcome` | `'completed'` | only outcome in 000; interrupted tasks are not history (AC-7: no credit) |
 
 Entries are never updated or deleted in 000 (no delete-history feature; reset keeps history, AC-8).
+Restored history (stored and journaled entries together) is ordered by `completedAt`, then `id`, ascending; the history screen shows it
+newest first (T-920).
 
 ### `app` — keyPath `key`, single record `key: 'app'` (`AppRecord`)
 | Field | Type | Validation |

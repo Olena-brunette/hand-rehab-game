@@ -37,4 +37,6 @@ Rules
 - Frame behaviour on `{ type:'tracking', status:'lost' }` while `active`: dispatch `PAUSE` (reason `input-lost`); nothing is credited while
   lost (constitution I). `status:'ok'` does **not** auto-resume; the player resumes.
 - Events are ignored unless the lifecycle is `active` and the reminder is closed.
+- While a confirm dialog (repeat or reset) is open, `action` events are ignored: nothing is credited behind it and the task cannot complete.
+  `tracking` events are the exception: `lost` still pauses the task, and the dialog stays open (T-920).
 - `setPose` / `gesture` (camera) extend this contract in S3 as new `InputEvent` variants; existing variants never change.

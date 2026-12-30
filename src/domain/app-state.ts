@@ -213,6 +213,8 @@ export function appReducer(state: AppState, event: AppEvent, modules: Modules): 
 
     case 'INPUT':
       if (state.reminderOpen) return state;
+      // A confirm dialog covers the field: actions behind it are not credited; lost tracking still pauses (constitution I).
+      if (state.dialog !== null && event.input.type === 'action') return state;
       return delegate(
         state,
         event.gameId,

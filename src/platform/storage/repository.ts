@@ -152,6 +152,15 @@ function putsFor(op: PersistOp): StorePut[] {
   }
 }
 
+/**
+ * Oldest first (T-920). `completedAt` is always `toISOString()` output, so text order is time order. Equal times go by `id`: the only
+ * tie order that stays the same once a journaled entry has moved into the store, which reads by `id`.
+ */
+const byCompletion = (a: HistoryEntry, b: HistoryEntry): number => {
+  if (a.completedAt !== b.completedAt) return a.completedAt < b.completedAt ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
 const targetOf = (op: PersistOp): string => (op.type === 'putApp' ? 'app' : op.record.gameId);
 
 export function createRepository(store: RecordStore, options: RepositoryOptions = {}): Repository {
@@ -369,6 +378,7 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
         else history.push(entry);
       } else if (put.store === 'app') app = put.value as AppRecord;
     }
+    history.sort(byCompletion);
 
     let recovery: Promise<void> = Promise.resolve();
     if (entries.length > 0 || aside.length > 0) {
