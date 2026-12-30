@@ -241,3 +241,9 @@ Done: the owner cancelled the old run, new run on the same branch (review base s
 Check (implementer's report): npm run check → 367 passed; Playwright reset, reminder, persistence, history-settings, test-mode → 177 passed.
 Next: T-917 → T-918 → T-919 → candidate.
 Open questions: none.
+
+## 2026-12-30 — 000-project-setup — T-917 say how to start instead of a disabled step button (attempt 1, SHA 6a2b6f3)
+Done: the check field shows no step button while it cannot act; the frame shows a start/continue line in every game; contract rule added.
+Check (implementer's report): npm run check → 368 passed; Playwright start-hint, layout, frame, focus, reminder, status-region, reset, test-mode, a11y → 871 passed, 23 skipped.
+Next: T-918 → T-919 → candidate. At 200% text on 390×664 the line is below the fold (the named button is in view): consider in T-919.
+Open questions: none.
