@@ -259,3 +259,9 @@ Done: sticky «Зрозуміло» with the reminder text shown from its start,
 Check (implementer's report): npm run check → 382 passed; npm run build → ok; full npm run e2e → 1189 passed, 570 s.
 Next: candidate → Judge → Verifier → reviewers (review base 44c9446).
 Open questions: none. For the reviewers: the button is lower (48 px) than its neighbours at 200% text; its focus ring is clipped by a few px at 390×664 / 200%.
+
+## 2026-12-30 — 000-project-setup — Judge FAIL on 8ef2f9a: e2e hung, not a test failure (attempt 1 → 2)
+Done: e2e hit the 900 s limit. Evidence: the last dev-server output came at 570 s (the suite's usual length), then silence; 15 min later one Playwright worker was still waiting for an orphaned WebKitNetworkProcess whose browser process had gone. The individual results were lost: the evidence keeps only the tail of stderr. Leftover processes of this Judge run stopped by PID, ports 5180 and 4180 free.
+Check: the same suite on the same product code passed before the commit → 1189 passed, 570 s (implementer).
+Next: the Judge again on unchanged code. If the hang repeats, a helper round on the WebKit shutdown, not a longer limit.
+Open questions: the cause is inside Playwright WebKit on Windows or its load; not proven. Earlier single WebKit stalls are recorded under T-908 and T-914.
