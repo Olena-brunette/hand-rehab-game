@@ -557,6 +557,12 @@ run and the Judge suite.
   src/view/components/Button.tsx, contracts/, e2e — AC: AC-13, AC-4, AC-6, AC-8 — check: real touch taps 100, 200, 300 and 500 ms apart on
   the three pairs all act, 100% and 200% text; a click without pointerdown acts; the red ones FAIL before and all PASS after; the T-903
   tests stay green unchanged
+  Clarified 2026-12-30 (Lead, after the red tests; replaces "no timing constants" for one case): the destructive confirm buttons
+  («Скинути рівень», «Почати знову») ignore a pointer press that belongs to a fast series: the previous pointer press anywhere on the
+  page began less than one named interval earlier (start with 500 ms, by event time). Every ignored press extends the series, so any
+  number of fast taps is safe; after a pause the button always works, on its whole area. Keyboard activation is never delayed. Nothing
+  shows a countdown and no timer runs. Everywhere else the rule stays state-based. Near misses act, except a press inside the box of the
+  button that was just activated and has gone (keeps the T-903 touch test)
 - [ ] T-919 Fix (UX and clinical reviews; AC-5, AC-6, AC-12): at 150-200% text on phones the reminder opens scrolled past its text (2-36%
   visible) and the completion praise is off-screen. When the reminder opens, its title and the start of its text are in view, focus stays
   on «Зрозуміло» and the button is described by the text (`aria-describedby`); where card and button do not fit together, the text comes
