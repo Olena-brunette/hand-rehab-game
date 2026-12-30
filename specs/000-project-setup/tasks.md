@@ -511,7 +511,7 @@ run and the Judge suite.
   unchanged, raw entry kept) — files: src/platform/storage/repository.ts, journal.ts, schema.ts if needed, their tests,
   e2e/storage-failure.spec.ts, specs/000-project-setup/data-model.md ("Write journal", "Notices", "Safe recovery order") — AC: AC-10,
   AC-9 — check: the new tests FAIL before and PASS after; `npm run check` green; full e2e green
-- [ ] T-914 Fix (advisory UX review of a78498d, finding 1; AC-13, AC-12, WCAG 2.2 AA 1.4.4): on the screens outside the game frame a storage
+- [x] T-914 Fix (advisory UX review of a78498d, finding 1; AC-13, AC-12, WCAG 2.2 AA 1.4.4): on the screens outside the game frame a storage
   notice at large text leaves the scrolling middle less than one line high, so the room screen's only message («Цей відсік ще
   ремонтують…») cannot be read even by scrolling. Measured middle: 14 px at 750×342 / 200%, 1 px at 375×553 / 200%, 3 px at 667×331 / 200%,
   30 px at 844×390 / 150% for «Вантажний відсік» (one line: 44 px at 200%, 33 px at 150%). Required for room (all five names), history,

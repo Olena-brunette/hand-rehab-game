@@ -553,6 +553,47 @@ export async function arriveInFrameState(page: Page, id: NoticeFrameId): Promise
   await expectInWalkState(page, walkState(id));
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// The screens outside the game frame with and without storage notices showing (T-914; AC-10, AC-12, AC-13).
+
+/** Screens outside the game frame (ids of `STATE_SET`). */
+export type NoticeScreenId = 'station' | `room:${GameId}` | 'history' | 'settings';
+
+/** Shows the notices of `set` and leaves the player on the station. */
+export async function enterStationWithNotices(page: Page, set: FrameNoticeSet): Promise<void> {
+  if (set.length === 0) {
+    await walkFreshStation(page);
+    return;
+  }
+  await enterFrameWithNotices(page, set);
+  await press(page, UI.toStation);
+  await pollScreen(page, 'station', 'walker: «До станції» returns to the station');
+}
+
+/** Goes to screen `id` from any other screen outside the frame through «Назад» and the station's own controls, at any size. */
+export async function goToScreen(page: Page, id: NoticeScreenId): Promise<void> {
+  if ((await state(page)).screen.name !== 'station') {
+    await press(page, UI.back);
+    await pollScreen(page, 'station', `walker: «${UI.back}» returns to the station`);
+  }
+  if (id === 'station') return;
+  if (id === 'history' || id === 'settings') {
+    await press(page, id === 'history' ? UI.history : UI.settings);
+    await pollScreen(page, id, `walker: ${id} opens from the station`);
+    return;
+  }
+  const gameId = id.slice('room:'.length) as GameId;
+  await page
+    .locator('main')
+    .getByRole('listitem')
+    .getByRole('button')
+    .filter({ hasText: ROOM_NAMES[gameId] })
+    .dispatchEvent('click');
+  await expect
+    .poll(async () => (await state(page)).screen, { message: `walker: room ${gameId} opens` })
+    .toEqual({ name: 'room', gameId });
+}
+
 /** Asserts that the app is in walk state `s` (screen, lifecycle, reminder, dialog), via `getState()`. */
 export async function expectInWalkState(page: Page, s: WalkState): Promise<void> {
   if (!s.frame) return;
@@ -575,8 +616,11 @@ export async function expectInWalkState(page: Page, s: WalkState): Promise<void>
 // ---------------------------------------------------------------------------------------------------------------------
 // Text size (AC-12, AC-13): 200% is emulated with the root font size and rem-only CSS (research.md "200% text").
 
+/** Text sizes of the tests, in percent; 150% is a usual phone setting between the default and the 200% of WCAG 1.4.4 (T-914). */
+export type TextSize = 100 | 150 | 200;
+
 /** Sets the root font size to `percent` of the browser default (100 restores the stylesheet value) and waits for layout. */
-export async function setTextSize(page: Page, percent: 100 | 200): Promise<void> {
+export async function setTextSize(page: Page, percent: TextSize): Promise<void> {
   await page.evaluate(async (p) => {
     const root = document.documentElement;
     if (p === 100) root.style.removeProperty('font-size');

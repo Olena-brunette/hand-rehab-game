@@ -57,3 +57,14 @@
     padding-inline: 0.125rem;
   }
 }
+
+/* The same beside a station, room, history or settings screen (global.css); the game frame sizes its notice column itself. */
+@container shell (16.5rem <= width < 26rem) and (height < 16rem) {
+  :global(.notices):has(~ :global(.screen)) .banner {
+    padding-inline: var(--space-1);
+  }
+
+  :global(.notices):has(~ :global(.screen)) .dismiss {
+    padding-inline: 0.125rem;
+  }
+}

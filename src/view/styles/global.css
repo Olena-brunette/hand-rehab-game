@@ -167,16 +167,10 @@ textarea {
 
 /*
  * Short viewport for the text size (< 16rem tall: 844×390 at 200% text; at 100% text only below 256 px). AC-12.
- * The screen header drops its pinned minimum height and padding, so the middle keeps room for a control.
  * With a storage notice, the shell becomes two columns: marker and notices at the start (the notices scroll), the current screen
- * at the end over the full height. Header and footer still never scroll. The game frame has its own layout (GameFrame.module.css).
+ * at the end over the full height. The game frame has its own layout (GameFrame.module.css).
  */
 @container shell (height < 16rem) {
-  .screen-header {
-    min-height: 0;
-    padding-block: 0;
-  }
-
   .app-shell:has(> .notices) {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -193,6 +187,88 @@ textarea {
   .notices ~ .screen {
     grid-column: 2;
     grid-row: 1 / -1;
+  }
+}
+
+/*
+ * Station, rooms, history and settings at large text (AC-12, AC-13). They are the only users of .screen, so nothing below reaches the
+ * game frame.
+ */
+
+/*
+ * Short landscape: the header drops its pinned height and padding, and the footer moves beside the middle, so only one low bar takes
+ * height. The order stays header, middle, footer.
+ */
+@container shell (height < 17rem) {
+  .screen-header {
+    min-height: 0;
+    padding-block: 0;
+  }
+}
+
+@container shell (height < 17rem) and (min-width: 20rem) {
+  .screen {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header header'
+      'middle footer';
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .screen:has(> .screen-footer) {
+    column-gap: var(--control-item-gap);
+  }
+
+  .screen-footer {
+    align-self: end;
+    padding-block: 0;
+  }
+
+  /* Notices beside the screen: their column holds the longest word of the dismiss button. */
+  .app-shell:has(> .notices ~ .screen) {
+    grid-template-columns: minmax(8.25rem, 2fr) minmax(0, 3fr);
+  }
+}
+
+/* With a notice there is no height left for fixed bars: the whole screen scrolls as one, and «Назад» sticks to its top. */
+@container shell (height < 17rem) or ((width < 21.5rem) and (height < 26rem)) {
+  .notices ~ .screen {
+    display: block;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--space-3);
+  }
+
+  .notices ~ .screen > .screen-middle {
+    overflow: visible;
+  }
+
+  /* Focus stops below the stuck button, and a checkbox keeps its wrapped label in view. */
+  .notices ~ .screen:has(> .screen-header > button) {
+    scroll-padding-block: 3.5rem 1.5rem;
+  }
+
+  /* No box of its own, so the button sticks for the length of the screen and not of the header. */
+  .notices ~ .screen > .screen-header:has(> button) {
+    display: contents;
+  }
+
+  .notices ~ .screen > .screen-header > button {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+/* The station has no «Назад», only a low title: from 12rem on that title stays fixed and its middle scrolls, as without a notice. */
+@container shell (12rem <= height < 17rem) {
+  .notices ~ .screen:not(:has(> .screen-header > button)) {
+    display: grid;
+    overflow: visible;
+  }
+
+  .notices ~ .screen:not(:has(> .screen-header > button)) > .screen-middle {
+    overflow: hidden auto;
   }
 }
 

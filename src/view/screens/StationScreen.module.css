@@ -54,6 +54,17 @@
   transition: background-color var(--transition-fast) ease;
 }
 
+/*
+ * Very short landscape (750×342 or 667×331 at 200% text): a whole card with its focus outline still fits below the title (AC-13).
+ * The negative margin takes back most of the middle's scroll padding, which would push one end of so tall a card out of view.
+ */
+@container shell (height < 12rem) {
+  .room {
+    padding-block: var(--space-1);
+    scroll-margin-block: calc(-1 * var(--space-2));
+  }
+}
+
 .room:hover {
   background: var(--color-surface-raised);
 }

@@ -13,12 +13,16 @@ import {
   type Box,
   enterFrameWithNotices,
   enterState,
+  enterStationWithNotices,
   expect,
   expectInWalkState,
   FRAME_NOTICE_SETS,
+  goToScreen,
   measureTargets,
   type NoticeFrameId,
+  type NoticeScreenId,
   overlappingPairs,
+  ROOM_NAMES,
   SAFARI_TOOLBAR_VIEWPORTS,
   setTextSize,
   setViewport,
@@ -27,13 +31,13 @@ import {
   state,
   STATE_SET,
   test,
+  type TextSize,
   UI,
   VIEWPORTS,
   walkState,
 } from './fixtures';
 
 const TEXT_SIZES = [100, 200] as const;
-type TextSize = (typeof TEXT_SIZES)[number];
 
 const PHONE_PORTRAIT = { width: 390, height: 844 } as const;
 const PHONE_LANDSCAPE = { width: 844, height: 390 } as const;
@@ -218,17 +222,21 @@ async function progressFacts(page: Page): Promise<ProgressFacts> {
   });
 }
 
-/** Problems of one state at one size (empty = AC-12 holds there). */
+/**
+ * Problems of one state at one size (empty = AC-12 holds there). `bars: 'free'` lets header and footer scroll with the content
+ * (T-914 accepts that at large text); the caller then checks itself what has to stay in view.
+ */
 async function layoutProblems(
   page: Page,
   stateId: string,
   v: Size,
   text: TextSize,
-  options: { progressPlace?: 'pinned' | 'any' } = {},
+  options: { progressPlace?: 'pinned' | 'any'; bars?: 'fixed' | 'free' } = {},
 ): Promise<string[]> {
   const s = walkState(stateId);
   const at = where(stateId, v, text);
   const pinned = options.progressPlace !== 'any';
+  const barsFixed = options.bars !== 'free';
   const problems: string[] = [];
   const facts = await regionFacts(page);
   if (facts.scrollWidth > facts.clientWidth)
@@ -250,14 +258,15 @@ async function layoutProblems(
 
   if (s.dialog === null) {
     for (const bar of facts.bars) {
-      if (bar.insideScroller) problems.push(`${at}: <${bar.tag}> is inside the scrolling middle`);
+      if (barsFixed && bar.insideScroller)
+        problems.push(`${at}: <${bar.tag}> is inside the scrolling middle`);
       if (bar.overflowX > TOLERANCE || bar.overflowY > TOLERANCE)
         problems.push(
           `${at}: <${bar.tag}> overflows instead of wrapping (x +${String(bar.overflowX)}, y +${String(bar.overflowY)})`,
         );
     }
     for (const i of targets)
-      if (i.bar !== null && !i.inViewNow)
+      if (barsFixed && i.bar !== null && !i.inViewNow)
         problems.push(`${at}: header/footer control ${i.label} is not in view without scrolling`);
   }
 
@@ -588,14 +597,17 @@ const PINNED_CONTROLS: Record<NoticeFrameId, readonly string[]> = {
 };
 
 interface FrameView {
-  /** Height of the scrolling middle the player really sees (clipped by the viewport and every clipping ancestor). */
+  /**
+   * Height the player really sees of the region that scrolls the content: clipped by the viewport and every clipping ancestor,
+   * without what sticks on top of it (a pinned «Назад»). The smallest, if heading and texts scroll in different regions.
+   */
   middleHeight: number;
   /** One control plus one line of text at the current text size (tokens --target-min and --text-line-height). */
   roomNeeded: number;
   focus: { name: string; height: number; visible: number };
   /** Text lines that no scrolling brings fully into view uncovered. */
   unreadable: string[];
-  /** Buttons whose label spills out of the button box. */
+  /** Buttons and option labels whose text spills out of their box. */
   spilled: string[];
 }
 
@@ -642,8 +654,6 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
       visible: shownPart(active, focusRect).height,
     };
 
-    const heading = document.querySelector('main h1');
-    const middle = heading === null ? undefined : ancestors(heading).find(scrolls);
     const probe = document.createElement('div');
     probe.style.cssText =
       'position:absolute;visibility:hidden;height:calc(var(--target-min) + var(--text-line-height))';
@@ -654,6 +664,13 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
     const texts = Array.from(document.querySelectorAll('main p, main h1, main h2')).filter(
       (el) => wanted.includes(name(el)) || el.tagName === 'H1' || el.closest('[role=region]') !== null,
     );
+    const middles = new Set(texts.flatMap((el) => ancestors(el).find(scrolls) ?? []));
+    const middleHeights = Array.from(middles, (m) => {
+      const stuck = Array.from(m.querySelectorAll('*'))
+        .filter((el) => getComputedStyle(el).position === 'sticky' && el.matches('button, :has(button)'))
+        .map((el) => shownPart(el, el.getBoundingClientRect()).height);
+      return shownPart(m, m.getBoundingClientRect()).height - Math.max(0, ...stuck);
+    });
     const unreadable = wanted
       .filter((w) => !texts.some((el) => name(el) === w))
       .map((w) => `«${w}» is missing`);
@@ -684,7 +701,7 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
     }
     for (const o of offsets) o.el.scrollTop = o.top;
 
-    const spilled = Array.from(document.querySelectorAll('button'))
+    const spilled = Array.from(document.querySelectorAll('button, main label'))
       .filter((b) => {
         const box = b.getBoundingClientRect();
         return linesOf(b).some(
@@ -697,7 +714,7 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
       })
       .map(name);
     return {
-      middleHeight: middle === undefined ? 0 : shownPart(middle, middle.getBoundingClientRect()).height,
+      middleHeight: middles.size === 0 ? 0 : Math.min(...middleHeights),
       roomNeeded,
       focus,
       unreadable,
@@ -849,6 +866,168 @@ test.describe('AC-13, AC-5, AC-10, AC-16: no frame control is lost on smaller ph
       await setTextSize(page, 100);
       expect(problems, `smaller phones ${withNotices(set)}`).toEqual([]);
     });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The screens outside the game frame with 0, 1 and 2 storage notices (T-914; WCAG 2.2 AA 1.4.4). Two layouts are fine: a middle
+// that keeps room for its content, or everything below «Назад» scrolling. The checks ask only what the player sees and reaches.
+
+const LONGEST_ROOM = 'room:vantazhnyi';
+const OTHER_ROOMS = ['room:plata', 'room:pult', 'room:energokontakty', 'room:manipuliator'] as const;
+const SCREENS = ['station', LONGEST_ROOM, 'history', 'settings'] as const;
+const SCREEN_TEXT_SIZES = [100, 150, 200] as const;
+const SCREEN_VIEWPORTS: readonly Size[] = [...VIEWPORTS, ...SAFARI_TOOLBAR_VIEWPORTS];
+/** The least room for the content: the phones, at large text. */
+const TIGHT_SIZES = PHONES.flatMap((v) => ([150, 200] as const).map((text) => ({ v, text })));
+
+/** Texts (src/i18n/uk.ts) and controls of each screen; the heading and the notices' texts are always read too. */
+function screenContent(id: NoticeScreenId): { texts: readonly string[]; controls: readonly string[] } {
+  switch (id) {
+    case 'station':
+      return {
+        texts: ['Станцію ще не відремонтовано', 'Відсіки станції'],
+        controls: [
+          'ремонт',
+          ...Object.values(ROOM_NAMES),
+          UI.history,
+          UI.settings,
+          'Перевірочне завдання (тестовий режим)',
+        ],
+      };
+    case 'history':
+      return {
+        texts: ['Тут з’являтимуться завершені завдання. Почни ремонт, коли захочеш.'],
+        controls: [UI.back],
+      };
+    case 'settings':
+      return {
+        texts: [
+          'Ця гра доповнює, але не замінює програму вправ, узгоджену з твоїм фахівцем.',
+          'Типово відповідає налаштуванням пристрою.',
+        ],
+        controls: [UI.back, 'Зменшити анімацію'],
+      };
+    default:
+      return {
+        texts: [
+          'Цей відсік ще ремонтують. Гра тут з’явиться згодом, а поки можна зазирнути до інших відсіків.',
+        ],
+        controls: [UI.back, UI.toStation],
+      };
+  }
+}
+
+/** Scrolls every region of the page to its start or end. */
+async function scrollAll(page: Page, to: 'start' | 'end'): Promise<void> {
+  await page.evaluate((target) => {
+    for (const el of Array.from(document.querySelectorAll('body *')))
+      if (target === 'start') el.scrollTop = 0;
+      else if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
+  }, to);
+}
+
+/** Problems of screen `id` at one size; the page must show it already. */
+async function noticeScreenProblems(
+  page: Page,
+  id: NoticeScreenId,
+  v: Size,
+  text: TextSize,
+  notices: number,
+): Promise<string[]> {
+  const at = where(id, v, text);
+  const problems: string[] = [];
+  const { texts, controls } = screenContent(id);
+  await scrollAll(page, 'start');
+
+  const view = await frameView(page, texts);
+  // Smaller phones: everything must be reachable, the size of the region is not fixed.
+  const roomRequired = !SMALL_PHONE_VIEWPORTS.some((s) => sameSize(s, v));
+  if (roomRequired && view.middleHeight < view.roomNeeded - TOLERANCE)
+    problems.push(
+      `${at}: the content region shows ${view.middleHeight.toFixed(0)} px, a control plus a line of text need ${view.roomNeeded.toFixed(0)} px`,
+    );
+  for (const u of view.unreadable) problems.push(`${at}: cannot be scrolled fully into view: ${u}`);
+  for (const s of view.spilled) problems.push(`${at}: the label of «${s}» spills out of its button`);
+
+  // No visual change at 100% text at the AC-12 sizes: header and footer are fixed bars there.
+  const usual = text === 100 && VIEWPORTS.some((s) => sameSize(s, v));
+  problems.push(...(await layoutProblems(page, id, v, text, { bars: usual ? 'fixed' : 'free' })));
+
+  // A control hidden to make room is a lost control too.
+  const labels = (await measureTargets(page)).map((i) => i.label);
+  for (const name of controls)
+    if (!labels.some((l) => l.includes(name))) problems.push(`${at}: «${name}» is not shown`);
+  const expected = controls.length + notices;
+  if (labels.length !== expected)
+    problems.push(`${at}: ${String(labels.length)} controls, expected ${String(expected)}`);
+
+  if (id !== 'station')
+    for (const to of ['start', 'end'] as const) {
+      await scrollAll(page, to);
+      const back = (await measureTargets(page)).find((i) => i.label === `button «${UI.back}»`);
+      if (back?.inViewNow !== true)
+        problems.push(`${at}: «${UI.back}» is not in view with the content scrolled to its ${to}`);
+    }
+  await scrollAll(page, 'start');
+  return problems;
+}
+
+test.describe('AC-13, AC-12, AC-10: station, rooms, history and settings stay readable and usable with 0, 1 and 2 storage notices (T-914)', () => {
+  for (const set of FRAME_NOTICE_SETS) {
+    for (const id of SCREENS)
+      test(`AC-13, AC-12, AC-10: ${id} ${withNotices(set)}: room for the content, all text readable, every control reachable${id === 'station' ? '' : ', «Назад» in view'} at 100%, 150% and 200% text`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await setViewport(page, PHONE_PORTRAIT);
+        await enterStationWithNotices(page, set);
+        await goToScreen(page, id);
+        const problems: string[] = [];
+        for (const v of SCREEN_VIEWPORTS)
+          for (const text of SCREEN_TEXT_SIZES) {
+            await resizeTo(page, v, text);
+            problems.push(...(await noticeScreenProblems(page, id, v, text, set.length)));
+          }
+        await setTextSize(page, 100);
+        expect(problems, `the screen "${id}" ${withNotices(set)}`).toEqual([]);
+      });
+
+    test(`AC-13, AC-12, AC-10: the other four rooms ${withNotices(set)}: the same on phones at 150% and 200% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await setViewport(page, PHONE_PORTRAIT);
+      await enterStationWithNotices(page, set);
+      const problems: string[] = [];
+      for (const id of OTHER_ROOMS) {
+        await goToScreen(page, id);
+        for (const { v, text } of TIGHT_SIZES) {
+          await resizeTo(page, v, text);
+          problems.push(...(await noticeScreenProblems(page, id, v, text, set.length)));
+        }
+      }
+      await setTextSize(page, 100);
+      expect(problems, `the other rooms ${withNotices(set)}`).toEqual([]);
+    });
+
+    test(`AC-13, AC-10: smaller phones at 200% text ${withNotices(set)}: every control and all text of the station, rooms, history and settings can be brought into view, «Назад» needs no scrolling`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await setViewport(page, PHONE_PORTRAIT);
+      await enterStationWithNotices(page, set);
+      const problems: string[] = [];
+      for (const id of [...SCREENS, ...OTHER_ROOMS]) {
+        await goToScreen(page, id);
+        for (const v of SMALL_PHONE_VIEWPORTS) {
+          await resizeTo(page, v, 200);
+          problems.push(...(await noticeScreenProblems(page, id, v, 200, set.length)));
+        }
+      }
+      await setTextSize(page, 100);
+      expect(problems, `smaller phones ${withNotices(set)}`).toEqual([]);
+    });
+  }
 });
 
 test.describe('AC-12: two-column control column', () => {
