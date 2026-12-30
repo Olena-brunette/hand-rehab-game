@@ -3,6 +3,8 @@
 //
 // Servers (playwright.config.ts `webServer`): the dev server on 5180 serves test mode (`?input=sim` needs the DEV build),
 // the preview server on 4180 serves the production build (no test mode).
+import { writeFile } from 'node:fs/promises';
+
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 
@@ -122,6 +124,8 @@ export function isLocalUrl(raw: string): boolean {
 interface Fixtures {
   /** Non-localhost requests made during the test; the guard aborts them and fails the test at teardown. */
   externalRequests: string[];
+  /** Attaches the DOM of every open page to a failed test (the config records no trace, T-916). */
+  domOnFailure: undefined;
 }
 
 export const test = base.extend<Fixtures>({
@@ -144,6 +148,23 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
+  // With the screenshot of the config and the error this is what a failure leaves. The dev server inlines the CSS, so the file opens
+  // with its styles.
+  domOnFailure: [
+    async ({ context }, use, testInfo) => {
+      await use(undefined);
+      if (testInfo.status === testInfo.expectedStatus) return;
+      for (const [i, page] of context.pages().entries()) {
+        const body = await page.content().catch((e: unknown) => `<!-- no DOM snapshot: ${String(e)} -->`);
+        // A file in the test's own folder, next to the screenshot; an attached body would only be in the HTML report.
+        const name = `dom-${String(i + 1)}.html`;
+        const file = testInfo.outputPath(name);
+        await writeFile(file, body);
+        await testInfo.attach(name, { path: file, contentType: 'text/html' });
+      }
+    },
+    { auto: true },
+  ],
 });
 
 /** Opens the app in test mode (`/?input=sim` on the dev server) and waits until `window.__rehabTest` v1 is installed. */
@@ -151,7 +172,7 @@ export async function openSim(page: Page, path = '/'): Promise<void> {
   const url = new URL(path, DEV_URL);
   url.searchParams.set('input', 'sim');
   await page.goto(url.toString());
-  await page.waitForFunction(() => window.__rehabTest?.version === 1);
+  await page.waitForFunction(() => window.__rehabTest?.version === 1, undefined, { polling: 20 });
 }
 
 /** Synchronous `getState()` snapshot of the test API (contracts/rehab-test-api.md). */
@@ -335,7 +356,7 @@ async function walkStep(page: Page): Promise<void> {
 async function walkReload(page: Page): Promise<void> {
   await whenIdle(page);
   await page.reload();
-  await page.waitForFunction(() => window.__rehabTest?.version === 1);
+  await page.waitForFunction(() => window.__rehabTest?.version === 1, undefined, { polling: 20 });
   await pollScreen(page, 'station', 'walker: the reload shows the station');
 }
 
@@ -619,34 +640,38 @@ export async function expectInWalkState(page: Page, s: WalkState): Promise<void>
 /** Text sizes of the tests, in percent; 150% is a usual phone setting between the default and the 200% of WCAG 1.4.4 (T-914). */
 export type TextSize = 100 | 150 | 200;
 
-/** Sets the root font size to `percent` of the browser default (100 restores the stylesheet value) and waits for layout. */
+/**
+ * Sets the root font size to `percent` of the browser default (100 restores the stylesheet value) and lays the page out.
+ * No frame wait: the app's layout is CSS only (container queries, no resize handlers or observers, only colours have transitions),
+ * and reading a box makes the browser finish style and layout first, so the next measurement sees the final layout. A layout driven
+ * by script would need a frame wait here again.
+ */
 export async function setTextSize(page: Page, percent: TextSize): Promise<void> {
-  await page.evaluate(async (p) => {
+  await page.evaluate((p) => {
     const root = document.documentElement;
     if (p === 100) root.style.removeProperty('font-size');
     else root.style.setProperty('font-size', `${String(p)}%`, 'important');
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          resolve();
-        });
-      });
-    });
+    root.getBoundingClientRect();
   }, percent);
 }
 
-/** Sets the viewport and waits two frames, so container queries and the dialog re-layout have settled. */
+/**
+ * Sets the viewport, waits until the page really has that size (WebKit applies it late, and can keep the old height after a
+ * height-only resize) and lays the page out; no frame wait, see `setTextSize`. Polls with a timer, because WebKit sometimes stops
+ * delivering animation frames. A test about the app's reaction to the `resize` event has to wait for frames itself.
+ */
 export async function setViewport(page: Page, size: { width: number; height: number }): Promise<void> {
   await page.setViewportSize({ width: size.width, height: size.height });
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            resolve();
-          });
-        });
-      }),
+  // Nothing is laid out before the first load, and a blank page has no viewport meta (a touch profile reports 980 px).
+  if (page.url() === 'about:blank') return;
+  await page.waitForFunction(
+    ({ width, height }) => {
+      if (window.innerWidth !== width || window.innerHeight !== height) return false;
+      document.documentElement.getBoundingClientRect();
+      return true;
+    },
+    { width: size.width, height: size.height },
+    { polling: 10, timeout: 10_000 },
   );
 }
 

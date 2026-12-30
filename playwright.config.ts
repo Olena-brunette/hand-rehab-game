@@ -11,7 +11,9 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    trace: 'retain-on-failure',
+    // Recording a trace for every test took about half of the suite's time (T-916). A failure leaves the error, a screenshot and the
+    // DOM (`domOnFailure` in e2e/fixtures.ts); for a full trace rerun that test with `--trace on`.
+    trace: 'off',
     screenshot: 'only-on-failure',
   },
   projects: [

@@ -292,6 +292,7 @@ async function layoutProblems(
   return problems;
 }
 
+/** Two animation frames: the app has received the `resize` event and rendered what it does in response. */
 async function frames(page: Page): Promise<void> {
   await page.evaluate(
     () =>
@@ -326,6 +327,7 @@ test.describe('AC-12: every state of S at five viewports and 200% text', () => {
       await setTextSize(page, 100);
       expect(problems, `AC-12: layout problems in state "${s.id}"`).toEqual([]);
       // AC-12: resizing keeps the current screen, dialog, level and task state.
+      await frames(page);
       await expectInWalkState(page, s);
       const after = await state(page);
       expect(
@@ -558,15 +560,9 @@ const NOTICE_FRAMES = ['game-active', 'pause-reminder', 'game-completed'] as con
 const withNotices = (set: readonly string[]): string =>
   set.length === 0 ? 'without a notice' : `with ${set.join(' + ')}`;
 
-/** Resizes and checks that the page really has that size (WebKit can keep the old height after a height-only resize). */
 async function resizeTo(page: Page, v: Size, text: TextSize): Promise<void> {
   await setViewport(page, v);
   await setTextSize(page, text);
-  await expect
-    .poll(() => page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })), {
-      message: `setup: the page is ${sizeLabel(v)}`,
-    })
-    .toEqual({ width: v.width, height: v.height });
 }
 
 /** Texts of src/i18n/uk.ts the player must be able to read in each state (the reminder is read from its region). */
