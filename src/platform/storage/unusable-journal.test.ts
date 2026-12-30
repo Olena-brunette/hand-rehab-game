@@ -83,8 +83,16 @@ async function device(options: { stored: readonly StorePut[]; journal: string; w
   await opened.store.write(options.stored);
   const items = new Map<string, string>([[key, options.journal]]);
   const committed: QuarantineEntry[] = [];
-  /** `copy`: no copy can be made in any place. `full`: `localStorage` accepts nothing at all, not even a new journal. */
-  const control: { fails: 'copy' | 'full' | null } = { fails: null };
+  /**
+   * `copy`: no copy can be made in any place. `full`: `localStorage` accepts nothing at all, not even a new journal. `database`: no
+   * copy and no write to the database. `maxJournal`: the longest text `localStorage` accepts. `dies`: the page is gone right after its
+   * next commit, before it hears of it.
+   */
+  const control: { fails: 'copy' | 'full' | 'database' | null; maxJournal: number; dies: boolean } = {
+    fails: null,
+    maxJournal: Infinity,
+    dies: false,
+  };
   /** Moments when a watched value was nowhere on the device. */
   const lost: string[] = [];
 
@@ -122,8 +130,8 @@ async function device(options: { stored: readonly StorePut[]; journal: string; w
     },
     getItem: (itemKey) => items.get(itemKey) ?? null,
     setItem: (itemKey, value) => {
-      if (control.fails === 'full' || (control.fails === 'copy' && itemKey !== key))
-        throw new DOMException('full', 'QuotaExceededError');
+      const refused = control.fails === 'full' || (control.fails !== null && itemKey !== key);
+      if (refused || value.length > control.maxJournal) throw new DOMException('full', 'QuotaExceededError');
       items.set(itemKey, value);
       check(`setItem ${itemKey}`);
     },
@@ -138,9 +146,11 @@ async function device(options: { stored: readonly StorePut[]; journal: string; w
     getAll: (s) => opened.store.getAll(s),
     async write(puts) {
       const copies = puts.flatMap((put) => (put.store === 'quarantine' ? [put.value] : []));
-      if (control.fails !== null && copies.length > 0) throw new DOMException('full', 'QuotaExceededError');
+      if (control.fails === 'database' || (control.fails !== null && copies.length > 0))
+        throw new DOMException('full', 'QuotaExceededError');
       await opened.store.write(puts);
       committed.push(...structuredClone(copies));
+      if (control.dies) await new Promise<never>(() => undefined);
     },
   };
 
@@ -166,14 +176,14 @@ async function device(options: { stored: readonly StorePut[]; journal: string; w
   }
 
   /** A page load: a new repository on the same device. `atOnce` ops are queued before recovery has settled. */
-  async function boot(atOnce: readonly PersistOp[] = []) {
+  async function boot(atOnce: readonly PersistOp[] = [], plata = makeDoubleModule()) {
     const notices: NoticeKind[] = [];
     /** Notices about unusable data that came before all of it had a committed copy. */
     const early: NoticeKind[] = [];
     const onError = vi.fn();
     const repo = createRepository(store, { onError, journal: createWriteJournal(key, () => storage) });
     const restored = await repo.restore({
-      modules: { plata: makeDoubleModule() },
+      modules: { plata },
       newSeed: () => 7,
       now: () => AT,
       notify: (kind) => {
@@ -187,7 +197,8 @@ async function device(options: { stored: readonly StorePut[]; journal: string; w
     return { repo, restored, notices, early, onError };
   }
 
-  return { boot, raw, control, lost, copiesOf, inJournal };
+  const journalLength = (): number => items.get(key)?.length ?? 0;
+  return { boot, raw, control, lost, copiesOf, inJournal, journalLength };
 }
 
 const quarantined = async (on: { raw(from: 'quarantine'): Promise<unknown[]> }) =>
@@ -476,4 +487,113 @@ describe('write-journal data that cannot be used at boot (T-913)', () => {
     expect(on.inJournal(INVALID_GAME.value), 'AC-10: the unusable entry stays').toBe(true);
     expect(on.lost).toEqual([]);
   });
+
+  // T-915: an entry once judged unusable stays unusable, whatever a later app version thinks of it.
+  test('AC-10, AC-9: an unusable entry whose copy failed is never replayed over a newer save, even once the guards accept it', async () => {
+    const on = await device({
+      stored: STORED,
+      journal: journalText([INVALID_GAME]),
+      watch: [INVALID_GAME.value],
+    });
+    on.control.fails = 'copy';
+    const first = await on.boot();
+    first.repo.enqueue([putGame(9)]);
+    await first.repo.whenIdle();
+    expect(await on.raw('games'), 'setup: the newer save has committed').toEqual([game(9)]);
+    expect(on.inJournal(INVALID_GAME.value), 'setup: the entry is still held in the journal').toBe(true);
+
+    // The app is updated: its guards accept the old task again.
+    on.control.fails = null;
+    const accepting = {
+      ...makeDoubleModule(),
+      isChallenge: (x: unknown): x is never => x !== undefined,
+      isTaskState: (x: unknown): x is never => x !== undefined,
+      validate: () => true,
+    };
+    const updated = await on.boot([], accepting);
+    expect(updated.restored.games.plata, 'AC-9: the newer save is restored').toEqual(game(9));
+    expect(await on.raw('games'), 'AC-9: the newer save stays in the database').toEqual([game(9)]);
+    expect(await quarantined(on), 'AC-10: the entry is set aside with its original value').toEqual([
+      { store: 'games', key: 'plata', raw: INVALID_GAME.value },
+    ]);
+    expect(updated.notices, 'AC-10: the player is told').toEqual(['read-failed']);
+    expect(on.lost).toEqual([]);
+
+    const last = await on.boot([], accepting);
+    expect(last.notices, 'a later boot does not report it again').toEqual([]);
+    expect(last.restored.games.plata).toEqual(game(9));
+    expect(await quarantined(on)).toHaveLength(1);
+  });
+
+  test('AC-10, AC-9: when localStorage accepts only a shorter journal, the unusable entry stays alone: no older put is replayed over a newer save', async () => {
+    const on = await device({
+      stored: STORED,
+      journal: journalText([INVALID_GAME]),
+      watch: [INVALID_GAME.value],
+    });
+    on.control.fails = 'database';
+    const first = await on.boot();
+    first.repo.enqueue([putGame(6)]);
+    await first.repo.whenIdle();
+    expect(on.inJournal(game(6)), 'setup: the failed save waits in the journal').toBe(true);
+
+    // The journal with the next save is as long as this one, so it is refused; the page dies before it hears of the commit.
+    on.control.fails = 'copy';
+    on.control.maxJournal = on.journalLength() - 1;
+    on.control.dies = true;
+    first.repo.enqueue([putGame(7)]);
+    await vi.waitFor(async () => {
+      expect(await on.raw('games'), 'setup: the newer save has committed').toEqual([game(7)]);
+    });
+    expect(on.inJournal(INVALID_GAME.value), 'AC-10: the unusable entry stays').toBe(true);
+    expect(on.inJournal(game(6)), 'AC-9: the older put is gone').toBe(false);
+    expect(on.inJournal(game(7)), 'the refused put is not in the journal').toBe(false);
+
+    Object.assign(on.control, { fails: null, maxJournal: Infinity, dies: false });
+    const next = await on.boot();
+    expect(next.restored.games.plata, 'AC-9: the newer save is restored').toEqual(game(7));
+    expect(await on.raw('games')).toEqual([game(7)]);
+    expect(await quarantined(on)).toEqual([{ store: 'games', key: 'plata', raw: INVALID_GAME.value }]);
+    expect(next.notices).toEqual(['read-failed']);
+    expect(on.lost).toEqual([]);
+  });
+
+  for (const when of ['its copy failed', 'the page died right after its copy'] as const) {
+    test(`AC-10, AC-9: an unusable entry is marked at once: ${when}, no save follows, and a version that accepts it does not replay it`, async () => {
+      const on = await device({
+        stored: STORED,
+        journal: journalText([INVALID_GAME]),
+        watch: [INVALID_GAME.value],
+      });
+      if (when === 'its copy failed') {
+        on.control.fails = 'copy';
+        await on.boot();
+      } else {
+        on.control.dies = true;
+        void on.boot();
+        await vi.waitFor(() => {
+          expect(on.copiesOf(INVALID_GAME.value), 'setup: the copy has committed').toBe(1);
+        });
+      }
+      expect(on.inJournal(INVALID_GAME.value), 'setup: the entry is still in the journal').toBe(true);
+
+      Object.assign(on.control, { fails: null, dies: false });
+      const updated = await on.boot([], {
+        ...makeDoubleModule(),
+        isChallenge: (x: unknown): x is never => x !== undefined,
+        isTaskState: (x: unknown): x is never => x !== undefined,
+        validate: () => true,
+      });
+      expect(updated.restored.games.plata, 'AC-9: the saved record is restored').toEqual(game(5));
+      expect(await on.raw('games')).toEqual([game(5)]);
+      expect(await quarantined(on), 'AC-10: set aside with its original value').toContainEqual({
+        store: 'games',
+        key: 'plata',
+        raw: INVALID_GAME.value,
+      });
+      expect(updated.notices).toEqual(['read-failed']);
+      expect(on.inJournal(INVALID_GAME.value), 'it has left the journal').toBe(false);
+      expect(on.lost).toEqual([]);
+    });
+  }
 });

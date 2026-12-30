@@ -1,6 +1,7 @@
 // Sorts the write journal of the previous page at boot (T-905, T-913; AC-10, data-model.md "Write journal"): entries that pass the
 // validators of stored records are replayed, everything else is set aside in `quarantine`. Nothing is written here; the repository
-// keeps `held` in the journal until the copies in `aside` have committed.
+// keeps `held` in the journal until the copies in `aside` have committed. Held entries carry a mark (T-915): once judged unusable, an
+// entry is set aside at every later boot, even by an app version whose validators accept it, because newer saves may have landed since.
 import {
   validateAppRecord,
   validateGameRecord,
@@ -13,8 +14,16 @@ import { warn } from '../log';
 import type { WriteJournal } from './journal';
 import { keyOf, type QuarantineEntry, type StoreName, type StorePut } from './repository';
 
-/** Journal data without a committed copy: single raw entries, or the whole journal when it is unreadable. */
-export type HeldJournal = readonly unknown[] | 'unreadable';
+/** The mark of a journal entry judged unusable, around the entry as it was (data-model.md "Write journal"). */
+interface UnusableEntry {
+  readonly unusable: unknown;
+}
+
+const isMarked = (x: unknown): x is UnusableEntry =>
+  typeof x === 'object' && x !== null && Object.keys(x).length === 1 && 'unusable' in x;
+
+/** Journal data without a committed copy: single marked entries, or the whole journal when it is unreadable. */
+export type HeldJournal = readonly UnusableEntry[] | 'unreadable';
 
 export interface SortedJournal {
   /** Valid puts whose key is not suspended, in their original order. */
@@ -53,23 +62,25 @@ export function sortJournal(
   }
   const puts: StorePut[] = [];
   const aside: QuarantineEntry[] = [];
-  const held: unknown[] = [];
-  for (const entry of journal.read()) {
+  const held: UnusableEntry[] = [];
+  for (const stored of journal.read()) {
+    const marked = isMarked(stored);
+    const entry = marked ? stored.unusable : stored;
     const { store, value } = (entry ?? {}) as { store?: unknown; value?: unknown };
     let reason: InvalidReason | 'suspended' = 'invalid';
     if (isStoreName(store)) {
       const verdict = validate(store, value, modules);
       if (verdict.ok) {
         const put: StorePut = { store, value: verdict.value };
-        if (!isSuspended(put)) {
+        if (isSuspended(put)) reason = 'suspended';
+        else if (!marked) {
           puts.push(put);
           continue;
         }
-        reason = 'suspended';
       } else reason = verdict.reason;
     }
     warn(`storage: write journal entry set aside (${reason})`);
-    held.push(entry);
+    held.push({ unusable: entry });
     aside.push(
       isStoreName(store)
         ? { store, key: keyOf(store, value), raw: value, reason, at }

@@ -161,6 +161,18 @@ database), as `{ v: 1, puts: [{ store, value }, …] }`, oldest first, at most o
   another `v`), is copied to `quarantine`; until that has committed it stays in the journal through every update. If an update cannot be
   stored, the journal is reduced to the unusable entries alone; if that fails too, it is left as it was. An unreadable journal cannot
   take entries, so until its text is copied (the whole session if the copy fails) puts are not journaled, as without `localStorage`.
+- Unusable stays unusable (T-915): as soon as an entry is judged unusable, before its copy is tried and before any later save, it is
+  stored in the journal as `{ unusable: <the entry as it was> }`. A marked entry is set aside at every later boot and never replayed, even
+  if that app version accepts it, because newer saves may have landed since. Its quarantine `raw` is the original value without the mark;
+  `reason` is what that boot finds, or `invalid` if it finds nothing wrong any more. Unmarked entries are read as before (`v` stays 1).
+  Limit: if `localStorage` refuses even the marked entries alone, the older text stays without marks, and a later version that accepts
+  such an entry would replay it.
+- Rule for whoever adds a newer journal format (another `v`): an older app version finds that journal unreadable, cannot mark it, and if
+  the copy fails it leaves the text as it was while newer saves land in the database. So the version that adds the format must
+  (1) never replay a put of it over a saved record that may be newer: the format must carry what is needed to tell (for example, compare
+  `updatedAt` of a game; the `app` record has no time yet), and a put that is older, or cannot be compared, is set aside in `quarantine`
+  with `read-failed`; (2) still read `v: 1`, including the marks above, and never replay a marked entry; (3) test both, with a save made
+  by the older version in between.
 - If the saved records cannot be read at boot, the session runs on a memory store without a journal: the journal is neither replayed
   nor changed, so the next healthy boot still finds it (T-909).
 - Used only on the IndexedDB backend. No `localStorage`, or one that throws (private mode, quota): behaviour is as without the journal,

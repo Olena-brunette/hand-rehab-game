@@ -7,6 +7,7 @@
 // No `localStorage`, or one that throws (private mode, quota): every method fails soft and logs, so storage works as without a
 // journal. If an update cannot be stored, the older journal is removed, so a stale put is never replayed over a newer value.
 // Data that could not be used at boot and has no committed copy yet (`held`, T-913) is the exception: no failed update removes it.
+// Its entries come marked as `{ unusable: entry }` (T-915, journal-recovery.ts); this module stores and returns them as they are.
 import { warn } from '../log';
 
 const FORMAT_VERSION = 1;

@@ -18,7 +18,8 @@
 // for the next write, and `restore` sends `write-failed` (T-910): the page that wrote the journal may never have seen a failure.
 // Unusable journal data (T-913, journal-recovery.ts): unusable entries, or the text of an unreadable journal, are copied to `quarantine`
 // in the recovery transaction and stay in the journal (`held`) through every update until it has committed; then `read-failed` is sent.
-// If the copy fails they stay for the next boot and `write-failed` is sent. They never suspend or release a key.
+// If the copy fails they stay for the next boot and `write-failed` is sent. They never suspend or release a key. Unusable entries are
+// marked in the journal as soon as they are judged, before any later save, so no later boot replays them (T-915).
 // `restore` validates them and runs safe recovery (data-model.md "Safe recovery order", A-4, AC-10): a failing record is replaced
 // in memory at once and its key is suspended (no write reaches the original); the raw original is copied to `quarantine`; only after
 // that transaction has committed is the notice dispatched, and only after the notice is in state is the key released. A failed
@@ -256,7 +257,11 @@ export function createRepository(store: RecordStore, options: RepositoryOptions 
     held = sorted.held;
     let puts: StorePut[] = [];
     for (const put of sorted.puts) puts = [...notReplacedBy(puts, [put]), put];
-    if (puts.length === 0) return { puts, aside };
+    if (puts.length === 0) {
+      // Marks the unusable entries now (T-915); with puts to replay, `mirror` below does it.
+      if (held.length > 0) saveJournal();
+      return { puts, aside };
+    }
     pending += 1;
     const step = tail.then(async () => {
       mirror(puts);
