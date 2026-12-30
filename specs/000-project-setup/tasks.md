@@ -579,3 +579,16 @@ run and the Judge suite.
   completing behind the repeat dialog leaves it stuck: ignore actions while a dialog is open, still handle lost tracking; add it to
   contracts/input-source.md — files: src/platform/storage/repository.ts, src/domain/app-state.ts, contracts/input-source.md, unit tests —
   AC: AC-6, AC-9, AC-11 — check: both unit tests FAIL before and PASS after
+
+## Fixes, attempt 3 (verification of 96e9454)
+- [ ] T-921 Fix (verification V-1, V-2; AC-4, AC-13): two ways in which src/view/components/presses.ts loses calm, deliberate taps.
+  V-1: a near miss inside the box of the last activated button is ignored for as long as that button is gone, so taps 2-11 px beside
+  «Почати» never start the task, however often repeated. The exception may hold only for a leftover of a fast series: once
+  FAST_SERIES_MS have passed since the previous press, a near miss always acts. V-2: a press that never got its click (palm and finger
+  together, long press, scroll) stays in the list, and a later click inherits its "fast series" mark, so «Скинути рівень» and «Почати
+  знову» need several calm taps. A click is judged by the press that really caused it; presses without a click never affect a later
+  one. General rule to state in contracts/game-module.md and the module header: after a pause of FAST_SERIES_MS, one tap that the
+  browser delivers to a button always acts, whatever happened before. T-903 and T-918 guarantees and their tests stay unchanged —
+  files: src/view/components/presses.ts, its unit test, e2e/quick-taps.spec.ts, contracts/game-module.md — AC: AC-4, AC-13, AC-6, AC-8 —
+  check: V-1 (webkit-touch) and V-2 (chromium multi-touch) as e2e and unit tests FAIL before, PASS after; a randomised unit test of the
+  general rule over mixed press histories; quick-taps, frame, reset green; full e2e green

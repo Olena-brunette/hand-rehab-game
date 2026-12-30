@@ -265,3 +265,9 @@ Done: e2e hit the 900 s limit. Evidence: the last dev-server output came at 570 
 Check: the same suite on the same product code passed before the commit → 1189 passed, 570 s (implementer).
 Next: the Judge again on unchanged code. If the hang repeats, a helper round on the WebKit shutdown, not a longer limit.
 Open questions: the cause is inside Playwright WebKit on Windows or its load; not proven. Earlier single WebKit stalls are recorded under T-908 and T-914.
+
+## 2026-12-30 — 000-project-setup — Judge PASS, Verifier FAIL on 96e9454 (attempt 2 → 3)
+Done: Judge PASS on unchanged code (1189 passed, 59 skipped, 555 s), so the earlier hang was not a product failure. Verifier: 14 PASS, AC-12 MANUAL, AC-4 and AC-13 FAIL: V-1 near-miss taps beside a button that replaced another are lost for good (WebKit emulation), V-2 confirm buttons ignore calm taps after a palm-and-finger touch. T-917, T-919, T-920 hold.
+Check: verification.md; evidence/qa/negative-a8b.spec.ts, negative-a8e.spec.ts.
+Next: T-921. The near-miss exception came from the Lead's clarification of T-918 and is narrowed now.
+Open questions: O-17 to O-20 (minor) recorded in verification.md.
