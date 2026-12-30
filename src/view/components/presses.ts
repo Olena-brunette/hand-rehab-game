@@ -1,17 +1,20 @@
-// Which clicks a Button acts on (T-918, T-903; AC-4, AC-6, AC-8, AC-13; contracts/game-module.md "Which presses count").
-// Why: a tap often removes the button it activates, so the next tap of a quick series, or a click the browser delivers late, reaches
-// whatever took that place. A real tap must never be lost; a leftover one must never activate the new button. The browser's own
-// counters cannot tell them apart: Chromium counts quick taps on different buttons as one burst (`detail` 2, 3, …), and WebKit hands
-// the click of a tap just beside a button to the button, without a `pointerdown` on it.
+// Which clicks a Button acts on (T-921, T-918, T-903; AC-4, AC-6, AC-8, AC-13; contracts/game-module.md "Which presses count").
+// General rule: after a pause of FAST_SERIES_MS, one tap that the browser delivers to a button always acts, whatever happened before.
+// Its one limit: a leftover click, whose press was on another button or began before this button was rendered, never acts.
+// Why leftovers exist: a tap often removes the button it activates, so the next tap of a quick series, or a click the browser delivers
+// late, reaches whatever took that place. The browser's own counters cannot tell them apart: Chromium counts quick taps on different
+// buttons as one burst (`detail` 2, 3, …), and WebKit hands the click of a tap just beside a button to the button, without a
+// `pointerdown` on it.
 //
-// The rule: every `pointerdown` in the document is remembered until its click arrives, and a button accepts a click when
-// 1. the click's press was on this button, or no unused press exists that could explain the click;
-// 2. or the press was on no button (a near miss), began after this button was rendered, and is not inside the box of the last
-//    activated button if that one has gone: such a press was still meant for the button that was there;
-// 3. and, for a mouse, a later click of a multi-click burst belongs to a burst that began on this button;
-// 4. and, for a button that confirms a discard (reset, repeat), the press is not part of a fast series: the previous press anywhere
-//    on the page, ignored ones included, began at least FAST_SERIES_MS earlier. This is the only use of time, it is read from the
-//    events, and no timer runs. A click without a press is compared by its own time with the last press.
+// How: every `pointerdown` in the document is remembered until a click uses it up, and each click is matched to the press that caused
+// it (`possibleCauses`, `takePress`). A press is calm if the previous press anywhere on the page, ignored ones included, began at
+// least FAST_SERIES_MS earlier. Times are read from the events; no timer runs. A button accepts a click when
+// 1. the press was on this button, or no waiting press can explain the click;
+// 2. or the press was on no button (a near miss) and began after this button was rendered. In a fast series it must also be outside the
+//    box of the last activated button if that one has gone: it was still meant for that button;
+// 3. and, for a mouse, a later click of a multi-click burst belongs to a burst that began on this button. A calm press begins a burst;
+// 4. and, for a button that confirms a discard (reset, repeat), the press is calm. A click without a press is compared by its own time
+//    with the last press.
 // Keyboard, assistive-technology and programmatic clicks (`detail` 0) are always accepted.
 
 /** Presses closer together than this are one fast series; it never confirms a discard. */
@@ -58,6 +61,25 @@ export function takePress<B>(
   return { press: oldest, rest };
 }
 
+/**
+ * The waiting presses that can have caused a click. A touch click may name its press by `pointerId`; where it names none (the id is
+ * missing or belongs to no press), every waiting press can be the cause. A calm press ends the series before it: what still waits from
+ * there (a second contact, a long press) has lost its click.
+ */
+export function possibleCauses<B>(
+  waiting: readonly Press<B>[],
+  click: { readonly pointerId?: number; readonly pointerType?: string },
+): readonly Press<B>[] {
+  const named =
+    click.pointerType === 'touch' ? waiting.filter((p) => !p.mouse && p.pointerId === click.pointerId) : [];
+  const causes = named.length > 0 ? named : waiting;
+  return causes.slice(Math.max(0, causes.findLastIndex(isCalm)));
+}
+
+function isCalm({ sincePrevious }: { readonly sincePrevious: number }): boolean {
+  return sincePrevious >= FAST_SERIES_MS;
+}
+
 export interface ClickFacts<B> {
   readonly button: B;
   /** `event.detail`: 0 without a pointer, else the position in the browser's multi-click burst. */
@@ -67,7 +89,7 @@ export interface ClickFacts<B> {
   readonly shownAt: number;
   /** The button that got the first click of the current burst. */
   readonly burstButton: B | null;
-  /** Box of the last activated button, if that button has gone. */
+  /** Box of the last activated button, if that button has gone and the press is not calm. */
   readonly goneBox: Box | null;
   readonly confirmsDiscard: boolean;
   /** Milliseconds from the last press to this click. */
@@ -136,13 +158,17 @@ function createPressTracker(): PressTracker {
     waiting = waiting.filter((p) => p !== cancelled);
   };
   // Capture phase: runs before the button's own handler, and also for clicks that no Button handles.
-  const onClick = (event: MouseEvent): void => {
+  const onClick = (event: MouseEvent & Partial<Pick<PointerEvent, 'pointerId' | 'pointerType'>>): void => {
     if (event.detail === 0) return;
     const button = buttonOf(event);
-    if (event.detail === 1) burstButton = button;
-    const taken = takePress(waiting, button);
-    clickPress = taken.press;
-    waiting = taken.rest;
+    const causes = possibleCauses(waiting, event);
+    const { press } = takePress(causes, button);
+    // If several presses can be the cause, the quickest one decides: a discard is never confirmed on a guess.
+    clickPress = press && { ...press, sincePrevious: Math.min(...causes.map((p) => p.sincePrevious)) };
+    // Clicks arrive in the order of their presses, so the older presses will get none.
+    if (press !== null) waiting = waiting.filter((p) => p.seq > press.seq);
+    // The system's double-click time can be longer than FAST_SERIES_MS, so `detail` alone does not show a new burst.
+    if (event.detail === 1 || (clickPress !== null && isCalm(clickPress))) burstButton = button;
   };
 
   return {
@@ -158,13 +184,14 @@ function createPressTracker(): PressTracker {
     },
     lastPress: () => seq,
     accept(event, button, { shownAt, confirmsDiscard }) {
+      const calm = clickPress !== null && isCalm(clickPress);
       const accepted = acceptsClick({
         button,
         detail: event.detail,
         press: clickPress,
         shownAt,
         burstButton,
-        goneBox: activated !== null && !activated.button.isConnected ? activated.box : null,
+        goneBox: activated !== null && !activated.button.isConnected && !calm ? activated.box : null,
         confirmsDiscard,
         sinceLastPress: event.timeStamp - lastPressAt,
       });

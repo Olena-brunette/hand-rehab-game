@@ -724,3 +724,216 @@ test.describe('T-918: which clicks count', () => {
       });
     });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-921: after a pause, one tap that the browser gives to a button always acts, whatever happened before it.
+
+/** The presses and the clicks in a log of `logEvents` that landed on the named button. */
+const landed = (log: string, name: string): { presses: number; clicks: number } => ({
+  presses: log.split(`press «${name}»`).length - 1,
+  clicks: log.split(`) «${name}»`).length - 1,
+});
+
+/**
+ * Points 2 to 11 px outside the named button that lie on no button, nearest first. With `within`, only points in that box:
+ * the place of a button that has gone.
+ */
+async function pointsBeside(page: Page, name: string, within: Rect | null): Promise<Point[]> {
+  const box = await boxOf(page, name);
+  const { x: cx, y: cy } = centre(box);
+  const points = [2, 4, 8, 11].flatMap((d) => [
+    { x: box.x + box.width + d, y: cy },
+    { x: box.x - d, y: cy },
+    { x: cx, y: box.y + box.height + d },
+    { x: cx, y: box.y - d },
+  ]);
+  const inside = points.filter(
+    ({ x, y }) =>
+      within === null ||
+      (x >= within.x && x <= within.x + within.width && y >= within.y && y <= within.y + within.height),
+  );
+  return page.evaluate(
+    (list) =>
+      list.filter(({ x, y }) => {
+        const el = document.elementFromPoint(x, y);
+        return el !== null && el.closest('button') === null;
+      }),
+    inside,
+  );
+}
+
+const PHONE_100: readonly [Size, TextSize] = [{ width: 390, height: 664 }, 100];
+
+/**
+ * The pairs and sizes with free space beside the second button that belonged to the first one (`inGonePlace`), and the pairs whose
+ * second button covers or misses that place at every size tried: there the points are beside the second button only.
+ */
+const BESIDE: readonly {
+  readonly pair: Pair | undefined;
+  readonly inGonePlace: boolean;
+  readonly sizes: Pair['sizes'];
+}[] = [
+  {
+    pair: PAIRS.find((p) => p.first === UI.nextLevel),
+    inGonePlace: true,
+    sizes: [PHONE_100, [{ width: 667, height: 331 }, 200]],
+  },
+  {
+    pair: PAIRS.find((p) => p.first === UI.toStation),
+    inGonePlace: true,
+    sizes: [PHONE_100, [{ width: 640, height: 280 }, 100], [{ width: 360, height: 560 }, 200]],
+  },
+  {
+    pair: PAIRS.find((p) => p.first === UI.back),
+    inGonePlace: true,
+    sizes: [[{ width: 640, height: 280 }, 200]],
+  },
+  {
+    pair: PAIRS.find((p) => p.first === UI.reminderClose),
+    inGonePlace: false,
+    sizes: [PHONE_100, [{ width: 667, height: 331 }, 200]],
+  },
+];
+
+test.describe('T-921: a calm tap beside a button', () => {
+  test.use({ hasTouch: true });
+  // Only WebKit puts the press beside the button and the click on it; Chromium moves both to the button.
+  test.skip(({ browserName, isMobile }) => browserName !== 'webkit' || !isMobile, 'webkit-touch only');
+
+  for (const { pair, inGonePlace, sizes } of BESIDE) {
+    if (pair === undefined) throw new Error('unknown pair');
+    const { first, second, start, expected } = pair;
+    for (const [size, text] of sizes)
+      test(`AC-13 AC-4: after «${first}» and a pause, one tap just beside «${second}» acts (${at(size, text)})`, async ({
+        page,
+      }) => {
+        await prepare(page, size, text);
+        await arrive(page, start);
+        const gone = await boxOf(page, first);
+        await activate(page, first);
+        const points = await pointsBeside(page, second, inGonePlace ? gone : null);
+        expect(points.length, `free points beside «${second}»`).toBeGreaterThan(0);
+
+        let given = 0;
+        for (const point of points.slice(0, 4)) {
+          await arrive(page, start);
+          await tap(page, centre(await boxOf(page, first)));
+          await boxOf(page, second);
+          await page.waitForTimeout(PAUSE_MS);
+          await takeLog(page);
+          await tap(page, point);
+          await settle(page);
+          const log = await takeLog(page);
+          const { presses, clicks } = landed(log, second);
+          // The browser may give the tap to another control or to none; then it says nothing about this button.
+          if (clicks === 0) continue;
+          given += 1;
+          expect
+            .soft({ presses, clicks }, `one near miss. Events: ${log}`)
+            .toEqual({ presses: 0, clicks: 1 });
+          expect
+            .soft(await outcome(page), `AC-13: the tap given to «${second}» acts. Events: ${log}`)
+            .toEqual(expected);
+        }
+        expect(given, `the browser gave a tap beside «${second}» to it`).toBeGreaterThan(0);
+      });
+  }
+});
+
+/** Contacts on the glass, in Chromium: each list is what touches it from then on, held for `ms`. */
+async function touches(
+  page: Page,
+  frames: readonly (readonly [points: readonly (Point & { readonly id: number })[], ms: number])[],
+): Promise<void> {
+  const cdp = sessions.get(page) ?? (await page.context().newCDPSession(page));
+  sessions.set(page, cdp);
+  let before = 0;
+  for (const [points, ms] of frames) {
+    const type = points.length === 0 ? 'touchEnd' : points.length > before ? 'touchStart' : 'touchMove';
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...points] });
+    before = points.length;
+    await page.waitForTimeout(ms);
+  }
+}
+
+interface Before {
+  readonly name: string;
+  /** `text` is a point on the dialog's title, where a palm may rest; `confirm` is the centre of the confirm button. */
+  readonly run: (page: Page, text: Point, confirm: Point) => Promise<void>;
+}
+const palmAndFinger = async (page: Page, text: Point, confirm: Point): Promise<void> => {
+  const palm = { ...text, id: 1 };
+  await touches(page, [
+    [[palm], 120],
+    [[palm, { ...confirm, id: 2 }], 80],
+    [[], PAUSE_MS],
+  ]);
+};
+const BEFORE_CALM_TAP: readonly Before[] = [
+  ...[1, 2, 3].map((count) => ({
+    name: `${String(count)} × palm and finger together`,
+    run: async (page: Page, text: Point, confirm: Point) => {
+      for (let i = 0; i < count; i++) await palmAndFinger(page, text, confirm);
+    },
+  })),
+  {
+    name: 'a long press on the text',
+    run: (page, text) =>
+      touches(page, [
+        [[{ ...text, id: 1 }], 900],
+        [[], PAUSE_MS],
+      ]),
+  },
+  {
+    name: 'a press on the button that became a scroll',
+    run: (page, _text, confirm) =>
+      touches(page, [
+        ...[0, 15, 30, 45, 60].map((dy) => [[{ x: confirm.x, y: confirm.y - dy, id: 1 }], 20] as const),
+        [[], PAUSE_MS],
+      ]),
+  },
+  {
+    name: 'a right mouse button press on the button',
+    run: async (page, _text, confirm) => {
+      await page.mouse.click(confirm.x, confirm.y, { button: 'right' });
+      await page.waitForTimeout(PAUSE_MS);
+    },
+  },
+];
+
+test.describe('T-921: a calm tap on a confirm button', () => {
+  test.use({ hasTouch: true });
+  test.skip(({ browserName }) => browserName !== 'chromium', 'several contacts at once need CDP (Chromium)');
+
+  for (const discard of [RESET, REPEAT])
+    for (const { name, run } of BEFORE_CALM_TAP)
+      test(`AC-13 AC-4: «${discard.confirm}» confirms with one calm tap after ${name}`, async ({ page }) => {
+        await prepare(page, ...PHONE_100);
+        await arriveWithProgress(page, discard);
+        await tap(page, centre(await boxOf(page, discard.path[0] ?? '')));
+        await page.waitForTimeout(PAUSE_MS);
+        const confirm = centre(await boxOf(page, discard.confirm));
+        const title = await page.locator('dialog[open] h2').boundingBox();
+        if (title === null) throw new Error('no dialog title');
+        await takeLog(page);
+
+        await run(page, centre(title), confirm);
+        const history = await takeLog(page);
+        expect(history, 'the browser reported the presses').toContain('press');
+        expect(history, 'none of them got a click on the button').not.toContain(`) «${discard.confirm}»`);
+        expect((await outcome(page)).dialog, `the dialog waits. Events: ${history}`).not.toBeNull();
+
+        await tap(page, confirm);
+        await settle(page);
+        const log = await takeLog(page);
+        expect(landed(log, discard.confirm), `one real tap. Events: ${log}`).toEqual({
+          presses: 1,
+          clicks: 1,
+        });
+        const { dialog } = await outcome(page);
+        expect(
+          { ...(await kept(page)), dialog },
+          `AC-13: the calm tap confirms. Events: ${history}; then ${log}`,
+        ).toEqual({ level: 1, history: discard === REPEAT ? 0 : 1, done: 0, dialog: null });
+      });
+});

@@ -581,7 +581,7 @@ run and the Judge suite.
   AC: AC-6, AC-9, AC-11 — check: both unit tests FAIL before and PASS after
 
 ## Fixes, attempt 3 (verification of 96e9454)
-- [ ] T-921 Fix (verification V-1, V-2; AC-4, AC-13): two ways in which src/view/components/presses.ts loses calm, deliberate taps.
+- [x] T-921 Fix (verification V-1, V-2; AC-4, AC-13): two ways in which src/view/components/presses.ts loses calm, deliberate taps.
   V-1: a near miss inside the box of the last activated button is ignored for as long as that button is gone, so taps 2-11 px beside
   «Почати» never start the task, however often repeated. The exception may hold only for a leftover of a fast series: once
   FAST_SERIES_MS have passed since the previous press, a near miss always acts. V-2: a press that never got its click (palm and finger

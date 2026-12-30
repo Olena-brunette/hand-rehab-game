@@ -198,15 +198,19 @@ always visible but not in the title row.
   cut by some px even after scrolling in two cases: portrait under 520 px high with a notice (560 px at about 330 px wide), landscape under
   326 px high (the footer controls below the first row).
 
-### Which presses count (AC-4, AC-6, AC-8, AC-13; T-903, T-918)
+### Which presses count (AC-4, AC-6, AC-8, AC-13; T-903, T-918, T-921)
 Applies to every `Button` (`src/view/components/Button.tsx`, rule in `presses.ts`); games use it for their own controls.
-- **No tap is lost, no leftover acts.** A click is matched to the `pointerdown` that caused it. It acts if that press was on the button,
-  however soon after the previous tap, or if no unused press exists. It is ignored if the press was on another button or began before the
-  button was rendered. A press beside the button that the browser hands to it acts, except inside the place of the last activated button
-  when that button has gone. For a mouse, the later clicks of a multi-click act only on the button where the multi-click began. No timing.
+- **General rule: after a pause of 500 ms (`FAST_SERIES_MS`), one tap that the browser delivers to a button always acts, whatever happened
+  before it:** taps on other buttons, several contacts at once, a long press, a scroll. The pause is measured by event time from the
+  previous press anywhere on the page to this one (a "calm" press); no timer runs and nothing shows a countdown.
+- **Its one limit: a leftover never acts.** A click is matched to the `pointerdown` that caused it, and is ignored if that press was on
+  another button or began before this button was rendered.
+- **Quick taps act too.** Without a pause a click acts if its press was on the button, or if no waiting press can explain it. A press
+  beside the button that the browser hands to it also acts, but in a fast series not inside the place of the last activated button when
+  that button has gone. The later clicks of a mouse multi-click act only on the button where it began.
 - **A fast series never discards anything.** The confirm buttons of `ConfirmDialog` («Скинути рівень», «Почати знову»; prop
-  `confirmsDiscard`) also ignore a press that began less than 500 ms (`FAST_SERIES_MS`, by event time) after the previous press anywhere on the
-  page. Ignored presses count as the previous press. After a pause the whole button works. No timer runs and nothing shows a countdown.
+  `confirmsDiscard`) also ignore every press that is not calm. Ignored presses count as the previous press. If several presses could have
+  caused the click, the quickest decides.
 - Keyboard and assistive-technology clicks (`detail` 0) always act at once.
 
 ## Reminder (AC-5, A-7)
@@ -235,6 +239,7 @@ title. Unit-tested as a pure `pickRestoreTarget()`; e2e per state.
 The frame logs transitions as `[rehab] lifecycle <from>→<to> <gameId> <event>` via `src/platform/log.ts` (no data beyond ids and levels).
 
 ## Changelog
+- 2026-12-30 — T-921: a calm tap always acts; the place of a button that has gone matters only in a fast series.
 - 2026-12-30 — T-918: which presses count; the confirm buttons ignore a fast series.
 - 2026-12-30 — T-917: no pressable-looking control in a `disabled` field; the frame's start line in `ready` and `interrupted`.
 - 2026-12-26 — plan v3: header carries task progress (stacked) / sticky title row carries it (two columns); pinned frame metrics
