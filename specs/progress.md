@@ -205,3 +205,9 @@ Done: 46 red T-914 runs → green, CSS only; 60/60 screenshots at 100% text byte
 Check (implementer's report): layout → 207 passed; npm run check → 350 passed; npm run build → ok; npm run e2e → 1021 passed, 23 skipped, 954 s. One webkit-touch stall in an intermediate run (fixtures.ts:641, page.evaluate timeout 120 s), not repeated.
 Next: bring the e2e suite well under the Judge limit of 900 s without losing coverage → T-915 → candidate.
 Open questions: none yet.
+
+## 2026-12-30 — 000-project-setup — T-916 e2e suite under the Judge limit (attempt 3, SHA c2568cb)
+Done: trace recording off (a failed test still leaves the error, a DOM snapshot and a screenshot), animation-frame waits replaced by a size check plus forced layout; same 1044 listed tests; broken layout rules still fail in a copy.
+Check (test-engineer's report): npm run check → 350 passed; npm run e2e → 1021 passed, 23 skipped, 455 s (before: 954 s).
+Next: T-915 → candidate → Judge → Verifier → reviewers.
+Open questions: none.
