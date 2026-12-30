@@ -10,6 +10,7 @@ import {
   type GameId,
   type LifecycleState,
   openSim,
+  pauseBeforeConfirm,
   type RehabTestState,
   resetSim,
   state,
@@ -251,6 +252,7 @@ test.describe('reset to level 1 (check task in Плата)', () => {
     await setup(page);
     const before = await state(page);
     await openResetDialog(page);
+    await pauseBeforeConfirm(page);
     await resetDialog(page).getByRole('button', { name: RESET_CONFIRM, exact: true }).click();
     await expect
       .poll(async () => (await state(page)).games.plata.level, { message: 'AC-8: Плата is back at level 1' })
@@ -332,6 +334,7 @@ test.describe('reset to level 1 (check task in Плата)', () => {
     await expect(button(page, PAUSE), 'AC-8: the task is still in progress').toBeVisible();
 
     await openResetDialog(page);
+    await pauseBeforeConfirm(page);
     await resetDialog(page).getByRole('button', { name: RESET_CONFIRM, exact: true }).click();
     await expect.poll(async () => (await state(page)).games.plata.level).toBe(1);
     await whenIdle(page);

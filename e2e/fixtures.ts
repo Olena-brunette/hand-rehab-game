@@ -193,6 +193,14 @@ export async function whenIdle(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Waits before a press on a confirm button that discards something («Скинути рівень», «Почати знову»): it ignores a press that
+ * follows the previous one by less than 500 ms (T-918, contracts/game-module.md "Which presses count").
+ */
+export async function pauseBeforeConfirm(page: Page): Promise<void> {
+  await page.waitForTimeout(600);
+}
+
 /** Deletes only the sim data and shows the station (`__rehabTest.reset()`). */
 export async function resetSim(page: Page): Promise<void> {
   await page.evaluate(async () => {

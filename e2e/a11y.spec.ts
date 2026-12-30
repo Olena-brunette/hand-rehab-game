@@ -15,6 +15,7 @@ import {
   measureTargets,
   openSim,
   overlappingPairs,
+  pauseBeforeConfirm,
   resetSim,
   ROOM_NAMES,
   setTextSize,
@@ -381,6 +382,7 @@ test.describe('AC-13: keyboard alone', () => {
     await pollDialog(page, null, 'AC-13: a tap cancels the reset dialog');
     await tap(UI.reset);
     await pollDialog(page, 'reset-confirm', 'AC-13: the reset dialog opens again');
+    await pauseBeforeConfirm(page);
     await tap(TEXT.resetConfirm);
     await pollDialog(page, null, 'AC-13: a tap confirms the reset');
     await expect

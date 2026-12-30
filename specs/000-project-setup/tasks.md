@@ -548,7 +548,7 @@ run and the Judge suite.
   the new rule, each named in the commit body — files: src/view/frame/GameFrame.tsx, src/games/check/CheckField.tsx, src/i18n/uk.ts,
   contracts/game-module.md, unit/e2e tests — AC: AC-4, AC-13, AC-17 — check: e2e in all projects: in each non-active state no disabled
   control is shown and the line names the visible button; FAILS before, PASSES after
-- [ ] T-918 Fix (device retest D1, D3; AC-13, AC-4): the T-903 guard drops real taps: a second tap within ~300 ms on a button that took
+- [x] T-918 Fix (device retest D1, D3; AC-13, AC-4): the T-903 guard drops real taps: a second tap within ~300 ms on a button that took
   the pressed one's place («Зрозуміло» → «Зробити крок», «Назад» → «Історія», «Наступний рівень» → «Почати»), and any click without a
   `pointerdown` on that button (iOS may move a near-miss tap's click to a nearby button). A tap whose own press began after the button was
   shown must act; a click left over from a press that began before it must not. T-903's guarantee stays: a triple click on «Наступний

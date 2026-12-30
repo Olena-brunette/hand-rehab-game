@@ -9,6 +9,7 @@ import {
   expect,
   type LifecycleState,
   openSim,
+  pauseBeforeConfirm,
   resetSim,
   state,
   type RehabTestState,
@@ -1169,6 +1170,7 @@ test.describe('mid-task «Повторити» confirmation (check task)', () =>
 
   test(`AC-4: confirming mid-task «${REPEAT}» restarts the same level with progress 0`, async ({ page }) => {
     const before = await openRepeatDialogMidTask(page);
+    await pauseBeforeConfirm(page);
     await repeatDialog(page).getByRole('button', { name: REPEAT_CONFIRM, exact: true }).click();
     await waitLifecycle(page, 'ready', `AC-4: «${REPEAT_CONFIRM}» → ready`);
     await whenIdle(page);

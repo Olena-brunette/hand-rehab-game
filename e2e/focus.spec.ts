@@ -13,6 +13,7 @@ import {
   expect,
   type LifecycleState,
   openSim,
+  pauseBeforeConfirm,
   type RehabTestState,
   resetSim,
   ROOM_NAMES,
@@ -239,6 +240,7 @@ test.describe('AC-17: focus restore falls back to the screen heading when the op
     await expect.poll(async () => (await state(page)).task?.progress.done).toBe(1);
     await button(page, UI.repeat).click();
     await expect.poll(async () => (await state(page)).dialog?.kind ?? null).toBe('repeat-confirm');
+    await pauseBeforeConfirm(page);
     await page.getByRole('dialog').getByRole('button', { name: REPEAT_CONFIRM, exact: true }).click();
     await waitLifecycle(page, 'ready', `«${REPEAT_CONFIRM}» → ready`);
     await expect.poll(async () => (await state(page)).dialog).toBeNull();

@@ -3,7 +3,8 @@
 // (Escape, Android back close request), a click on the backdrop and any `close` that is not a confirm all cancel. Initial focus
 // is on the cancel button and Tab is kept inside the dialog (explicit wrap, since some engines let Tab leave a modal dialog).
 // Confirm and cancel settle the dialog once: a second activation in the same tick has no effect. Focus restore to the opener
-// is done by the frame after the dialog unmounts.
+// is done by the frame after the dialog unmounts. The confirm button discards progress, so a fast series of presses that opened the
+// dialog under the finger never confirms it (`confirmsDiscard`, T-918).
 import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 
 import type { CancelVia } from '../../domain/lifecycle';
@@ -127,7 +128,7 @@ export function ConfirmDialog({
               cancel('button');
             }}
           />
-          <Button label={confirmLabel} onClick={confirm} />
+          <Button confirmsDiscard label={confirmLabel} onClick={confirm} />
         </div>
       </div>
     </dialog>

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from 'react';
 
 import type { NoticeKind } from '../domain/app-state';
 import { NoticeBanner } from '../view/components/NoticeBanner';
+import { pressTracker } from '../view/components/presses';
 import { TestModeMarker } from '../view/components/TestModeMarker';
 import { useApp } from './AppProvider';
 import { renderScreen } from './screens';
@@ -13,6 +14,9 @@ export function App() {
   const { state, dispatch, testMode } = useApp();
   const noticesRef = useRef<HTMLDivElement>(null);
   const notices = state.notices.visible;
+
+  // Every Button decides by the presses of the whole page which clicks count (T-918).
+  useLayoutEffect(() => pressTracker.listen(document), []);
 
   // A notice that appears or goes resizes the screen: show the newest notice (unless the player is on another one), and keep the
   // focused control in view (AC-10, AC-13).

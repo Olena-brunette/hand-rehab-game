@@ -1,0 +1,178 @@
+// Which clicks a Button acts on (T-918, T-903; AC-4, AC-6, AC-8, AC-13; contracts/game-module.md "Which presses count").
+// Why: a tap often removes the button it activates, so the next tap of a quick series, or a click the browser delivers late, reaches
+// whatever took that place. A real tap must never be lost; a leftover one must never activate the new button. The browser's own
+// counters cannot tell them apart: Chromium counts quick taps on different buttons as one burst (`detail` 2, 3, …), and WebKit hands
+// the click of a tap just beside a button to the button, without a `pointerdown` on it.
+//
+// The rule: every `pointerdown` in the document is remembered until its click arrives, and a button accepts a click when
+// 1. the click's press was on this button, or no unused press exists that could explain the click;
+// 2. or the press was on no button (a near miss), began after this button was rendered, and is not inside the box of the last
+//    activated button if that one has gone: such a press was still meant for the button that was there;
+// 3. and, for a mouse, a later click of a multi-click burst belongs to a burst that began on this button;
+// 4. and, for a button that confirms a discard (reset, repeat), the press is not part of a fast series: the previous press anywhere
+//    on the page, ignored ones included, began at least FAST_SERIES_MS earlier. This is the only use of time, it is read from the
+//    events, and no timer runs. A click without a press is compared by its own time with the last press.
+// Keyboard, assistive-technology and programmatic clicks (`detail` 0) are always accepted.
+
+/** Presses closer together than this are one fast series; it never confirms a discard. */
+export const FAST_SERIES_MS = 500;
+/** Some presses never get a click (a long press, for example). Keeping only the newest ones bounds the list. */
+const MAX_WAITING = 16;
+
+export interface Box {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** A `pointerdown`; `B` is the button type (an element, or anything comparable in unit tests). */
+export interface Press<B> {
+  /** Position in the order of all presses, to compare with the moment a button was rendered. */
+  readonly seq: number;
+  /** The button under the pointer, or null. */
+  readonly button: B | null;
+  readonly pointerId: number;
+  readonly mouse: boolean;
+  readonly x: number;
+  readonly y: number;
+  /** Milliseconds since the previous press anywhere on the page. */
+  readonly sincePrevious: number;
+}
+
+/**
+ * Finds the press that caused a click on `button` (null: a click on something else) and the presses that still wait for a click.
+ * Clicks arrive in the order of their presses, so older presses than the one found on the button itself will get none.
+ */
+export function takePress<B>(
+  waiting: readonly Press<B>[],
+  button: B | null,
+): { readonly press: Press<B> | null; readonly rest: readonly Press<B>[] } {
+  const own = button === null ? -1 : waiting.findIndex((p) => p.button === button);
+  if (own >= 0) return { press: waiting[own] ?? null, rest: waiting.slice(own + 1) };
+  const [oldest, ...rest] = waiting;
+  if (oldest === undefined) return { press: null, rest };
+  // A near miss is the newest press; an older one that is still waiting has probably lost its click.
+  const newest = rest.at(-1);
+  if (button !== null && newest?.button === null) return { press: newest, rest: rest.slice(0, -1) };
+  return { press: oldest, rest };
+}
+
+export interface ClickFacts<B> {
+  readonly button: B;
+  /** `event.detail`: 0 without a pointer, else the position in the browser's multi-click burst. */
+  readonly detail: number;
+  readonly press: Press<B> | null;
+  /** Number of the last press that began before the button was rendered. */
+  readonly shownAt: number;
+  /** The button that got the first click of the current burst. */
+  readonly burstButton: B | null;
+  /** Box of the last activated button, if that button has gone. */
+  readonly goneBox: Box | null;
+  readonly confirmsDiscard: boolean;
+  /** Milliseconds from the last press to this click. */
+  readonly sinceLastPress: number;
+}
+
+export function acceptsClick<B>(click: ClickFacts<B>): boolean {
+  const { button, detail, press, goneBox } = click;
+  if (detail === 0) return true;
+  if (press !== null && press.button !== button) {
+    if (press.button !== null || press.seq <= click.shownAt) return false;
+    if (goneBox !== null && contains(goneBox, press)) return false;
+  }
+  if (press?.mouse === true && detail > 1 && click.burstButton !== button) return false;
+  return !click.confirmsDiscard || (press?.sincePrevious ?? click.sinceLastPress) >= FAST_SERIES_MS;
+}
+
+function contains(box: Box, { x, y }: { readonly x: number; readonly y: number }): boolean {
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
+export interface PressTracker {
+  /** Follows the presses and clicks of the document; returns the cleanup. The app shell calls it once. */
+  listen(target: Document): () => void;
+  /** Number of the last press so far: what a button remembers when it is rendered. */
+  lastPress(): number;
+  /** The decision for the click being handled; an accepted one makes `button` the last activated button. */
+  accept(
+    event: MouseEvent,
+    button: HTMLButtonElement,
+    options: { readonly shownAt: number; readonly confirmsDiscard: boolean },
+  ): boolean;
+}
+
+function createPressTracker(): PressTracker {
+  let seq = 0;
+  let lastPressAt = -Infinity;
+  let waiting: readonly Press<HTMLButtonElement>[] = [];
+  let clickPress: Press<HTMLButtonElement> | null = null;
+  let burstButton: HTMLButtonElement | null = null;
+  let activated: { readonly button: HTMLButtonElement; readonly box: Box } | null = null;
+
+  const buttonOf = (event: Event): HTMLButtonElement | null =>
+    event.target instanceof Element ? event.target.closest('button') : null;
+
+  const onPointerDown = (event: PointerEvent): void => {
+    seq += 1;
+    const sincePrevious = event.timeStamp - lastPressAt;
+    lastPressAt = event.timeStamp;
+    // Other mouse buttons produce no click.
+    if (event.button !== 0) return;
+    const press: Press<HTMLButtonElement> = {
+      seq,
+      button: buttonOf(event),
+      pointerId: event.pointerId,
+      mouse: event.pointerType === 'mouse',
+      x: event.clientX,
+      y: event.clientY,
+      sincePrevious,
+    };
+    waiting = [...waiting, press].slice(-MAX_WAITING);
+  };
+  // The press became a scroll or a system gesture: it gets no click.
+  const onPointerCancel = (event: PointerEvent): void => {
+    const cancelled = waiting.findLast((p) => p.pointerId === event.pointerId);
+    waiting = waiting.filter((p) => p !== cancelled);
+  };
+  // Capture phase: runs before the button's own handler, and also for clicks that no Button handles.
+  const onClick = (event: MouseEvent): void => {
+    if (event.detail === 0) return;
+    const button = buttonOf(event);
+    if (event.detail === 1) burstButton = button;
+    const taken = takePress(waiting, button);
+    clickPress = taken.press;
+    waiting = taken.rest;
+  };
+
+  return {
+    listen(target) {
+      target.addEventListener('pointerdown', onPointerDown, true);
+      target.addEventListener('pointercancel', onPointerCancel, true);
+      target.addEventListener('click', onClick, true);
+      return () => {
+        target.removeEventListener('pointerdown', onPointerDown, true);
+        target.removeEventListener('pointercancel', onPointerCancel, true);
+        target.removeEventListener('click', onClick, true);
+      };
+    },
+    lastPress: () => seq,
+    accept(event, button, { shownAt, confirmsDiscard }) {
+      const accepted = acceptsClick({
+        button,
+        detail: event.detail,
+        press: clickPress,
+        shownAt,
+        burstButton,
+        goneBox: activated !== null && !activated.button.isConnected ? activated.box : null,
+        confirmsDiscard,
+        sinceLastPress: event.timeStamp - lastPressAt,
+      });
+      if (accepted && event.detail > 0) activated = { button, box: button.getBoundingClientRect() };
+      return accepted;
+    },
+  };
+}
+
+/** One per page, like the pointer events it follows. */
+export const pressTracker = createPressTracker();

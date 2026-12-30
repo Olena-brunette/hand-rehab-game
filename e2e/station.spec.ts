@@ -3,7 +3,16 @@
 // Strings are the real dictionary values of src/i18n/uk.ts, copied here so the test checks what the player sees.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, type GameId, openSim, resetSim, state, test, whenIdle } from './fixtures';
+import {
+  expect,
+  type GameId,
+  openSim,
+  pauseBeforeConfirm,
+  resetSim,
+  state,
+  test,
+  whenIdle,
+} from './fixtures';
 
 const TITLE = 'Космічна майстерня';
 const REPAIR_FRESH = 'Станцію ще не відремонтовано';
@@ -258,6 +267,7 @@ test.describe('station screen', () => {
 
     await button(page, RESET).click();
     await expect.poll(async () => (await state(page)).dialog?.kind ?? null).toBe('reset-confirm');
+    await pauseBeforeConfirm(page);
     await button(page, RESET_CONFIRM).click();
     await expect
       .poll(async () => (await state(page)).games.pult.level, { message: 'AC-8: Пульт returns to level 1' })
