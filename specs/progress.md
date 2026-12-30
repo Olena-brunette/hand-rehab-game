@@ -211,3 +211,9 @@ Done: trace recording off (a failed test still leaves the error, a DOM snapshot 
 Check (test-engineer's report): npm run check → 350 passed; npm run e2e → 1021 passed, 23 skipped, 455 s (before: 954 s).
 Next: T-915 → candidate → Judge → Verifier → reviewers.
 Open questions: none.
+
+## 2026-12-30 — 000-project-setup — T-915 entries judged unusable are never replayed (attempt 3, SHA 5ac1a25)
+Done: unusable journal entries are marked in the journal before the quarantine copy; 3 tests red → green, 1 guard.
+Check (implementer's report): npm run check → 354 passed; npm run build → exit 0; npm run e2e → 1021 passed, 23 skipped (7.6 min).
+Next: candidate → Judge → Verifier → reviewers.
+Open questions: none.
