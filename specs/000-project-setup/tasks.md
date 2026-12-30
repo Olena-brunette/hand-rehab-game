@@ -537,3 +537,34 @@ run and the Judge suite.
   in-page measuring, and the cost of `trace: 'retain-on-failure'` with screenshots (a failure must still leave an error, a DOM snapshot
   and a screenshot) — files: e2e/**, playwright.config.ts — AC: AC-15 — check: full e2e green in ≤ 780 s; the before/after list of tests
   and checked combinations matches; a deliberately broken layout rule still makes the layout tests fail
+
+## Fixes after the owner's phone test (2026-12-30; the owner: "fix everything"; new run on the same branch, review base stays 44c9446)
+- [ ] T-917 Fix (owner on a real iPhone, D2; AC-4 "every shown control shall perform its action"): before «Почати» the check task shows
+  «Зробити крок» disabled, with 60% opacity as the only cue, right under «зроби 3 кроки»; a tap does nothing and nothing explains why.
+  In `ready` and `interrupted` the frame shows, in every game, a short calm line at the field that names the button to press («Почати» or
+  «Продовжити»), from the dictionary. The check module shows no step button while it cannot act (`ready`, `interrupted`, reminder open,
+  `completed`). Contract rule in contracts/game-module.md: a field may show its content while `disabled`, but no control that looks
+  pressable. Focus still goes to the step button when the reminder closes. Existing tests that expect the disabled button may change to
+  the new rule, each named in the commit body — files: src/view/frame/GameFrame.tsx, src/games/check/CheckField.tsx, src/i18n/uk.ts,
+  contracts/game-module.md, unit/e2e tests — AC: AC-4, AC-13, AC-17 — check: e2e in all projects: in each non-active state no disabled
+  control is shown and the line names the visible button; FAILS before, PASSES after
+- [ ] T-918 Fix (device retest D1, D3; AC-13, AC-4): the T-903 guard drops real taps: a second tap within ~300 ms on a button that took
+  the pressed one's place («Зрозуміло» → «Зробити крок», «Назад» → «Історія», «Наступний рівень» → «Почати»), and any click without a
+  `pointerdown` on that button (iOS may move a near-miss tap's click to a nearby button). A tap whose own press began after the button was
+  shown must act; a click left over from a press that began before it must not. T-903's guarantee stays: a triple click on «Наступний
+  рівень» raises the level by one, starts no task and opens no dialog. If these two conflict for a mouse multi-click, keep T-903 for the
+  mouse and accept separate touch taps; state the rule in Button.tsx and the contract. No timing constants — files:
+  src/view/components/Button.tsx, contracts/, e2e — AC: AC-13, AC-4, AC-6, AC-8 — check: real touch taps 100, 200, 300 and 500 ms apart on
+  the three pairs all act, 100% and 200% text; a click without pointerdown acts; the red ones FAIL before and all PASS after; the T-903
+  tests stay green unchanged
+- [ ] T-919 Fix (UX and clinical reviews; AC-5, AC-6, AC-12): at 150-200% text on phones the reminder opens scrolled past its text (2-36%
+  visible) and the completion praise is off-screen. When the reminder opens, its title and the start of its text are in view, focus stays
+  on «Зрозуміло» and the button is described by the text (`aria-describedby`); where card and button do not fit together, the text comes
+  first and the button is reachable by scrolling. On completion the praise is in view. No smooth scrolling under reduced motion — files:
+  src/view/frame/ReminderCard.tsx, GameFrame.tsx, CSS, e2e — AC: AC-5, AC-6, AC-12, AC-13, AC-17 — check: e2e at 390×844, 390×664,
+  750×342 × 100/150/200% text × 0 and 1 notice; FAILS before, PASSES after; the focused control is never covered
+- [ ] T-920 Fix (code and clinical reviews; AC-11, AC-6, constitution I): (a) history restored after a reload is in random id order: sort by
+  `completedAt`, newest shown first, also after the journal merge; (b) an `action` input while a confirm dialog is open is credited, and
+  completing behind the repeat dialog leaves it stuck: ignore actions while a dialog is open, still handle lost tracking; add it to
+  contracts/input-source.md — files: src/platform/storage/repository.ts, src/domain/app-state.ts, contracts/input-source.md, unit tests —
+  AC: AC-6, AC-9, AC-11 — check: both unit tests FAIL before and PASS after

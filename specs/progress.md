@@ -230,3 +230,8 @@ Check: iPhone emulation 12/12 runs pass, fault not reproduced; desktop 8/8 pass;
 Findings: D1 (medium) the T-903 guard silently drops a second tap within ~300 ms on a button that appears in the same place (Android); D2 (medium) the step button is shown disabled before «Почати» with only 60% opacity as a cue; D3 (possible) the guard drops iOS clicks without a pointerdown; D4 (low) 640×280 at 200% text.
 Next: owner's answers about the iPhone; decision to rework D1-D3.
 Open questions: was the button pale, was «Почати» → «Зрозуміло» pressed, does «Пауза» work, which iPhone/iOS/browser.
+
+## 2026-12-30 — 000-project-setup — owner declined cb6c2b0, fixes T-917..T-920 planned
+Done: the owner believes the iPhone button was the disabled one (D2) and asked to fix everything. Tasks written: disabled step button, lost quick taps, reminder and praise scrolled away, history order and input behind a dialog.
+Next: the owner cancels the run (no reject transition exists from ready_for_owner), then the Lead starts a new run on the same branch. Reviewers of the new candidate use base 44c9446, not the new run's base.
+Open questions: none. Still deferred: O-15, O-16, D4 (very small screens at 200% text), notice wording after a failed read.
