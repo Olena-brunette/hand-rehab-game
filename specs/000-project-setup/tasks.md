@@ -569,6 +569,11 @@ run and the Judge suite.
   first and the button is reachable by scrolling. On completion the praise is in view. No smooth scrolling under reduced motion — files:
   src/view/frame/ReminderCard.tsx, GameFrame.tsx, CSS, e2e — AC: AC-5, AC-6, AC-12, AC-13, AC-17 — check: e2e at 390×844, 390×664,
   750×342 × 100/150/200% text × 0 and 1 notice; FAILS before, PASSES after; the focused control is never covered
+  Clarified 2026-12-30 (Lead, after the red tests): «Зрозуміло» stays visible as a sticky button of the card, so the start of the text
+  and the whole button are seen together. Two layout.spec.ts rules change for this only: the reminder's own sticky button is the
+  control of the "control plus a line" rule and is not subtracted from the middle; on arrival in `completed` the praise, not the
+  heading (a script focus target, not a control), must be in view. `ready` and `interrupted` keep their arrival position: the button
+  the start line names is in view, and scrolling to the line would hide the task title
 - [x] T-920 Fix (code and clinical reviews; AC-11, AC-6, constitution I): (a) history restored after a reload is in random id order: sort by
   `completedAt`, newest shown first, also after the journal merge; (b) an `action` input while a confirm dialog is open is credited, and
   completing behind the repeat dialog leaves it stuck: ignore actions while a dialog is open, still handle lost tracking; add it to
