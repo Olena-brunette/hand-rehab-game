@@ -247,3 +247,9 @@ Done: the check field shows no step button while it cannot act; the frame shows 
 Check (implementer's report): npm run check → 368 passed; Playwright start-hint, layout, frame, focus, reminder, status-region, reset, test-mode, a11y → 871 passed, 23 skipped.
 Next: T-918 → T-919 → candidate. At 200% text on 390×664 the line is below the fold (the named button is in view): consider in T-919.
 Open questions: none.
+
+## 2026-12-30 — 000-project-setup — T-918 no lost taps, no reset by a fast tap series (attempt 1, SHA 9813cf1)
+Done: each click is matched to its press at document level; destructive confirm buttons ignore a press within 500 ms of the previous one (Lead's choice over a permanently dead button area). Found on the way: a fast tap series at 200% text on small phones could reset the level (emulation).
+Check (implementer's report): npm run check → 382 passed; Playwright quick-taps, frame, reset, focus, station, reminder, start-hint, room, back, history-settings, a11y → 814 passed, 59 skipped (36 new: touch or mouse cases that do not apply to a project).
+Next: T-919 → candidate.
+Open questions: on a real iPhone: near-miss taps, VoiceOver activation of the confirm button, real tapping speed.
