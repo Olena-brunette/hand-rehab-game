@@ -2,6 +2,8 @@
 // Stacked (< 620 px container): fixed header «Назад» · progress · pause, scrolling middle (title row, task text, field slot),
 // fixed footer (FrameControls). Wide (>= 620 px): a 240 px control column (marker in sim, «Назад» · pause, state controls,
 // reset group, «До станції») and the field column, whose sticky title row ends with the progress.
+// Start line (AC-4): while the task waits for «Почати» or «Продовжити», the frame, not the module, says which one to press. It is
+// plain text after the task text, outside the status region.
 // Test mode: the stacked frame shows the marker as the shell row above the frame; the wide frame shows it in the control column.
 // Status messages (WCAG 2.2 AA 4.1.3): progress and the completed / interrupted texts share one `role="status"` region in the
 // title row. Every lifecycle state, the pause screen included, renders the same `<main>`, so the region is never remounted.
@@ -112,8 +114,8 @@ export function GameFrame() {
 
   const task = gameId === null ? null : (state.games[gameId]?.activeTask ?? null);
 
-  // Focus restore when the lifecycle changes and takes the focused control with it (e.g. completion disables the field control
-  // and removes the pause button): first field control → heading (contracts/game-module.md "Focus restore").
+  // Focus restore when the lifecycle changes and takes the focused control with it (e.g. completion removes the field control
+  // and the pause button): first field control → heading (contracts/game-module.md "Focus restore").
   const lifecycleNow = task?.lifecycle ?? null;
   const lifecycleWas = useRef(lifecycleNow);
   useEffect(() => {
@@ -249,6 +251,12 @@ export function GameFrame() {
     );
 
   const taskText = paused ? null : module.taskText(task);
+  const startHint =
+    lifecycle === 'ready'
+      ? t('frame.startHint')
+      : lifecycle === 'interrupted'
+        ? t('frame.continueHint')
+        : null;
   const field = paused
     ? null
     : module.renderField(task, {
@@ -288,6 +296,7 @@ export function GameFrame() {
         <div className={styles.middle}>
           {titleRow}
           {taskText === null ? null : <p className={styles.text}>{t(taskText.key, taskText.params)}</p>}
+          {startHint === null ? null : <p className={styles.text}>{startHint}</p>}
           {paused ? <PauseHeading /> : null}
           {reminder}
           {paused ? null : (

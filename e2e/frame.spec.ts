@@ -13,6 +13,7 @@ import {
   state,
   type RehabTestState,
   test,
+  UI,
   whenIdle,
 } from './fixtures';
 
@@ -269,13 +270,17 @@ async function measure(page: Page): Promise<FrameMetrics> {
       }
 
       const taskEl = byText((s) => s === taskText);
-      // Field slot: the ancestor of the field control that is a sibling of the task text block.
+      // Field slot: the ancestor of the field control that is a sibling of the task text block; without a field control (T-917)
+      // the slot is the last block of the middle, empty or holding the start line.
       let fieldSlotEl: Element | null = null;
       const stepEl = btn(step);
       if (taskEl !== null && stepEl !== null) {
         let cur: Element = stepEl;
         while (cur.parentElement !== null && !cur.parentElement.contains(taskEl)) cur = cur.parentElement;
         fieldSlotEl = cur;
+      } else if (taskEl !== null) {
+        const last = taskEl.parentElement?.lastElementChild ?? null;
+        fieldSlotEl = last === taskEl ? null : last;
       }
       const lastTextEl = fieldSlotEl?.previousElementSibling ?? null;
 
@@ -390,7 +395,19 @@ test.describe('common game frame (check task)', () => {
       await expect(page.locator('h1'), 'AC-4: mode name is the heading').toHaveText(MODE_NAME);
       await expect(frameText(page, levelText(1)), 'AC-4: current level is shown').toBeVisible();
       await expect(frameText(page, TASK_TEXT), 'AC-4: short task text is shown').toBeVisible();
-      await expect(button(page, STEP), 'AC-4: the field area (check field) is shown').toBeVisible();
+      if (frameState === 'active') {
+        await expect(button(page, STEP), 'AC-4: the field area (check field) is shown').toBeVisible();
+        await expect(button(page, STEP), 'AC-4: the field control can act').toBeEnabled();
+      } else {
+        await expect(
+          button(page, STEP),
+          `AC-4: no field control in «${frameState}», it could not act`,
+        ).toHaveCount(0);
+      }
+      await expect(
+        frameText(page, UI.startHint),
+        `AC-4: the start line is shown in ready only (now «${frameState}»)`,
+      ).toHaveCount(frameState === 'ready' ? 1 : 0);
       await expect(frameText(page, progressText(done)), 'AC-4: task progress is shown as text').toBeVisible();
 
       const back = button(page, BACK);
@@ -518,6 +535,10 @@ test.describe('common game frame (check task)', () => {
   for (const frameState of FRAME_STATES) {
     test(`AC-4: in «${frameState}» every visible button performs its action`, async ({ page }) => {
       await openIn(page, frameState);
+      await expect(
+        page.locator('button:disabled:visible'),
+        `AC-4: no shown button is disabled in «${frameState}»`,
+      ).toHaveCount(0);
       const names = await enabledButtonNames(page);
       const known = Object.keys(ACTIONS[frameState]);
       const unknown = names.filter((n) => !known.includes(n));

@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 
 import {
   arriveInFrameState,
+  arriveInHintState,
   type Box,
   enterFrameWithNotices,
   enterState,
@@ -18,6 +19,7 @@ import {
   expectInWalkState,
   FRAME_NOTICE_SETS,
   goToScreen,
+  type HintFrameId,
   measureTargets,
   type NoticeFrameId,
   type NoticeScreenId,
@@ -566,13 +568,21 @@ async function resizeTo(page: Page, v: Size, text: TextSize): Promise<void> {
 }
 
 /** Texts of src/i18n/uk.ts the player must be able to read in each state (the reminder is read from its region). */
-const FRAME_TEXTS: Record<NoticeFrameId, readonly string[]> = {
+const FRAME_TEXTS: Record<NoticeFrameId | HintFrameId, readonly string[]> = {
+  'game-ready': ['Тестове завдання: зроби 3 кроки', UI.startHint],
+  'game-interrupted': [
+    'Завдання чекає на тебе. Можна продовжити з того самого місця.',
+    'Тестове завдання: зроби 3 кроки',
+    UI.continueHint,
+  ],
   'game-active': ['Тестове завдання: зроби 3 кроки'],
   'pause-reminder': ['Відпочинь скільки потрібно.'],
   'game-completed': ['Чудова робота! Завдання виконано.', 'Тестове завдання: зроби 3 кроки'],
 };
 /** What has focus on arrival: a control, or the heading on completion (contracts/game-module.md "Focus restore"). */
-const FOCUS_ON_ARRIVAL: Record<NoticeFrameId, string> = {
+const FOCUS_ON_ARRIVAL: Record<NoticeFrameId | HintFrameId, string> = {
+  'game-ready': 'Перевірочне завдання',
+  'game-interrupted': 'Перевірочне завдання',
   'game-active': UI.step,
   'pause-reminder': UI.reminderClose,
   'game-completed': 'Перевірочне завдання',
@@ -582,7 +592,7 @@ const FOCUS_ON_ARRIVAL: Record<NoticeFrameId, string> = {
 const FRAME_CONTROLS: Record<NoticeFrameId, readonly string[]> = {
   'game-active': [UI.back, UI.pause, UI.repeat, UI.reset, UI.toStation, UI.step],
   'pause-reminder': [UI.back, UI.resume, UI.reset, UI.toStation, UI.reminderClose],
-  'game-completed': [UI.back, UI.nextLevel, UI.repeat, UI.toStation, UI.step],
+  'game-completed': [UI.back, UI.nextLevel, UI.repeat, UI.toStation],
 };
 
 /** One action away in each state, so never behind a scroll (AC-16; contracts/game-module.md "Small phones at 200% text"). */
@@ -721,7 +731,7 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
 
 async function noticeFrameProblems(
   page: Page,
-  id: NoticeFrameId,
+  id: NoticeFrameId | HintFrameId,
   v: Size,
   text: TextSize,
   notices: number,
@@ -828,6 +838,55 @@ test.describe('AC-5, AC-10, AC-12, AC-13: the game frame stays usable on phones 
         }
         await setTextSize(page, 100);
         expect(problems, `the frame "${id}" ${withNotices(set)}`).toEqual([]);
+      });
+});
+
+/** Lines of the paragraph `text` that are outside the view, clipped or covered at the current scroll position; null = not shown. */
+async function hiddenLines(page: Page, text: string): Promise<number | null> {
+  return page.evaluate((wanted) => {
+    const el = Array.from(document.querySelectorAll('main p')).find((p) => p.textContent.trim() === wanted);
+    if (el === undefined) return null;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = Array.from(range.getClientRects());
+    if (lines.length === 0) return null;
+    return lines.filter((r) =>
+      [r.left + 2, (r.left + r.right) / 2, r.right - 2].some((x) =>
+        [r.top + 2, r.bottom - 2].some((y) => {
+          const hit = document.elementFromPoint(x, y);
+          return hit === null || !el.contains(hit);
+        }),
+      ),
+    ).length;
+  }, text);
+}
+
+test.describe('AC-4, AC-12, AC-13: the line that names the button fits on phones with 0 and 1 notice (T-917)', () => {
+  const HINTS = { 'game-ready': UI.startHint, 'game-interrupted': UI.continueHint } as const;
+  for (const id of ['game-ready', 'game-interrupted'] as const)
+    for (const set of FRAME_NOTICE_SETS.slice(0, 2))
+      test(`AC-4, AC-12, AC-13: ${id} ${withNotices(set)}: «${HINTS[id]}» is in view on arrival at 100% text and readable at 200%; the frame around it holds`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await setViewport(page, PHONE_PORTRAIT);
+        await enterFrameWithNotices(page, set);
+        const problems: string[] = [];
+        for (const v of PHONES)
+          for (const text of TEXT_SIZES) {
+            await resizeTo(page, v, text);
+            await arriveInHintState(page, id);
+            // At 200% the middle may be one control plus a line high: there the line may need scrolling (checked below).
+            const hidden = text === 100 ? await hiddenLines(page, HINTS[id]) : 0;
+            if (hidden === null) problems.push(`${where(id, v, text)}: «${HINTS[id]}» is not shown`);
+            else if (hidden > 0)
+              problems.push(
+                `${where(id, v, text)}: ${String(hidden)} line(s) of «${HINTS[id]}» need scrolling`,
+              );
+            problems.push(...(await noticeFrameProblems(page, id, v, text, set.length)));
+          }
+        await setTextSize(page, 100);
+        expect(problems, `the start line in "${id}" ${withNotices(set)}`).toEqual([]);
       });
 });
 

@@ -295,11 +295,11 @@ test.describe('pain/fatigue reminder (check task)', () => {
     });
   }
 
-  test(`AC-5: while the reminder is open on start the field is disabled and input credits nothing`, async ({
+  test(`AC-5: while the reminder is open on start no «${STEP}» is shown and input credits nothing`, async ({
     page,
   }) => {
     await startWithReminder(page);
-    await expect(button(page, STEP), `AC-5: «${STEP}» is disabled while the reminder is open`).toBeDisabled();
+    await expect(button(page, STEP), `AC-5: no «${STEP}» while the reminder is open`).toHaveCount(0);
     await page.evaluate(() => {
       window.__rehabTest?.input({ type: 'action', name: 'step' });
     });

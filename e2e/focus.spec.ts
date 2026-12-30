@@ -242,9 +242,9 @@ test.describe('AC-17: focus restore falls back to the screen heading when the op
     await page.getByRole('dialog').getByRole('button', { name: REPEAT_CONFIRM, exact: true }).click();
     await waitLifecycle(page, 'ready', `«${REPEAT_CONFIRM}» → ready`);
     await expect.poll(async () => (await state(page)).dialog).toBeNull();
-    // In `ready` «Повторити» no longer exists and the field control is disabled, so the rule ends at the heading.
+    // In `ready` neither «Повторити» nor the field control exists (T-917), so the rule ends at the heading.
     await expect(button(page, UI.repeat), 'the opener is removed').toHaveCount(0);
-    await expect(button(page, UI.step), 'the field control is not usable in ready').toBeDisabled();
+    await expect(button(page, UI.step), 'no field control is shown in ready').toHaveCount(0);
     await expectHeadingFocused(page, MODE_NAME, 'AC-17: opener removed → focus on the frame h1');
   });
 
@@ -261,7 +261,7 @@ test.describe('AC-17: focus restore falls back to the screen heading when the op
       if (done < total) await expect.poll(async () => (await state(page)).task?.progress.done).toBe(done);
     }
     await waitLifecycle(page, 'completed', 'the last step completes the task');
-    await expect(step, 'the focused field control is disabled on completion').toBeDisabled();
+    await expect(step, 'the focused field control is gone on completion').toHaveCount(0);
     await expectHeadingFocused(page, MODE_NAME, 'AC-17: focused control went away → focus on the frame h1');
   });
 });

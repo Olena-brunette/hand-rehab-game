@@ -539,7 +539,7 @@ run and the Judge suite.
   and checked combinations matches; a deliberately broken layout rule still makes the layout tests fail
 
 ## Fixes after the owner's phone test (2026-12-30; the owner: "fix everything"; new run on the same branch, review base stays 44c9446)
-- [ ] T-917 Fix (owner on a real iPhone, D2; AC-4 "every shown control shall perform its action"): before «Почати» the check task shows
+- [x] T-917 Fix (owner on a real iPhone, D2; AC-4 "every shown control shall perform its action"): before «Почати» the check task shows
   «Зробити крок» disabled, with 60% opacity as the only cue, right under «зроби 3 кроки»; a tap does nothing and nothing explains why.
   In `ready` and `interrupted` the frame shows, in every game, a short calm line at the field that names the button to press («Почати» or
   «Продовжити»), from the dictionary. The check module shows no step button while it cannot act (`ready`, `interrupted`, reminder open,

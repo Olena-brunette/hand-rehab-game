@@ -79,6 +79,11 @@ describe('i18n dictionary (uk)', () => {
     const values = allLeaves.map(({ text }) => text);
     expect(values).toContain('Космічна майстерня');
   });
+
+  test('AC-4: the start and continue lines name their button exactly as it is labelled (T-917)', () => {
+    expect(uk['frame.startHint']).toContain(`«${uk['frame.start']}»`);
+    expect(uk['frame.continueHint']).toContain(`«${uk['frame.continue']}»`);
+  });
 });
 
 describe('t()', () => {

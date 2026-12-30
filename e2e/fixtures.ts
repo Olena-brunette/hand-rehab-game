@@ -235,6 +235,8 @@ export const UI = {
   noticeDismiss: 'Закрити повідомлення',
   resetDialogTitle: 'Почати з першого рівня?',
   repeatDialogTitle: 'Почати завдання знову?',
+  startHint: 'Щоб почати, натисни «Почати».',
+  continueHint: 'Щоб продовжити, натисни «Продовжити».',
 } as const;
 
 /** Room names in station order (AC-2). */
@@ -295,8 +297,11 @@ export const STATE_SET: readonly WalkState[] = [
   ...NOTICE_KINDS.map((kind) => screenState(`notice:${kind}`)),
 ];
 
+/** A left task the player comes back to (AC-7). Not a member of the plan's set S; `enterState` and `walkState` know it (T-917). */
+const INTERRUPTED_STATE = frameState('game-interrupted', 'interrupted');
+
 export function walkState(id: string): WalkState {
-  const found = STATE_SET.find((s) => s.id === id);
+  const found = [...STATE_SET, INTERRUPTED_STATE].find((s) => s.id === id);
   if (found === undefined) throw new Error(`[rehab] e2e: unknown walk state "${id}"`);
   return found;
 }
@@ -351,6 +356,17 @@ async function walkStep(page: Page): Promise<void> {
   await expect
     .poll(async () => (await state(page)).task?.progress.done, { message: 'walker: one step is credited' })
     .toBe(before + 1);
+}
+
+/** «До станції», then the same task again: focus and scroll are what the player gets on opening the frame. */
+async function walkLeaveAndReturn(page: Page, lifecycle: LifecycleState): Promise<void> {
+  await press(page, UI.toStation);
+  await pollScreen(page, 'station', 'walker: «До станції» returns to the station');
+  await page.evaluate(() => {
+    window.__rehabTest?.openCheckTask('plata');
+  });
+  await pollScreen(page, 'game', 'walker: the check task opens again');
+  await pollLifecycle(page, lifecycle, `walker: the reopened task is ${lifecycle}`);
 }
 
 async function walkReload(page: Page): Promise<void> {
@@ -418,7 +434,7 @@ async function walkNotice(page: Page, kind: NoticeKind): Promise<void> {
 }
 
 /**
- * Brings a fresh page into state `id` of S (see `STATE_SET`) and asserts through `getState()` that it got there.
+ * Brings a fresh page into state `id` of S (see `STATE_SET`) or `game-interrupted` and asserts through `getState()` that it got there.
  * Call it before changing the viewport or text size: the walker works at any size.
  */
 export async function enterState(page: Page, id: string): Promise<void> {
@@ -467,6 +483,12 @@ export async function enterState(page: Page, id: string): Promise<void> {
     case 'game-active':
       await walkStart(page);
       await walkCloseReminder(page);
+      break;
+    case 'game-interrupted':
+      await walkStart(page);
+      await walkCloseReminder(page);
+      await walkStep(page);
+      await walkLeaveAndReturn(page, 'interrupted');
       break;
     case 'repeat-dialog':
       await walkStart(page);
@@ -571,6 +593,23 @@ export async function arriveInFrameState(page: Page, id: NoticeFrameId): Promise
       await press(page, UI.resume);
     }
   }
+  await expectInWalkState(page, walkState(id));
+}
+
+/** Frame states that wait for the player to press the button the start line names (T-917). */
+export type HintFrameId = 'game-ready' | 'game-interrupted';
+
+/** Opens the frame in `id` again at the current viewport and text size, from any frame state without a dialog. */
+export async function arriveInHintState(page: Page, id: HintFrameId): Promise<void> {
+  if (id === 'game-ready' && (await state(page)).task?.lifecycle !== 'ready') {
+    await page.evaluate(() => {
+      window.__rehabTest?.completeTask();
+    });
+    await pollLifecycle(page, 'completed', 'walker: the task is completed');
+    await press(page, UI.repeat);
+    await pollLifecycle(page, 'ready', `walker: «${UI.repeat}» makes the task ready`);
+  }
+  await walkLeaveAndReturn(page, id === 'game-ready' ? 'ready' : 'interrupted');
   await expectInWalkState(page, walkState(id));
 }
 

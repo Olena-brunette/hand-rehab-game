@@ -51,6 +51,8 @@ export const uk = {
   'frame.level': 'Рівень {level}',
   'frame.start': 'Почати',
   'frame.continue': 'Продовжити',
+  'frame.startHint': 'Щоб почати, натисни «Почати».',
+  'frame.continueHint': 'Щоб продовжити, натисни «Продовжити».',
   'frame.pause': 'Пауза',
   'frame.repeat': 'Повторити',
   'frame.nextLevel': 'Наступний рівень',

@@ -69,6 +69,12 @@ export interface FieldProps<C, S> {
 - When settings change while a task exists, the frame re-validates the stored challenge with the new settings; if it fails, the task is
   replaced by a newly generated one at the **same level** (no credit, no history, nothing lowered).
 
+### Rule: no dead controls in the field (AC-4, AC-13; T-917)
+- `FieldProps.disabled` is `true` in every state except `active` with the reminder closed. While it is `true`, a field may show its
+  content (e.g. the board or the target), but no control that looks pressable: such a control is not rendered, rather than rendered
+  disabled or dimmed. Content that stays visible must not look like a button.
+- The module does not explain how to start: the frame shows the start line in every game (see "Frame controls by state").
+
 ### Rule: easing is never harder (constitution I)
 The frame accepts an `ease.apply` result only if **all** hold, otherwise it changes nothing and logs `[rehab] ease rejected <gameId>`:
 1. `1 <= after.level <= before.level`;
@@ -97,7 +103,7 @@ under any `gameId` (`__rehabTest.openCheckTask(gameId)`), its history entries ca
 
 ## Check module (test-only, A-1)
 - Challenge: `{ steps: 3, variant: seed % 1000 }`; `generatorVersion: 1`; task text «Тестове завдання: зроби 3 кроки» (dictionary, labelled test).
-- Field: a «Зробити крок» button (≥ 44×44) → `{ type:'action', name:'step' }`; progress `done/3`; complete at 3.
+- Field: a «Зробити крок» button (≥ 44×44), shown only while the field is not `disabled` → `{ type:'action', name:'step' }`; progress `done/3`; complete at 3.
 - `movementsOf` → `[]`, `disabledMovements` → empty set, no `ease`, no `skip`.
 - Contract test runs it through `assertGeneratorContract(module, { seeds: 1000, levels: [1, 2, 10, 100], settingsSamples: [{}] })`
   (determinism, validity, boundedness) — the helper is reused by every later game with movement-disabling samples.
@@ -138,6 +144,9 @@ task is not a continue target.
 | `paused` (pause screen) | «Продовжити», «Назад», «Почати з першого рівня» + reminder card |
 | `completed` | text feedback, «Наступний рівень», «Повторити», «До станції» |
 Always: «Назад» top, «До станції» bottom, mode name, level, task text, field slot, progress (text, not colour only).
+Start line: in `ready` and `interrupted` the frame shows one line that names the button to press: «Щоб почати, натисни «Почати».»
+(`frame.startHint`) or «Щоб продовжити, натисни «Продовжити».» (`frame.continueHint`). It is plain text in the middle, after the task
+text and before the field slot, outside the `role="status"` region. No other state shows it.
 
 ### Frame layout (AC-4, AC-5, AC-12, AC-16)
 The frame is a `100dvh` grid `header / middle / footer` inside the safe-area-padded shell. **Header and footer never scroll; only the
@@ -145,7 +154,7 @@ middle scrolls** (`overflow-y: auto`, `min-height: 0`).
 - Header (fixed): «Назад» (start), **task progress** (centre, text «Готово: {done} з {total}», key `frame.progress`, shown whenever a task
   exists, incl. `ready` and the pause screen), and in `active` the pause button (end). Wraps onto a second line at 200% text rather than
   truncating; progress therefore stays visible at any text size.
-- Middle (scrolls): title row (mode name `h1` + level on one row), task text, field slot or reminder; on the pause screen: heading
+- Middle (scrolls): title row (mode name `h1` + level on one row), task text, start line (`ready`, `interrupted`), field slot or reminder; on the pause screen: heading
   «Пауза» and the reminder card.
 - Footer (fixed): state controls from the table above with the reset group visually separated; «До станції»; on the pause screen
   «Продовжити», «Почати з першого рівня», «До станції». At 200% text the footer buttons wrap into rows; they are never moved into the
@@ -164,7 +173,7 @@ middle scrolls** (`overflow-y: auto`, `min-height: 0`).
 | Header | **60 px**: one row, padding-block 8 px, «Назад» · progress · pause | no header row: «Назад» + pause share the first button row of the control column |
 | Footer | **max 2 rows = 112 px** (padding-block 8 px, row gap 8 px). Row 1: module service controls (e.g. «Полегшити», «Пропустити») then the state's primary controls («Почати» / «Продовжити» / «Повторити» / «Наступний рівень»); row 2: reset group «Почати з першого рівня» at the start in its own outlined container, «До станції» at the end (≥ 16 px apart). Pause screen: row 1 «Продовжити», row 2 reset + «До станції». | no footer row: control column, see next row |
 | Control column | — | width **240 px**, gap to the field column **12 px**, full shell height, never scrolls; items top to bottom: marker (sim), «Назад» · pause, service controls, state controls, reset group, «До станції» (pushed to the bottom); one button per row except the first; item gap 8 px, **16 px before the reset group** |
-| Middle text | title row **28 px** (`h1` 1.25rem / 1.75rem; level 1rem inline); task text 22 px per line; text lines with no gap between them; **8 px** before the field slot | same; title row also carries progress (end) |
+| Middle text | title row **28 px** (`h1` 1.25rem / 1.75rem; level 1rem inline); task text and start line 22 px per line; text lines with no gap between them; **8 px** before the field slot | same; title row also carries progress (end) |
 | Shell padding | `max(0.75rem, safe-area inset)` per side | same |
 Width rule: footer row 1 holds up to three buttons and row 2 two buttons within a 366 px shell (390 px viewport); a module that adds
 footer buttons must keep its labels within that row (e2e: footer `clientHeight` ≤ 112 at 390×844, 100% text). Control column: at
@@ -193,19 +202,21 @@ scrolling middle (field slot on START, pause screen middle on PAUSE), so it cann
 button («Зрозуміло»). On open, focus moves to «Зрозуміло» (AC-17 "focus into it"); there is **no Tab trap**: Tab / Shift+Tab leave the
 card normally, so «Назад», pause and the pause-screen controls stay one action away by keyboard, touch and mouse (AC-5, AC-16; plan
 "Spec interpretation"). The app never moves focus out of the card programmatically while it is open. Escape also closes it. While it is
-open, the field gets `disabled: true` (`FieldProps`) and the reducer ignores `INPUT`, so nothing can be credited.
+open, the field gets `disabled: true` (`FieldProps`), so it shows no pressable control, and the reducer ignores `INPUT`, so nothing can be credited.
 On close, focus returns per the focus-restore rule below.
 
 ## Focus restore (AC-17)
 On closing a dialog or the reminder, focus goes to the first of: (1) the opener, if still connected, visible and enabled; (2) the first
 focusable control of the current field slot, or on the pause screen «Продовжити»; (3) the screen `h1` (`tabindex="-1"`). Example: the
-reminder opened by «Почати» returns focus to the first field control («Зробити крок» in the check module), because «Почати» no longer
-exists in `active`; the reminder opened by pause returns focus to «Продовжити». Unit-tested as a pure `pickRestoreTarget()`; e2e per state.
+reminder opened by «Почати» returns focus to the first field control («Зробити крок» in the check module, which appears as the reminder
+closes), because «Почати» no longer exists in `active`; the reminder opened by pause returns focus to «Продовжити». The same rule applies
+when a lifecycle change takes the focused control away: on completion the field control is removed, so focus goes to the `h1`. Unit-tested as a pure `pickRestoreTarget()`; e2e per state.
 
 ## Exercise events (log)
 The frame logs transitions as `[rehab] lifecycle <from>→<to> <gameId> <event>` via `src/platform/log.ts` (no data beyond ids and levels).
 
 ## Changelog
+- 2026-12-30 — T-917: no pressable-looking control in a `disabled` field; the frame's start line in `ready` and `interrupted`.
 - 2026-12-26 — plan v3: header carries task progress (stacked) / sticky title row carries it (two columns); pinned frame metrics
   table (header 60, footer max 2 rows 112, control column 240 + 12, marker 24, title row 28, text lines 22, 8 px before the field) that
   game budgets rest on (UX re-review of 001).
