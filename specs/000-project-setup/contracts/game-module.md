@@ -191,6 +191,8 @@ always visible but not in the title row.
 - Landscape (e.g. 750×342, 667×331): the short landscape columns above, also without a notice. 844×390 without a notice is not included.
 - What does not fit scrolls in this order: notices (at least one dismiss button high), then footer controls. «Назад», «Пауза» and «Продовжити»
   stay in view. The middle keeps a control plus a line of text (132 px) at 390×664 and 750×342, and one control (88 px) on smaller phones.
+- In the reminder on phones at large text the lines sit closer and «Зрозуміло» is as low as 44 px, so the title, the first line of text
+  and the whole button fit in the lowest middle (102 px: 390×664 at 150% with a notice). It stays 8 px away from «Продовжити» (T-919).
 - Measured limits (test-mode marker showing): with a notice at 375×553 the row «Почати з першого рівня» / «До станції» (when completed:
   «Повторити» / «До станції») needs scrolling. Beyond these phones, controls are
   cut by some px even after scrolling in two cases: portrait under 520 px high with a notice (560 px at about 330 px wide), landscape under
@@ -215,13 +217,19 @@ card normally, so «Назад», pause and the pause-screen controls stay one a
 "Spec interpretation"). The app never moves focus out of the card programmatically while it is open. Escape also closes it. While it is
 open, the field gets `disabled: true` (`FieldProps`), so it shows no pressable control, and the reducer ignores `INPUT`, so nothing can be credited.
 On close, focus returns per the focus-restore rule below.
+«Зрозуміло» is described by the reminder text (`aria-describedby`) and is sticky at the bottom edge of the middle (T-919): the card opens
+whole if it fits the middle, else from its title on, always with the whole button in view. The button follows the text in the flow, so at
+the end of the scroll it covers none of it; on the short stacked frame (844×390 at 200% text) it sits beside the text. Nothing scrolls
+smoothly, and a notice that comes or goes does not scroll the open reminder.
 
 ## Focus restore (AC-17)
 On closing a dialog or the reminder, focus goes to the first of: (1) the opener, if still connected, visible and enabled; (2) the first
 focusable control of the current field slot, or on the pause screen «Продовжити»; (3) the screen `h1` (`tabindex="-1"`). Example: the
 reminder opened by «Почати» returns focus to the first field control («Зробити крок» in the check module, which appears as the reminder
 closes), because «Почати» no longer exists in `active`; the reminder opened by pause returns focus to «Продовжити». The same rule applies
-when a lifecycle change takes the focused control away: on completion the field control is removed, so focus goes to the `h1`. Unit-tested as a pure `pickRestoreTarget()`; e2e per state.
+when a lifecycle change takes the focused control away: on completion the field control is removed, so focus goes to the `h1`, while
+the middle scrolls just enough to show the praise (T-919); once the player has scrolled, nothing scrolls it back. The next task opens at its
+title. Unit-tested as a pure `pickRestoreTarget()`; e2e per state.
 
 ## Exercise events (log)
 The frame logs transitions as `[rehab] lifecycle <from>→<to> <gameId> <event>` via `src/platform/log.ts` (no data beyond ids and levels).

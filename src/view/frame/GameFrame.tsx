@@ -128,6 +128,27 @@ export function GameFrame() {
         heading: headingRef.current,
       });
   }, [lifecycleNow]);
+
+  // On completion focus is on the heading, but the praise has to be seen (AC-6, T-919), also when a notice then takes room from the
+  // middle. Once the player has scrolled, nothing moves. Runs after the focus restore above.
+  const middleRef = useRef<HTMLDivElement>(null);
+  const praiseRef = useRef<HTMLParagraphElement>(null);
+  const praiseScrollTop = useRef<number | null>(null);
+  const visibleNotices = state.notices.visible;
+  useEffect(() => {
+    const middle = middleRef.current;
+    const praise = praiseRef.current;
+    if (middle === null || praise === null) {
+      // «Повторити» or «Наступний рівень»: the next task opens at its title.
+      if (praiseScrollTop.current !== null) headingRef.current?.scrollIntoView({ block: 'nearest' });
+      praiseScrollTop.current = null;
+      return;
+    }
+    if (praiseScrollTop.current !== null && praiseScrollTop.current !== middle.scrollTop) return;
+    praise.scrollIntoView({ block: 'nearest' });
+    praiseScrollTop.current = middle.scrollTop;
+  }, [lifecycleNow, gameId, visibleNotices]);
+
   const shellMarker = testMode ? <TestModeMarker className={styles.shellMarker} /> : null;
   const module = task === null ? undefined : frameModules[task.moduleId];
 
@@ -202,7 +223,11 @@ export function GameFrame() {
         <span className={styles.progress}>
           {t('frame.progress', { done: task.progress.done, total: task.progress.total })}
         </span>
-        {lifecycle === 'completed' ? <p className={styles.message}>{t('frame.completed')}</p> : null}
+        {lifecycle === 'completed' ? (
+          <p ref={praiseRef} className={styles.message}>
+            {t('frame.completed')}
+          </p>
+        ) : null}
         {lifecycle === 'interrupted' ? <p className={styles.message}>{t('frame.interrupted')}</p> : null}
       </div>
     </div>
@@ -293,7 +318,7 @@ export function GameFrame() {
             <FrameControls lifecycle={lifecycle} onAction={onAction} />
           )}
         </div>
-        <div className={styles.middle}>
+        <div ref={middleRef} className={styles.middle}>
           {titleRow}
           {taskText === null ? null : <p className={styles.text}>{t(taskText.key, taskText.params)}</p>}
           {startHint === null ? null : <p className={styles.text}>{startHint}</p>}

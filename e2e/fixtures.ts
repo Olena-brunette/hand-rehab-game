@@ -572,6 +572,15 @@ export async function enterFrameWithNotices(page: Page, set: FrameNoticeSet): Pr
 }
 
 /**
+ * WebKit scrolls to a newly focused control up to a frame later and then drops any scroll made in between. No player acts within
+ * 20 ms of a focus change, but the walker does, so it waits after each arrival and before a step whose scroll
+ * position is measured (T-919).
+ */
+export async function focusScrollSettled(page: Page): Promise<void> {
+  await page.waitForTimeout(100);
+}
+
+/**
  * Arrives in frame state `id` again from any other state of `NoticeFrameId` at the current viewport and text size, through the
  * frame's own controls, so focus and scroll are what the player gets there (a resize alone would keep the old scroll position).
  */
@@ -588,6 +597,7 @@ export async function arriveInFrameState(page: Page, id: NoticeFrameId): Promise
     await press(page, UI.resume);
     await pollLifecycle(page, 'active', `walker: «${UI.resume}» resumes the task`);
   }
+  await focusScrollSettled(page);
   if (id === 'game-completed') {
     await page.evaluate(() => {
       window.__rehabTest?.completeTask();
@@ -602,6 +612,7 @@ export async function arriveInFrameState(page: Page, id: NoticeFrameId): Promise
     }
   }
   await expectInWalkState(page, walkState(id));
+  await focusScrollSettled(page);
 }
 
 /** Frame states that wait for the player to press the button the start line names (T-917). */
@@ -619,6 +630,7 @@ export async function arriveInHintState(page: Page, id: HintFrameId): Promise<vo
   }
   await walkLeaveAndReturn(page, id === 'game-ready' ? 'ready' : 'interrupted');
   await expectInWalkState(page, walkState(id));
+  await focusScrollSettled(page);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

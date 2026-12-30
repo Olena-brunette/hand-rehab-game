@@ -567,6 +567,7 @@ async function resizeTo(page: Page, v: Size, text: TextSize): Promise<void> {
   await setTextSize(page, text);
 }
 
+const PRAISE = 'Чудова робота! Завдання виконано.';
 /** Texts of src/i18n/uk.ts the player must be able to read in each state (the reminder is read from its region). */
 const FRAME_TEXTS: Record<NoticeFrameId | HintFrameId, readonly string[]> = {
   'game-ready': ['Тестове завдання: зроби 3 кроки', UI.startHint],
@@ -577,7 +578,7 @@ const FRAME_TEXTS: Record<NoticeFrameId | HintFrameId, readonly string[]> = {
   ],
   'game-active': ['Тестове завдання: зроби 3 кроки'],
   'pause-reminder': ['Відпочинь скільки потрібно.'],
-  'game-completed': ['Чудова робота! Завдання виконано.', 'Тестове завдання: зроби 3 кроки'],
+  'game-completed': [PRAISE, 'Тестове завдання: зроби 3 кроки'],
 };
 /** What has focus on arrival: a control, or the heading on completion (contracts/game-module.md "Focus restore"). */
 const FOCUS_ON_ARRIVAL: Record<NoticeFrameId | HintFrameId, string> = {
@@ -605,7 +606,8 @@ const PINNED_CONTROLS: Record<NoticeFrameId, readonly string[]> = {
 interface FrameView {
   /**
    * Height the player really sees of the region that scrolls the content: clipped by the viewport and every clipping ancestor,
-   * without what sticks on top of it (a pinned «Назад»). The smallest, if heading and texts scroll in different regions.
+   * without what sticks on top of it (a pinned «Назад»; the reminder's own button is part of the content). The smallest, if heading
+   * and texts scroll in different regions.
    */
   middleHeight: number;
   /** One control plus one line of text at the current text size (tokens --target-min and --text-line-height). */
@@ -674,6 +676,8 @@ async function frameView(page: Page, texts: readonly string[]): Promise<FrameVie
     const middleHeights = Array.from(middles, (m) => {
       const stuck = Array.from(m.querySelectorAll('*'))
         .filter((el) => getComputedStyle(el).position === 'sticky' && el.matches('button, :has(button)'))
+        // The reminder's own button is the control of "a control plus a line", not something on top of it (T-919).
+        .filter((el) => el.closest('main [role=region]') === null)
         .map((el) => shownPart(el, el.getBoundingClientRect()).height);
       return shownPart(m, m.getBoundingClientRect()).height - Math.max(0, ...stuck);
     });
@@ -737,11 +741,17 @@ async function noticeFrameProblems(
   notices: number,
 ): Promise<string[]> {
   const at = where(id, v, text);
+  // Measured first, like the focus: on completion the praise has to be in view on arrival (T-919).
+  const hiddenPraise = id === 'game-completed' ? await hiddenLines(page, PRAISE) : 0;
   const view = await frameView(page, FRAME_TEXTS[id]);
   const problems: string[] = [];
   if (view.focus.name !== FOCUS_ON_ARRIVAL[id])
     problems.push(`${at}: focus is on «${view.focus.name}», expected «${FOCUS_ON_ARRIVAL[id]}»`);
-  if (view.focus.visible < view.focus.height - TOLERANCE)
+  if (hiddenPraise === null) problems.push(`${at}: «${PRAISE}» is not shown`);
+  else if (hiddenPraise > 0)
+    problems.push(`${at}: ${String(hiddenPraise)} line(s) of «${PRAISE}» are out of view on arrival`);
+  // On completion focus is on the heading, a script focus target and not a control: the praise is seen instead (T-919).
+  if (id !== 'game-completed' && view.focus.visible < view.focus.height - TOLERANCE)
     problems.push(
       `${at}: focused «${view.focus.name}» shows ${view.focus.visible.toFixed(0)} of ${view.focus.height.toFixed(0)} px`,
     );

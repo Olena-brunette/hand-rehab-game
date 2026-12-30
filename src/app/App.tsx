@@ -19,7 +19,8 @@ export function App() {
   useLayoutEffect(() => pressTracker.listen(document), []);
 
   // A notice that appears or goes resizes the screen: show the newest notice (unless the player is on another one), and keep the
-  // focused control in view (AC-10, AC-13).
+  // focused control in view (AC-10, AC-13). Not in the reminder, whose button is always in view, and not for a heading, which is no
+  // control: there the player is reading, and scrolling would lose the place (T-919).
   const noticeCount = useRef(notices.length);
   useLayoutEffect(() => {
     const added = notices.length > noticeCount.current;
@@ -29,15 +30,21 @@ export function App() {
     const newest = area?.lastElementChild ?? null;
     if (added && area !== null && newest !== null && !area.contains(active))
       area.scrollTop += newest.getBoundingClientRect().top - area.getBoundingClientRect().top;
-    if (active !== null && active !== document.body) active.scrollIntoView({ block: 'nearest' });
+    if (
+      active instanceof HTMLElement &&
+      active.tabIndex >= 0 &&
+      active.closest('main [role=region]') === null
+    )
+      active.scrollIntoView({ block: 'nearest' });
   }, [notices]);
 
   const dismiss = (kind: NoticeKind): void => {
-    // The dismiss button leaves the page with the banner: keep focus on the screen instead of the body (AC-17).
+    // The dismiss button leaves the page with the banner: keep focus on the screen instead of the body (AC-17),
+    // without moving what the player reads.
     const active = document.activeElement;
     const inBanner = active instanceof HTMLElement && active.closest('[data-notice]') !== null;
     dispatch({ type: 'NOTICE_DISMISS', kind });
-    if (inBanner) document.querySelector<HTMLElement>('main h1')?.focus();
+    if (inBanner) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
   };
 
   return (

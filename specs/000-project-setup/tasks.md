@@ -563,7 +563,7 @@ run and the Judge suite.
   number of fast taps is safe; after a pause the button always works, on its whole area. Keyboard activation is never delayed. Nothing
   shows a countdown and no timer runs. Everywhere else the rule stays state-based. Near misses act, except a press inside the box of the
   button that was just activated and has gone (keeps the T-903 touch test)
-- [ ] T-919 Fix (UX and clinical reviews; AC-5, AC-6, AC-12): at 150-200% text on phones the reminder opens scrolled past its text (2-36%
+- [x] T-919 Fix (UX and clinical reviews; AC-5, AC-6, AC-12): at 150-200% text on phones the reminder opens scrolled past its text (2-36%
   visible) and the completion praise is off-screen. When the reminder opens, its title and the start of its text are in view, focus stays
   on «Зрозуміло» and the button is described by the text (`aria-describedby`); where card and button do not fit together, the text comes
   first and the button is reachable by scrolling. On completion the praise is in view. No smooth scrolling under reduced motion — files:

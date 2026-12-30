@@ -181,6 +181,18 @@
   font-weight: var(--font-weight-strong);
 }
 
+/*
+ * «Зрозуміло» stays at the bottom edge of the middle while the card is longer than the middle, so the start of the text and the
+ * button are seen together (T-919). It follows the text, so at the end of the scroll it covers none of it.
+ */
+.reminderAction {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-self: stretch;
+  background: var(--color-surface);
+}
+
 .fieldSlot {
   margin-top: var(--field-gap);
 }
@@ -237,6 +249,17 @@
 
   .row {
     flex-wrap: nowrap;
+  }
+
+  /* The middle is a few lines high but wide: the reminder's button sits beside the text and covers none of it. */
+  .reminder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reminderAction {
+    grid-area: 1 / 2 / span 2;
+    align-self: end;
   }
 }
 
@@ -308,6 +331,12 @@
     top: 0;
     z-index: 1;
     background: var(--color-bg);
+  }
+
+  /* The reminder is scrolled to below the sticky title row. */
+  .reminder,
+  .reminderTitle {
+    scroll-margin-top: var(--title-row-height);
   }
 
   .progress {
@@ -483,6 +512,11 @@
     margin: 0;
   }
 
+  /* The footer has less padding here: «Зрозуміло» keeps its 8 px to «Продовжити». */
+  :global(.app-shell) > .container .reminderAction {
+    padding-bottom: 0.125rem;
+  }
+
   /* Notices keep room for their button; the rows of the frame sit closer. */
   :global(.app-shell):has(> .container) > :global(.notices) {
     max-height: max(2.875rem, 100% - 16.375rem);
@@ -607,5 +641,35 @@
 
   :global(.app-shell) > .container :is(.reminder, .middle button) {
     padding-inline: 0.125rem;
+  }
+}
+
+/*
+ * The reminder at large text on a phone (AC-5, T-919): the middle can be as low as 102 px (390×664 at 150% with a notice), and the
+ * title, a line of text and the button have to fit in it. Lines sit closer and the button is as low as a target may be.
+ */
+@container shell (height < 36rem) and (width < 40rem) {
+  .reminder {
+    row-gap: 0;
+  }
+
+  .reminderTitle {
+    /* In front of the text, whose letters have a higher box than these lines. */
+    position: relative;
+    line-height: 1.125rem;
+  }
+
+  .reminder .text {
+    line-height: 1.25rem;
+  }
+
+  .reminderAction {
+    /* With the padding of the footer, «Зрозуміло» is 8 px away from «Продовжити». */
+    padding-bottom: 2px;
+  }
+
+  .reminderAction button {
+    /* The smallest target (AC-13) in px on purpose: at large text the label makes it higher. */
+    min-height: 44px;
   }
 }

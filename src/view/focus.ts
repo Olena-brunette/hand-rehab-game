@@ -33,8 +33,14 @@ function describe(element: HTMLElement): ElementCandidate {
   };
 }
 
+/**
+ * A heading is scrolled to at once: WebKit scrolls to a newly focused element up to a frame later, which would undo what the screen
+ * scrolls to after it (the praise on completion, T-919).
+ */
 function focusElement(element: HTMLElement): void {
-  element.focus({ preventScroll: false });
+  const isHeading = element.tagName === 'H1';
+  element.focus({ preventScroll: isHeading });
+  if (isHeading) element.scrollIntoView({ block: 'nearest' });
 }
 
 /** Focuses the screen's initial target if it is usable, else its heading. */
