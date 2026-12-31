@@ -1,0 +1,86 @@
+/*
+ * Design tokens. Colours come from the visual reference palette (.source-docs/space-workshop-harness.md, Appendix A).
+ * Sizes are in rem so text scales to 200% (AC-12, AC-13). Frame metrics are pinned by
+ * specs/000-project-setup/contracts/game-module.md "Pinned frame metrics" (16 px root): changing them is a contract change.
+ *
+ * Measured WCAG contrast of the main pairs (relative luminance):
+ *   text #e9f4ff on bg #0a101b 17.09:1, on surface #101a2c 15.63:1, on control #1a3043 12.18:1
+ *   muted #9db3c7 on bg 8.80:1, on surface 8.05:1, on control 6.27:1
+ *   control text #ffffff on control #1a3043 13.57:1; accent text #a9f7db on control 10.99:1
+ *   primary text #0b2b31 on primary #70f4cf 11.06:1
+ *   focus outline #ffd279 on bg 13.37:1, on surface 12.23:1, on control 9.53:1 (>= 3:1 non-text)
+ *   control border #557387 on bg 3.80:1 (>= 3:1 non-text)
+ */
+:root {
+  color-scheme: dark;
+
+  /* Palette (Appendix A) */
+  --color-bg: #0a101b;
+  --color-surface: #101a2c;
+  --color-surface-raised: #162b3e;
+  --color-control: #1a3043;
+  --color-control-hover: #203a4b;
+  --color-text: #e9f4ff;
+  --color-text-muted: #9db3c7;
+  --color-text-on-control: #ffffff;
+  --color-accent: #a9f7db;
+  --color-accent-strong: #7edaca;
+  --color-primary: #70f4cf;
+  --color-primary-text: #0b2b31;
+  --color-primary-shadow: #247b78;
+  --color-success: #7befc8;
+  --color-warning: #ffd279;
+  --color-border: #557387;
+  --color-border-subtle: #34495e;
+  --color-focus: #ffd279;
+
+  /* Typography */
+  --font-family: system-ui, -apple-system, sans-serif;
+  --font-size-base: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-title: 1.25rem;
+  --line-height-title: 1.75rem;
+  --line-height-text: 1.375rem;
+  --font-weight-strong: 700;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+
+  /* Shape */
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --border-width: 0.0625rem;
+
+  /* Focus indicator: solid outline with offset */
+  --focus-width: 0.1875rem;
+  --focus-offset: 0.125rem;
+
+  /* Pinned frame metrics (contracts/game-module.md) */
+  --target-min: 2.75rem; /* service button height and min width: 44 px */
+  --button-padding-inline: 0.75rem; /* 12 px */
+  --marker-height: 1.5rem; /* 24 px */
+  --header-height: 3.75rem; /* 60 px */
+  --header-padding-block: 0.5rem; /* 8 px */
+  --footer-max-height: 7rem; /* 112 px, two rows */
+  --footer-padding-block: 0.5rem; /* 8 px */
+  --footer-row-gap: 0.5rem; /* 8 px */
+  --reset-group-gap: 1rem; /* 16 px */
+  --control-column-width: 15rem; /* 240 px */
+  --column-gap: 0.75rem; /* 12 px */
+  --control-item-gap: 0.5rem; /* 8 px */
+  --title-row-height: 1.75rem; /* 28 px */
+  --text-line-height: 1.375rem; /* 22 px */
+  --field-gap: 0.5rem; /* 8 px before the field slot */
+  --shell-padding: 0.75rem; /* 12 px, or the safe-area inset if larger */
+  --two-column-min: 38.75rem; /* 620 px container query threshold */
+
+  /* 200% text layout (not pinned) */
+  --progress-min-width: 8rem; /* short stacked frame: the header column holds the widest progress text */
+
+  /* Motion */
+  --transition-fast: 120ms;
+}

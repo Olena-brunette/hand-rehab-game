@@ -1,3 +1,211 @@
 {
-  "features": []
+  "features": [
+    {
+      "id": "000-project-setup",
+      "title": "Project skeleton: app shell, test mode, checks",
+      "status": "done",
+      "priority": 0,
+      "dependsOn": [],
+      "acceptance": [
+        {
+          "id": "AC-1",
+          "text": "When the player opens the app, the system shall show the station screen titled «Космічна майстерня» with all interface text in Ukrainian, no untranslated or placeholder text, and every user-visible string taken from a single shared dictionary of interface texts.",
+          "passes": true
+        },
+        {
+          "id": "AC-2",
+          "text": "When the station screen is shown, the system shall display: the station repair progress derived only from real saved results per A-6 (on a fresh start stated in words as not yet repaired, never as \"0%\" or an invented number, and never decreasing after a reset or easing); the five rooms Плата, Пульт керування, Енергоконтакти, Маніпулятор and Вантажний відсік distinguishable by name and icon (not by colour alone), each with its current level (level 1 on a fresh start) and, for a room whose game is not built yet, the text label «Ремонтується»; a start/continue button («Почати ремонт» on a fresh start) that resumes the last active task if one exists or otherwise opens the first room, Плата; and entries to history and settings; every room shall be enterable and none locked.",
+          "passes": true
+        },
+        {
+          "id": "AC-3",
+          "text": "When the player enters a room whose game is not built yet, the system shall show that room's screen with its name, an encouraging, clearly worded \"under repair / in development\" message, keyboard focus placed on «Назад», a working «Назад» at the top and «До станції» at the bottom, both returning to the station, and shall show no game controls that do nothing.",
+          "passes": true
+        },
+        {
+          "id": "AC-4",
+          "text": "When a game screen is open, the system shall show «Назад» at the top and «До станції» at the bottom, the mode name, the current level, a short task text, the field area, the current task progress, and the controls pause, «Повторити» and «Почати з першого рівня» while the task is in progress, and «Наступний рівень», «Повторити» and exit once it is completed, with «Почати з першого рівня» visually set apart from pause and «Повторити»; every shown control shall perform its action; when «Повторити» is activated mid-task, the system shall ask for confirmation before discarding in-task progress and change nothing if cancelled; when «Повторити» is activated after completion, the system shall start the same level again.",
+          "passes": true
+        },
+        {
+          "id": "AC-5",
+          "text": "When the player starts a game, and again when the player pauses it, the system shall show a calm, number-free reminder that if pain or fatigue appears the player should stop and that the game only complements the programme agreed with their specialist; the reminder shall close with a single large button, require no other acknowledgement, never cover or disable «Назад» and never sit on top of the pause controls; when the player resumes from pause, the system shall return to the same task with its progress unchanged.",
+          "passes": true
+        },
+        {
+          "id": "AC-6",
+          "text": "When a task is completed, the system shall show warm, non-punitive feedback that is also given as text (so it is present when reduced motion is on) and record exactly one history entry; when the player then activates «Наступний рівень», including several fast repeated activations, the system shall raise that game's level by exactly one.",
+          "passes": true
+        },
+        {
+          "id": "AC-7",
+          "text": "When the player leaves an unfinished task with «Назад» or «До станції», the system shall mark it interrupted without any penalty, failure message or credit, and on return shall offer the same task at the same level with its in-task progress kept; when the app is hidden or minimised during an active task, the system shall put the task into the paused state with its in-task progress kept and show the pause screen on return, crediting nothing while hidden.",
+          "passes": true
+        },
+        {
+          "id": "AC-8",
+          "text": "When the player activates «Почати з першого рівня», the system shall ask for confirmation in a dialog that names the game and states that the level will become 1 and the history is kept, with verb-labelled confirm and cancel actions, initial focus on cancel, and Escape or a tap outside the dialog cancelling; if confirmed (once, even on repeated activation), only that game returns to level 1 with a new task variant while its history, the station repair progress and all other games stay unchanged; if cancelled, nothing changes.",
+          "passes": true
+        },
+        {
+          "id": "AC-9",
+          "text": "When the app is reloaded or reopened, the system shall restore each game's own level, active task together with its in-task progress, and history independently of the other games, and the station screen shall show the same levels and repair progress as before.",
+          "passes": true
+        },
+        {
+          "id": "AC-10",
+          "text": "When saving fails or saved data cannot be read or belongs to an unsupported data version, the system shall show a visible, plain-language Ukrainian notice with an icon and text that the player can dismiss and that is not shown again for the same problem in the same session, keep the app usable, and shall not delete or silently overwrite previously saved data.",
+          "passes": true
+        },
+        {
+          "id": "AC-11",
+          "text": "When the player opens history on a fresh start, the system shall show a calm empty-state message without numbers, norms or targets; when the player opens settings, the system shall show the statement that the game complements but does not replace the programme agreed with a specialist and a reduced-motion option that by default follows the device preference; both screens shall have a working «Назад» to the station.",
+          "passes": true
+        },
+        {
+          "id": "AC-12",
+          "text": "When any screen, the reminder or a dialog of this feature is shown at 390×844, 844×390, 768×1024, 1024×768 or 1440×900, or the device is rotated or resized, the system shall keep every service control fully visible and reachable without horizontal scrolling or overlap and clear of the device's safe-area insets (notch, rounded corners, home indicator), shall let the reminder and dialogs fit or scroll within a 390 px tall viewport so all their buttons stay reachable, shall not lock orientation or require fullscreen, and shall keep the current screen, open dialog, level and task state.",
+          "passes": true
+        },
+        {
+          "id": "AC-13",
+          "text": "When the player uses any service control, the system shall present it with a target of at least 44×44 CSS px whose target area does not overlap any adjacent target, operable by touch, mouse and keyboard alone, never requiring drag, long-press, double-tap or press-and-hold, with a clearly visible focus indicator, text and controls meeting WCAG 2.2 AA contrast, state never conveyed by colour alone, and all text and controls still readable and usable without loss of content when text is enlarged to 200% by browser zoom or the device text-size setting; when reduced motion is requested, the system shall show no non-essential animation.",
+          "passes": true
+        },
+        {
+          "id": "AC-14",
+          "text": "When the app is opened with the test-mode switch, the system shall show a visible \"test mode\" marker, let an automated checker drive input, complete the check task, simulate a storage failure, and read the current screen, game lifecycle state and per-game levels, while keeping its data separate from the player's normal data so that no test-mode completion ever enters the player's history or station repair progress; the test-mode switch shall never be remembered, so a later opening without the switch is normal use; when opened without the switch, none of these capabilities, the marker or the check task shall be available.",
+          "passes": true
+        },
+        {
+          "id": "AC-15",
+          "text": "When the documented project checks are run from a clean checkout, the system shall complete a clean install from the committed dependency lock, type check, lint, unit tests and a production build, each succeeding, with the exact commands documented for the team.",
+          "passes": true
+        },
+        {
+          "id": "AC-16",
+          "text": "When a task is paused, the system shall show a pause screen on which resume, «Назад» and «Почати з першого рівня» are each reachable with one action, and pause itself shall be reachable with one action from any active task.",
+          "passes": true
+        },
+        {
+          "id": "AC-17",
+          "text": "When the screen changes, the system shall move keyboard and screen-reader focus to the new screen's heading (except where another AC names the initial focus); when a confirmation dialog opens, the system shall move focus into it and keep it there until it closes, then return focus to the control that opened it; when the pain/fatigue reminder opens (a non-modal part of the screen, not a dialog), the system shall move focus to its close button without trapping it and shall not move focus away from it while the reminder is open, so «Назад» stays reachable in one action; and every icon-only control shall have a text name announced by assistive technology.",
+          "passes": true
+        }
+      ],
+      "notes": "Slice before S1 (src: .source-docs/space-workshop-harness.md#6 step 1); stack per constitution."
+    },
+    {
+      "id": "001-circuit-board",
+      "title": "G1 Плата: circuit board assembly (slice S1)",
+      "status": "designed",
+      "priority": 1,
+      "dependsOn": [
+        "000-project-setup"
+      ],
+      "acceptance": [
+        {
+          "id": "AC-1",
+          "text": "When the player enters the Плата room, the system shall show the game inside the common game frame (not the «Ремонтується» screen), the station shall no longer label Плата «Ремонтується», the task text shall read «Перетягни деталь або торкнись її, потім гнізда», the same screen shall offer an always-reachable «Як грати і клавіші» block (open by default on level 1) with a static (non-animated) picture showing both the drag and the tap-then-slot methods, and on level 1 the board shall have the level-1 make-up: exactly three large, visually distinct parts and three matching slots, each game target at least 44×44 CSS px, with hints shown and wide tolerance.",
+          "passes": false
+        },
+        {
+          "id": "AC-2",
+          "text": "When the player drags a part and releases it on its matching slot within the tolerance and (if required) in the required orientation and order, the system shall lock the part in that slot with a visible reaction that is also conveyed by shape or text (not by colour alone) and advance the task progress by exactly one; when reduced motion is on, every part and wire animation (lock, snap, return to tray, move next to a slot, wire drawing) shall be replaced by an instant change of state.",
+          "passes": false
+        },
+        {
+          "id": "AC-3",
+          "text": "When the player taps (or activates by keyboard) a part and then taps (or activates) a slot, the system shall treat it exactly as a drop on that slot; a slot's tap hit area shall be at least as large as its drop tolerance area; the selected part shall be shown as selected by more than colour; activating the selected part again, another part, or an empty area of the field shall change or clear the selection without progress or moving any part; no step of this path shall require dragging, long-press, double-tap or press-and-hold.",
+          "passes": false
+        },
+        {
+          "id": "AC-4",
+          "text": "When a part is dropped or placed on a slot where it cannot lock, the system shall add no progress, keep the rest of the board unchanged, keep the part selected at an available position next to that slot, and show one neutral reason: «Це інше гніздо» for a non-matching slot, «Поверни деталь» for the matching slot in a wrong orientation, or the next expected step for a correct part out of order; when a part is dropped outside any slot or outside the tolerance, the system shall return it to its tray spot (or, if that spot is taken, the nearest available position) with no progress; no message shall speak of failure, penalty or loss, and a board shall never become complete while any slot is empty or holds a non-matching part.",
+          "passes": false
+        },
+        {
+          "id": "AC-5",
+          "text": "When an already locked part, an already filled slot or an already connected socket receives another drop, tap, keyboard action or a repeated delivery of the same input event, the system shall leave the task progress unchanged, so that each part and each connection counts at most once and the progress always equals the number of correctly locked parts and completed connections.",
+          "passes": false
+        },
+        {
+          "id": "AC-6",
+          "text": "When a drag of a part or a wire is cancelled by the device or browser, the pointer leaves the window, the app is hidden or minimised, or the player pauses during a drag, the system shall release a dragged part to an available position without locking it, return a dragged wire to its last confirmed point (contact or waypoint), and give no progress in either case.",
+          "passes": false
+        },
+        {
+          "id": "AC-7",
+          "text": "When the last required part or connection of a board is completed, including when the final action is delivered several times quickly, the system shall complete the task through the common frame with exactly one history record for Плата; when the player then goes to the next level, the system shall generate the next board from a new seed.",
+          "passes": false
+        },
+        {
+          "id": "AC-8",
+          "text": "When the device is rotated, the window is resized, or the app is reloaded or reopened during a board, the system shall show the same level, seed and board, with every locked part still locked, every other part in the same relative position (or, if that position no longer fits, moved to an available position), each part's current orientation, completed connections, any wire route in progress with its confirmed waypoints, the required-order step and the task progress unchanged, and shall not generate a new board.",
+          "passes": false
+        },
+        {
+          "id": "AC-9",
+          "text": "When a board is generated for a level, the system shall assign it to one of the bands начальний, помірний, складний or експертний (level 1 in начальний; a higher level never in a lower band than a lower level); introduce in later bands more parts, similar shapes, smaller targets, rotation, wire routing, obstacles and required order, with at most one mechanic appearing for the first time between any two consecutive levels and the task text of every board naming each mechanic it contains; never make any game target or its hit area smaller than the player's configured lower bound, never place two game targets closer than a minimum gap, and never exceed a bounded number of parts, connections, obstacles, steps and wire route length per board; when the parts at the lower bound and the minimum gap would not fit the smallest supported viewport (390×844 and 844×390), use fewer parts rather than smaller targets; and keep producing valid new boards at any level beyond the expert band without further growth being required; the level-to-band mapping, the minimum gap and the size and count bounds are fixed in the plan and are game parameters, not medical values.",
+          "passes": false
+        },
+        {
+          "id": "AC-10",
+          "text": "When a board contains a part that must be turned, the system shall show the required orientation in the hint (when hints are on), show on-screen rotate controls (each at least 44×44 CSS px, also operable by named keyboard keys) that turn the selected part — including a part just released after a drag or kept next to a slot per AC-4 — in fixed steps, lock the part only in the required orientation (otherwise per AC-4), accept a two-finger rotate gesture only if the player enabled it in Плата settings (off by default), and every board shall be solvable using the buttons alone, with no physical twisting of the hand or wrist required.",
+          "passes": false
+        },
+        {
+          "id": "AC-11",
+          "text": "When a board contains wires, the system shall let the player connect a contact to a socket either by dragging or by tapping the contact and then the socket, in which case the system routes the wire automatically through free cells around obstacles; the player may optionally tap free cells as waypoints (up to a per-wire cap fixed in the plan) and undo the last segment with a service control or a named key; the route shall never pass through an obstacle and never exceed the per-board route-length bound; any wire shall be completable with at most two taps (contact, socket); each contact, socket and free cell tap target shall be at least the lower bound; a route in progress shall survive pause, resume and stray taps (a tap on an empty area, an obstacle or a cell not reachable from the last point leaves it unchanged, with a neutral note if no free route exists); the connection shall count only when the wire reaches its matching socket, while ending at a wrong socket keeps the route at its last confirmed point with the neutral reason «Це інше гніздо» and no progress.",
+          "passes": false
+        },
+        {
+          "id": "AC-12",
+          "text": "When a board requires an order, the system shall show the order by number or text (not by colour alone) and highlight the next expected step; a correct part or connection placed out of order shall be treated per AC-4 (kept selected next to its slot, or the wire kept at its last confirmed point, with a neutral note naming the next step), and progress shall advance only for the step in order.",
+          "passes": false
+        },
+        {
+          "id": "AC-13",
+          "text": "When boards are generated for at least 1000 seeds at each of representative levels (level 1, a level in each band, the levels where each mechanic first appears and the level before it, and a very high level far beyond the start of the expert band) and at boundary settings (lowest and highest allowed target lower bound, rotation gesture on and off, hints on and off), the system shall return for every case, within a bounded generation time and with a guaranteed valid fallback if attempts run out: a board that has a valid solution reachable with buttons and taps alone, no duplicate or impossible targets, all targets within the field, no game target or hit area below the lower bound, no two game targets closer than the minimum gap, a layout that fits the smallest supported viewport, every wire route within the length bound, no part starting already in its matching slot, at most one newly appearing mechanic compared with the previous level, and parameters within the settings; the same game, level, seed, settings and generator version shall always give an identical board.",
+          "passes": false
+        },
+        {
+          "id": "AC-14",
+          "text": "When the player completes a board and continues to the next level, the system shall present a configuration different from the previous board (different arrangement of parts and slots) that is solvable; when the player activates «Повторити» after completion, the system shall present the same board again from its start.",
+          "passes": false
+        },
+        {
+          "id": "AC-15",
+          "text": "When the player activates «Полегшити» during a board, the system shall replace it, with the neutral note «Нова, простіша плата», by a new board at the same level that is strictly easier than the current one (fewer or larger, more distinct parts, hints on, wider tolerance, fewer mechanics; never below the lower bound); each further activation shall ease again until the level-1 make-up is reached, and at that floor «Полегшити» shall give a new level-1-make-up board from a new seed with a neutral note that this is the simplest board — never a no-op, a loop back to a harder board, or an error; easing shall add no penalty, failure message or history record and never lower the station repair progress; easing applies to the current board, and after an eased board is completed the following boards shall return to the level's normal make-up one easing step per completed board, never jumping back at once; when the player activates «Пропустити», the system shall replace the current board with a new board at the same level and the same easing step, without a completion record, level change or penalty.",
+          "passes": false
+        },
+        {
+          "id": "AC-16",
+          "text": "When the player confirms «Почати з першого рівня» in Плата, the system shall set only Плата to level 1 with a new level-1 board from a new seed (different from the level-1 board before the reset) and no easing step carried over, keeping Плата history, the station repair progress and all other games unchanged.",
+          "passes": false
+        },
+        {
+          "id": "AC-17",
+          "text": "When the player opens settings, the system shall show for Плата: a target-size lower bound adjustable only within the allowed range, a two-finger rotate gesture option (off by default) and a hints option (on by default), each with its current value; the default lower bound shall be at least 44×44 CSS px; when the gesture option is on, settings shall show one neutral line that the rotate buttons remain available and the gesture is optional, with no comfort or medical claim; after a change, every new board shall respect it; if the current board becomes incompatible (for example targets below the new lower bound), the system shall keep history and offer to replace the current board with a compatible one, never changing it silently and never assigning a regime; the default lower bound and the allowed range are fixed in the plan as game parameters, not medical values.",
+          "passes": false
+        },
+        {
+          "id": "AC-18",
+          "text": "When a board is shown at 390×844, 844×390, 768×1024, 1024×768 or 1440×900, the system shall fit the whole field, all parts and the rotate controls in view without overlapping the frame's service controls or the safe-area insets; arrange the field, the parts tray and the board's controls by the space available to the game rather than by device orientation — side by side with the rotate controls next to the parts tray when that space is wider than tall, stacked vertically otherwise — which at 844×390, 1024×768 and 1440×900 shall give side by side and at 390×844 and 768×1024 stacked, with the field and both rotate controls in view together without scrolling; keep parts and slots distinguishable by shape and label or symbol (not colour alone); let the whole board be completed with keyboard alone, with a visible focus indicator on parts, slots, contacts, sockets and free cells, the keys for rotation and undo named on their controls and the full key list (including wire waypoints) in the «Як грати і клавіші» block, and, after keyboard input, focus moving to the next step (the next unplaced part, the next expected step on ordered boards, or the next wire's contact) after a part locks or returns; and give each game target a text name announced by assistive technology.",
+          "passes": false
+        },
+        {
+          "id": "AC-19",
+          "text": "When a Плата board is in progress or completed, the system shall show no timer, speed or accuracy score, streak, losing state or measured-movement claim, and shall describe the game only as an assembly / precision task, not as treatment or a measurement of movement.",
+          "passes": false
+        },
+        {
+          "id": "AC-20",
+          "text": "When Плата is opened in test mode, the system shall let an automated checker read the current level, band, seed, generator version, board layout (parts, slots, orientations, contacts, sockets, obstacles, order, game-target and hit-area sizes) and its solution, and drive drag, tap-to-select/tap-to-place, cancelled pointer, rotation, wire routing by contact-and-socket taps, waypoints and undo, ease, skip and completion; when opened without test mode, none of these capabilities shall be available.",
+          "passes": false
+        }
+      ],
+      "notes": "Slice S1 (src: .source-docs/space-workshop-harness.md#3 G1, #6 step 1)."
+    }
+  ]
 }

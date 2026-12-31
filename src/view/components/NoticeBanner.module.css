@@ -1,0 +1,70 @@
+/*
+ * Storage notice (AC-10, AC-13): icon, text and dismiss in one row that wraps at narrow widths and at 200% text (rem only).
+ * Sits in the shell's notice area (global.css "Storage notices"), which places, limits and scrolls the notices;
+ * the warning colour is backed by the icon and the text.
+ */
+.banner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--notice-padding-block, var(--space-2)) var(--space-3);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-warning);
+}
+
+.text {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-text);
+}
+
+/* Never shrinks below its label's longest word; may shrink to the banner width at 200% text (AC-12). */
+.dismiss {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+/* Large text on a phone: the area shows a few lines at a time, so the text starts beside the icon at the top, not under it. */
+@container shell (width < 21.5rem) or ((height < 24rem) and (width < 40.25rem)) {
+  .banner {
+    align-items: flex-start;
+  }
+
+  .text {
+    flex-basis: 6rem;
+  }
+}
+
+/* Very narrow banner (portrait under 11.5rem, or the start column of a landscape under 16.5rem): the longest word needs the padding. */
+@container shell (width < 11.5rem) or ((15.5rem <= width < 16.5rem) and (height < 16rem)) {
+  .banner {
+    padding-inline: var(--space-1);
+  }
+
+  .banner .dismiss {
+    padding-inline: 0.125rem;
+  }
+}
+
+/* The same beside a station, room, history or settings screen (global.css); the game frame sizes its notice column itself. */
+@container shell (16.5rem <= width < 26rem) and (height < 16rem) {
+  :global(.notices):has(~ :global(.screen)) .banner {
+    padding-inline: var(--space-1);
+  }
+
+  :global(.notices):has(~ :global(.screen)) .dismiss {
+    padding-inline: 0.125rem;
+  }
+}

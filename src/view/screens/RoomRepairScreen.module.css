@@ -1,0 +1,19 @@
+/* Room "under repair" screen (AC-3): the room icon and the encouraging message; sizes in rem, colours from tokens. */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  max-width: 40rem;
+}
+
+.icon {
+  width: 3rem;
+  height: 3rem;
+  color: var(--color-accent);
+}
+
+.message {
+  color: var(--color-text);
+}

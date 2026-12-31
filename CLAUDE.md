@@ -47,8 +47,22 @@ The owner hands over a feature with one command and comes back twice:
   using the game's test mode `?input=sim` + `window.__rehabTest`. Anything that needs a real camera is a `MANUAL` AC for the owner.
 
 ## Project commands
-Not defined yet: they appear after feature `000-project-setup`. The architect will then add the dev, test, lint and e2e commands here,
-set `verify.command`, `judge.setup` and `judge.commands` in `.claude/harness.json`.
+Node 24 LTS (`.nvmrc`), npm with `package-lock.json`. Clean install: `npm ci && npx playwright install chromium webkit`.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server on `http://localhost:5173/` (strict port). Test mode: `http://localhost:5173/?input=sim` (dev build only) |
+| `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve `dist/` locally (run `npm run build` first) |
+| `npm run typecheck` | `tsc` for `tsconfig.app.json` (src) and `tsconfig.node.json` (e2e, configs) |
+| `npm run lint` | ESLint (`--max-warnings=0`) and `prettier --check .` |
+| `npm run format` | `prettier --write .` |
+| `npm run test` | Vitest unit/integration tests (`src/**/*.test.ts`, node env, fake-indexeddb) |
+| `npm run e2e` | Playwright (chromium, webkit, webkit-touch); starts its own dev server on 5180 and preview on 4180, so run `npm run build` first |
+| `npm run check` | Quick check: typecheck + lint + test (the `verify.command`) |
+
+The Judge (`.claude/harness.json`) runs `npm ci && npx playwright install chromium webkit`, then typecheck, lint, test, build, e2e.
+Stack rules: `.claude/rules/stack.md`.
 
 ## More
 - How the harness works: @docs/harness.md

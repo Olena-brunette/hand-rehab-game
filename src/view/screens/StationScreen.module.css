@@ -1,0 +1,98 @@
+/* Station screen (AC-2, AC-13): rooms as large cards, at least 44×44, sizes in rem, colours from tokens. */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.repair {
+  color: var(--color-text-muted);
+}
+
+.cta {
+  align-self: flex-start;
+}
+
+/* The rooms section spans the column, so the room grid sizes to the screen and never to its content (AC-12). */
+.content > section {
+  align-self: stretch;
+}
+
+.roomsTitle {
+  margin-block-end: var(--space-2);
+  font-size: var(--font-size-base);
+}
+
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+.room {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target-min);
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--transition-fast) ease;
+}
+
+/*
+ * Very short landscape (750×342 or 667×331 at 200% text): a whole card with its focus outline still fits below the title (AC-13).
+ * The negative margin takes back most of the middle's scroll padding, which would push one end of so tall a card out of view.
+ */
+@container shell (height < 12rem) {
+  .room {
+    padding-block: var(--space-1);
+    scroll-margin-block: calc(-1 * var(--space-2));
+  }
+}
+
+.room:hover {
+  background: var(--color-surface-raised);
+}
+
+.roomIcon {
+  flex: none;
+  color: var(--color-accent);
+}
+
+/* At 200% text on a narrow screen the text moves under the icon; a word longer than the card still breaks (AC-12). */
+.roomText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.roomName {
+  font-weight: var(--font-weight-strong);
+}
+
+.roomMeta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-item-gap);
+}

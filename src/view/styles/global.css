@@ -1,0 +1,317 @@
+/*
+ * Global styles: reset, app shell, screen grid, focus, touch-action and reduced motion.
+ * Component styles live in CSS Modules. Sizes in rem only; values come from tokens.css.
+ */
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-family);
+  font-size: 100%;
+  line-height: var(--line-height-text);
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS: follow the system text size setting (Dynamic Type). */
+@supports (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-family);
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* App shell: full dynamic viewport height, safe-area padding per side (AC-12). */
+#root,
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Size container: the short-viewport rules below query its height (in rem, so they follow the text size). */
+#root {
+  container: shell / size;
+}
+
+.app-shell {
+  padding-top: max(var(--shell-padding), env(safe-area-inset-top));
+  padding-right: max(var(--shell-padding), env(safe-area-inset-right));
+  padding-bottom: max(var(--shell-padding), env(safe-area-inset-bottom));
+  padding-left: max(var(--shell-padding), env(safe-area-inset-left));
+}
+
+/*
+ * Every screen: header / middle / footer. Header and footer are fixed rows of the grid,
+ * only the middle scrolls. At 200% text header and footer wrap, never scroll.
+ */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header'
+    'middle'
+    'footer';
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.screen-header {
+  grid-area: header;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-item-gap);
+  min-height: var(--header-height);
+  padding-block: var(--header-padding-block);
+}
+
+/* Screen titles use the title tokens (as the frame title), so a long title wraps inside the header at 200% text. */
+.screen-header h1 {
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+}
+
+.screen-middle {
+  grid-area: middle;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A control scrolled into view (focus, scrollIntoView) keeps its whole box, e.g. a checkbox with its label, in view. */
+  scroll-padding-block: var(--space-3);
+}
+
+.screen-footer {
+  grid-area: footer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--footer-row-gap);
+  padding-block: var(--footer-padding-block);
+}
+
+/*
+ * Storage notices (AC-10): one area for all of them. It takes what the screen can spare and scrolls beyond that, so header,
+ * footer and one control plus a line of text always keep their room (AC-12, AC-13). The reserves are the largest screen, the game
+ * frame: marker, header, footer, 4.125rem of middle and the margin below; narrow, its buttons need more rows (GameFrame.module.css);
+ * wide, its control column.
+ */
+.notices {
+  --screen-reserve: 17rem;
+
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: max(4rem, calc(100% - var(--screen-reserve)));
+  margin-block-end: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@container shell (width < 21.5rem) {
+  .notices {
+    --screen-reserve: 20.25rem;
+  }
+}
+
+@container shell (min-width: 40.25rem) {
+  .notices {
+    --screen-reserve: 15.5rem;
+  }
+}
+
+/* Phone landscape at 100% text: two notices or more sit closer, so the control column still fits below them (AC-12). */
+@container shell (height < 26rem) and (min-width: 40.25rem) {
+  .notices:has(> :nth-child(2)) {
+    --notice-padding-block: var(--space-1);
+
+    gap: var(--space-1);
+  }
+}
+
+/*
+ * Short viewport for the text size (< 16rem tall: 844×390 at 200% text; at 100% text only below 256 px). AC-12.
+ * With a storage notice, the shell becomes two columns: marker and notices at the start (the notices scroll), the current screen
+ * at the end over the full height. The game frame has its own layout (GameFrame.module.css).
+ */
+@container shell (height < 16rem) {
+  .app-shell:has(> .notices) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: var(--column-gap);
+  }
+
+  .notices {
+    grid-area: 2 / 1;
+    max-height: none;
+    margin-block-end: 0;
+  }
+
+  .notices ~ .screen {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+}
+
+/*
+ * Station, rooms, history and settings at large text (AC-12, AC-13). They are the only users of .screen, so nothing below reaches the
+ * game frame.
+ */
+
+/*
+ * Short landscape: the header drops its pinned height and padding, and the footer moves beside the middle, so only one low bar takes
+ * height. The order stays header, middle, footer.
+ */
+@container shell (height < 17rem) {
+  .screen-header {
+    min-height: 0;
+    padding-block: 0;
+  }
+}
+
+@container shell (height < 17rem) and (min-width: 20rem) {
+  .screen {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header header'
+      'middle footer';
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .screen:has(> .screen-footer) {
+    column-gap: var(--control-item-gap);
+  }
+
+  .screen-footer {
+    align-self: end;
+    padding-block: 0;
+  }
+
+  /* Notices beside the screen: their column holds the longest word of the dismiss button. */
+  .app-shell:has(> .notices ~ .screen) {
+    grid-template-columns: minmax(8.25rem, 2fr) minmax(0, 3fr);
+  }
+}
+
+/* With a notice there is no height left for fixed bars: the whole screen scrolls as one, and «Назад» sticks to its top. */
+@container shell (height < 17rem) or ((width < 21.5rem) and (height < 26rem)) {
+  .notices ~ .screen {
+    display: block;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--space-3);
+  }
+
+  .notices ~ .screen > .screen-middle {
+    overflow: visible;
+  }
+
+  /* Focus stops below the stuck button, and a checkbox keeps its wrapped label in view. */
+  .notices ~ .screen:has(> .screen-header > button) {
+    scroll-padding-block: 3.5rem 1.5rem;
+  }
+
+  /* No box of its own, so the button sticks for the length of the screen and not of the header. */
+  .notices ~ .screen > .screen-header:has(> button) {
+    display: contents;
+  }
+
+  .notices ~ .screen > .screen-header > button {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+/* The station has no «Назад», only a low title: from 12rem on that title stays fixed and its middle scrolls, as without a notice. */
+@container shell (12rem <= height < 17rem) {
+  .notices ~ .screen:not(:has(> .screen-header > button)) {
+    display: grid;
+    overflow: visible;
+  }
+
+  .notices ~ .screen:not(:has(> .screen-header > button)) > .screen-middle {
+    overflow: hidden auto;
+  }
+}
+
+/* Visible focus: solid outline with offset, >= 3:1 against every background (AC-13). */
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+[tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* No double-tap zoom delay on controls; never on the root, so pinch zoom is kept (AC-13). */
+button,
+[role='button'],
+a,
+label,
+summary,
+select,
+input {
+  touch-action: manipulation;
+}
+
+/*
+ * Reduced motion (AC-11, AC-13): effective value = in-app override ?? device preference.
+ * AppProvider sets <html data-reduced-motion="true|false"> to that effective value (platform/reduced-motion); before it is
+ * set (first paint) the media query decides. An explicit in-app "false" therefore keeps motion on a "reduce" device.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduced-motion='false']) *,
+  html:not([data-reduced-motion='false']) *::before,
+  html:not([data-reduced-motion='false']) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
