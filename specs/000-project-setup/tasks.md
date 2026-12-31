@@ -594,7 +594,7 @@ run and the Judge suite.
   general rule over mixed press histories; quick-taps, frame, reset green; full e2e green
 
 ## Fixes, attempt 4 (UX review of be96c74; needs the owner's resume)
-- [ ] T-922 Fix (UX review of be96c74, clinical note N8; WCAG 2.2 SC 2.3.1, .claude/rules/accessibility.md, AC-5, AC-16): one held Enter
+- [x] T-922 Fix (UX review of be96c74, clinical note N8; WCAG 2.2 SC 2.3.1, .claude/rules/accessibility.md, AC-5, AC-16): one held Enter
   key activates several controls in a row, because key repeat sends more clicks and focus moves on: a pause is undone within about 0.6 s,
   the reminder closes unread, steps are credited, the reset and repeat dialogs flash 11-14 times a second, and a room opens and closes
   again (normal mode). One key press activates one control once, however long it is held: ignore repeated Enter keydowns on every button,

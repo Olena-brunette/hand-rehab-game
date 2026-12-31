@@ -2,7 +2,8 @@
 // `label` is required and comes from t(). It is the visible text, or, with `iconOnly`, the accessible name of an icon-only button.
 // Which clicks count (T-903, T-918): every tap whose own press was meant for this button acts, however quick; a click left over from
 // a press that began before the button was rendered does not. A mouse burst acts only on the button it began on. With
-// `confirmsDiscard` a press of a fast series is ignored too. Keyboard clicks always act. The full rule is in presses.ts.
+// `confirmsDiscard` a press of a fast series is ignored too. A keyboard press always acts, once: the repeats of a held Enter are
+// cancelled for the whole page (T-922). The full rule is in presses.ts.
 import {
   useLayoutEffect,
   useRef,

@@ -192,6 +192,30 @@ test('T-921 AC-13: a calm mouse click acts although the system counts it as a do
   expect(page.click(page.press(start, { pointer: 'mouse' }), start, 2)).toBe(true);
 });
 
+test('T-922 AC-13: only the repeats of a held Enter on a button are cancelled', async () => {
+  vi.resetModules();
+  const { pressTracker } = await import('./presses');
+  let onKeyDown: ((event: unknown) => void) | undefined;
+  pressTracker.listen({
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      if (type === 'keydown') onKeyDown = listener;
+    },
+  } as unknown as Document);
+  const cancelled = (key: string, repeat: boolean, target: FakeElement): boolean => {
+    const preventDefault = vi.fn();
+    onKeyDown?.({ key, repeat, target, preventDefault });
+    return preventDefault.mock.calls.length > 0;
+  };
+  const button = new FakeElement('button', WIDE);
+
+  expect(cancelled('Enter', false, button), 'the press itself').toBe(false);
+  expect(cancelled('Enter', true, button), 'a repeat').toBe(true);
+  expect(cancelled('Enter', false, button), 'the next press').toBe(false);
+  expect(cancelled('Enter', true, text), 'a repeat outside a button').toBe(false);
+  expect(cancelled(' ', true, button), 'Space').toBe(false);
+  expect(cancelled('Tab', true, button), 'Tab').toBe(false);
+});
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The same rules over random histories. Every history follows from its seed, which the failure message names.
 

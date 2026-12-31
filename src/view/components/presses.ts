@@ -16,6 +16,9 @@
 // 4. and, for a button that confirms a discard (reset, repeat), the press is calm. A click without a press is compared by its own time
 //    with the last press.
 // Keyboard, assistive-technology and programmatic clicks (`detail` 0) are always accepted.
+//
+// Held Enter (T-922): browsers click a button again on every key repeat, and focus may have moved to another button by then. The repeats
+// are cancelled for every <button> of the page, so no click comes from them. Space clicks once, on release, and needs nothing.
 
 /** Presses closer together than this are one fast series; it never confirms a discard. */
 export const FAST_SERIES_MS = 500;
@@ -112,7 +115,10 @@ function contains(box: Box, { x, y }: { readonly x: number; readonly y: number }
 }
 
 export interface PressTracker {
-  /** Follows the presses and clicks of the document; returns the cleanup. The app shell calls it once. */
+  /**
+   * Follows the presses and clicks of the document, and cancels the repeats of a held Enter on its buttons; returns the cleanup.
+   * The app shell calls it once.
+   */
   listen(target: Document): () => void;
   /** Number of the last press so far: what a button remembers when it is rendered. */
   lastPress(): number;
@@ -170,13 +176,18 @@ function createPressTracker(): PressTracker {
     // The system's double-click time can be longer than FAST_SERIES_MS, so `detail` alone does not show a new burst.
     if (event.detail === 1 || (clickPress !== null && isCalm(clickPress))) burstButton = button;
   };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat && event.key === 'Enter' && buttonOf(event) !== null) event.preventDefault();
+  };
 
   return {
     listen(target) {
+      target.addEventListener('keydown', onKeyDown, true);
       target.addEventListener('pointerdown', onPointerDown, true);
       target.addEventListener('pointercancel', onPointerCancel, true);
       target.addEventListener('click', onClick, true);
       return () => {
+        target.removeEventListener('keydown', onKeyDown, true);
         target.removeEventListener('pointerdown', onPointerDown, true);
         target.removeEventListener('pointercancel', onPointerCancel, true);
         target.removeEventListener('click', onClick, true);

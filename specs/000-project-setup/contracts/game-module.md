@@ -198,7 +198,7 @@ always visible but not in the title row.
   cut by some px even after scrolling in two cases: portrait under 520 px high with a notice (560 px at about 330 px wide), landscape under
   326 px high (the footer controls below the first row).
 
-### Which presses count (AC-4, AC-6, AC-8, AC-13; T-903, T-918, T-921)
+### Which presses count (AC-3, AC-4, AC-5, AC-6, AC-8, AC-13, AC-16, AC-17; T-903, T-918, T-921, T-922)
 Applies to every `Button` (`src/view/components/Button.tsx`, rule in `presses.ts`); games use it for their own controls.
 - **General rule: after a pause of 500 ms (`FAST_SERIES_MS`), one tap that the browser delivers to a button always acts, whatever happened
   before it:** taps on other buttons, several contacts at once, a long press, a scroll. The pause is measured by event time from the
@@ -212,6 +212,9 @@ Applies to every `Button` (`src/view/components/Button.tsx`, rule in `presses.ts
   `confirmsDiscard`) also ignore every press that is not calm. Ignored presses count as the previous press. If several presses could have
   caused the click, the quickest decides.
 - Keyboard and assistive-technology clicks (`detail` 0) always act at once.
+- **One key press activates one control once, however long it is held.** The repeated `keydown`s of a held Enter (`event.repeat`) are
+  cancelled on every `<button>` of the page, a plain one such as a room card included, also when focus has moved to another button. The
+  next press after the release acts at once. Space acts on release, as in the browser; the repeats of Tab and other keys are left alone.
 
 ## Reminder (AC-5, A-7)
 `ReminderCard` is **never an overlay and not a dialog**: a non-modal `<section role="region" aria-labelledby="reminder-title">` rendered in the
@@ -239,6 +242,7 @@ title. Unit-tested as a pure `pickRestoreTarget()`; e2e per state.
 The frame logs transitions as `[rehab] lifecycle <from>→<to> <gameId> <event>` via `src/platform/log.ts` (no data beyond ids and levels).
 
 ## Changelog
+- 2026-12-31 — T-922: a held Enter activates one control once.
 - 2026-12-30 — T-921: a calm tap always acts; the place of a button that has gone matters only in a fast series.
 - 2026-12-30 — T-918: which presses count; the confirm buttons ignore a fast series.
 - 2026-12-30 — T-917: no pressable-looking control in a `disabled` field; the frame's start line in `ready` and `interrupted`.
