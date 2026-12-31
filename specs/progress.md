@@ -289,3 +289,9 @@ Done: the owner resumed the run; red tests for a held Enter (e2e/held-key.spec.t
 Check (implementer): held-key.spec.ts 18 failed before, 50 passed after; npm run check 397 passed; full e2e 1259 passed, 124 skipped, 0 failed (9.8 min).
 Next: candidate → Judge → Verifier → reviewers.
 Open questions: none new. A standalone throwaway demo of 001 was made for the owner outside the repository; it is not product code.
+
+## 2026-12-31 — 000-project-setup — READY_FOR_OWNER (attempt 3, SHA 4e26cd8)
+Done: Judge, Verifier and all three reviewers passed on 4e26cd8; the held Enter defect is fixed (T-922).
+Check: Judge clean checkout → 397 unit passed, e2e 1259 passed, 124 skipped (585 s); Verifier → 16 PASS, AC-12 MANUAL; code, clinical and UX reviews → PASS_WITH_NOTES. Lead's rerun of hold.cjs → one activation per hold in Chromium and WebKit.
+Next: the owner checks on her phone, then /sdd-approve 000-project-setup result → push feat/000-project-setup, PR, merge → 001-circuit-board design gate.
+Open questions, minor, for 001: text below the fold at 200% (start hint, reminder; put "stop and rest" first); N11 several quick separate Enter presses can close the reminder and resume; room cards outside the pointer press rule; O-17 to O-23; listener cleanup not unit-tested.
