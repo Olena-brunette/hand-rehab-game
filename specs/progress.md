@@ -283,3 +283,9 @@ Done: Judge PASS (1209 passed, 99 skipped, 575 s); Verifier 16 PASS, AC-12 MANUA
 Check (Lead's rerun of the reviewer's hold.cjs and flash.cjs): confirmed in Chromium and WebKit; from «Пауза» the task resumes after about 0.5 s and completes by 0.65 s; the dialogs flash 11-14 times a second. Space is not affected.
 Next: the owner resumes the run → T-922 → candidate → Judge → Verifier → reviewers.
 Open questions, minor, for 001: room cards outside the press rule for double clicks; unused parts of presses.ts; COMPLETE behind a dialog; Button.tsx header text; the start line below the fold at 200% text; O-17 to O-23.
+
+## 2026-12-31 — 000-project-setup — T-922 done (resumed run, attempt 3, SHA 293ad3b)
+Done: the owner resumed the run; red tests for a held Enter (e2e/held-key.spec.ts), then the fix: repeated Enter keydowns on any button are cancelled in the press tracker's page-wide listener.
+Check (implementer): held-key.spec.ts 18 failed before, 50 passed after; npm run check 397 passed; full e2e 1259 passed, 124 skipped, 0 failed (9.8 min).
+Next: candidate → Judge → Verifier → reviewers.
+Open questions: none new. A standalone throwaway demo of 001 was made for the owner outside the repository; it is not product code.
