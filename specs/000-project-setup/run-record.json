@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "featureId": "000-project-setup",
+  "mode": "auto",
+  "state": "done",
+  "branch": "feat/000-project-setup",
+  "baseSha": "979f4c4ec65da2f0ac46df6b7b7d95b015d98911",
+  "specSha256": "0e9ef93c504ff9982e3c838dfba01ddd2ec82f8ebbdf14a22ae71d4e3bdf7c15",
+  "planSha256": "fea2eb6a393417a93d6a7d6c18b9da032aef49496a1dff8fe1af7bbcf7294490",
+  "requiredReviewers": [
+    "code-reviewer",
+    "clinical-safety-reviewer",
+    "ux-accessibility-reviewer"
+  ],
+  "startedAt": "2026-12-30T17:11:37.217Z",
+  "budgetWindowStart": "2026-12-31T14:25:44.984Z",
+  "attempt": 3,
+  "candidate": {
+    "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc",
+    "tree": "9d07f4a6b840f36814484bd75969e353c763cc2a",
+    "attempt": 3,
+    "at": "2026-12-31T14:42:13.657Z"
+  },
+  "gates": {
+    "judge": {
+      "result": "PASS",
+      "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc",
+      "evidence": "specs/000-project-setup/evidence/judge-4e26cd8-a3.json",
+      "evidenceSha256": "5f63b895d890eb1954f42b812dfbc76b5f99266e553f6b2654085a65597bafdc",
+      "summary": "setup: exit 0; npm run typecheck: exit 0; npm run lint: exit 0; npm run test: exit 0; npm run build: exit 0; npm run e2e: exit 0",
+      "at": "2026-12-31T14:52:42.525Z"
+    },
+    "verifier": {
+      "result": "PASS",
+      "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc",
+      "file": "specs/000-project-setup/verification.md",
+      "fileSha256": "4f355dc809fca73ecbc1c0ea3d9041a1f9353c25d593c7c99b35b91943a3b745",
+      "at": "2026-12-31T15:43:53.509Z",
+      "summary": "16 PASS, AC-12 MANUAL (real phone); a held Enter activates one control once in both engines, no dialog flashing, no touch or mouse regression found",
+      "criteria": {
+        "AC-1": "PASS",
+        "AC-2": "PASS",
+        "AC-3": "PASS",
+        "AC-4": "PASS",
+        "AC-5": "PASS",
+        "AC-6": "PASS",
+        "AC-7": "PASS",
+        "AC-8": "PASS",
+        "AC-9": "PASS",
+        "AC-10": "PASS",
+        "AC-11": "PASS",
+        "AC-12": "MANUAL",
+        "AC-13": "PASS",
+        "AC-14": "PASS",
+        "AC-15": "PASS",
+        "AC-16": "PASS",
+        "AC-17": "PASS"
+      }
+    },
+    "reviewers": {
+      "clinical-safety-reviewer": {
+        "result": "PASS",
+        "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc",
+        "file": "specs/000-project-setup/reviews/final-clinical-safety-reviewer.md",
+        "fileSha256": "d6231e555dd334b7b6169241fa00eab77cc946f9a1e7468fcbb6a01639610631",
+        "at": "2026-12-31T15:46:00.387Z",
+        "summary": "No safety blockers. N8 is resolved: a held Enter activates one control once, so pause and the reminder stay. New low note: several separate quick Enter presses can still close the reminder and resume."
+      },
+      "code-reviewer": {
+        "result": "PASS",
+        "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc",
+        "file": "specs/000-project-setup/reviews/final-code-reviewer.md",
+        "fileSha256": "5fb76757be03cbc881e652fde71036e27b07186c61cfc2529685e30c07989840",
+        "at": "2026-12-31T15:46:14.635Z",
+        "summary": "T-922 correctly cancels only repeated Enter keydowns on every button, without affecting the pointer rule, dialogs, Space or Tab; no blocking defects. One new minor note (listener cleanup is not unit-tested); earlier minor notes carry over to 001."
+      },
+      "ux-accessibility-reviewer": {
+        "result": "PASS",
+        "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc",
+        "file": "specs/000-project-setup/reviews/final-ux-accessibility-reviewer.md",
+        "fileSha256": "2bc443724201c1866918cba0763615aaf221a1ee69d301308459b8f415a1e8c1",
+        "at": "2026-12-31T15:53:21.407Z",
+        "summary": "The held-Enter blocker is fixed in Chromium and WebKit: each held press acts once, pause and reminder stay, dialogs do not flash, rooms stay open. Normal keyboard, mouse and touch use works; only known non-blocking notes remain, mainly text below the fold at 200% on phones."
+      }
+    }
+  },
+  "acPasses": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "AC-5",
+    "AC-6",
+    "AC-7",
+    "AC-8",
+    "AC-9",
+    "AC-10",
+    "AC-11",
+    "AC-13",
+    "AC-14",
+    "AC-15",
+    "AC-16",
+    "AC-17"
+  ],
+  "acManual": [
+    "AC-12"
+  ],
+  "failures": [
+    {
+      "attempt": 1,
+      "stage": "judge",
+      "fingerprint": "judge:npm run e2e",
+      "summary": "setup: exit 0; npm run typecheck: exit 0; npm run lint: exit 0; npm run test: exit 0; npm run build: exit 0; npm run e2e: exit null (timeout) — evidence specs/000-project-setup/evidence/judge-8ef2f9a-a1.json",
+      "sha": "8ef2f9afa1feba2b62e6bcedfc8a582ab9fd1d18",
+      "at": "2026-12-30T20:00:00.775Z"
+    },
+    {
+      "attempt": 2,
+      "stage": "verifier",
+      "fingerprint": "AC-4 AC-13 press matching drops real taps: near miss inside the gone button's box, stale unclicked press on discard confirm",
+      "summary": "AC-4, AC-13 FAIL — specs/000-project-setup/verification.md",
+      "sha": "96e9454a73593b5385f3540494551c23828a91a3",
+      "at": "2026-12-30T20:36:56.368Z"
+    },
+    {
+      "attempt": 3,
+      "stage": "reviewer:ux-accessibility-reviewer",
+      "fingerprint": "held-enter-key-repeat-activates-successive-buttons",
+      "summary": "ux-accessibility-reviewer FAIL — specs/000-project-setup/reviews/final-ux-accessibility-reviewer.md",
+      "sha": "be96c74a094c40e46c797eb9883652959a3a2918",
+      "at": "2026-12-30T22:30:07.533Z"
+    }
+  ],
+  "escalation": {
+    "required": null,
+    "done": []
+  },
+  "autoContinues": 0,
+  "waiting": null,
+  "blockedReason": null,
+  "resumeTo": null,
+  "version": 20,
+  "events": [
+    {
+      "seq": 1,
+      "at": "2026-12-30T17:11:37.218Z",
+      "type": "RunStarted",
+      "from": "approved",
+      "to": "in_progress",
+      "baseSha": "979f4c4ec65da2f0ac46df6b7b7d95b015d98911",
+      "branch": "feat/000-project-setup"
+    },
+    {
+      "seq": 2,
+      "at": "2026-12-30T19:44:19.194Z",
+      "type": "CandidateSubmitted",
+      "from": "in_progress",
+      "to": "evidence_ready",
+      "sha": "8ef2f9afa1feba2b62e6bcedfc8a582ab9fd1d18"
+    },
+    {
+      "seq": 3,
+      "at": "2026-12-30T20:00:00.775Z",
+      "type": "TaskRework",
+      "from": "evidence_ready",
+      "to": "in_progress",
+      "stage": "judge",
+      "fingerprint": "judge:npm run e2e",
+      "summary": "setup: exit 0; npm run typecheck: exit 0; npm run lint: exit 0; npm run test: exit 0; npm run build: exit 0; npm run e2e: exit null (timeout) — evidence specs/000-project-setup/evidence/judge-8ef2f9a-a1.json"
+    },
+    {
+      "seq": 4,
+      "at": "2026-12-30T20:00:57.163Z",
+      "type": "CandidateSubmitted",
+      "from": "in_progress",
+      "to": "evidence_ready",
+      "sha": "96e9454a73593b5385f3540494551c23828a91a3"
+    },
+    {
+      "seq": 5,
+      "at": "2026-12-30T20:10:49.262Z",
+      "type": "JudgeCompleted",
+      "from": "evidence_ready",
+      "to": "verifying",
+      "result": "PASS",
+      "evidence": "specs/000-project-setup/evidence/judge-96e9454-a2.json"
+    },
+    {
+      "seq": 6,
+      "at": "2026-12-30T20:36:56.368Z",
+      "type": "TaskRework",
+      "from": "verifying",
+      "to": "in_progress",
+      "stage": "verifier",
+      "fingerprint": "AC-4 AC-13 press matching drops real taps: near miss inside the gone button's box, stale unclicked press on discard confirm",
+      "summary": "AC-4, AC-13 FAIL — specs/000-project-setup/verification.md"
+    },
+    {
+      "seq": 7,
+      "at": "2026-12-30T21:16:05.358Z",
+      "type": "CandidateSubmitted",
+      "from": "in_progress",
+      "to": "evidence_ready",
+      "sha": "be96c74a094c40e46c797eb9883652959a3a2918"
+    },
+    {
+      "seq": 8,
+      "at": "2026-12-30T21:26:19.696Z",
+      "type": "JudgeCompleted",
+      "from": "evidence_ready",
+      "to": "verifying",
+      "result": "PASS",
+      "evidence": "specs/000-project-setup/evidence/judge-be96c74-a3.json"
+    },
+    {
+      "seq": 9,
+      "at": "2026-12-30T22:07:21.371Z",
+      "type": "VerificationSubmitted",
+      "from": "verifying",
+      "to": "reviewing",
+      "result": "PASS",
+      "file": "specs/000-project-setup/verification.md"
+    },
+    {
+      "seq": 10,
+      "at": "2026-12-30T22:08:43.802Z",
+      "type": "ReviewSubmitted",
+      "from": "reviewing",
+      "to": "reviewing",
+      "reviewer": "clinical-safety-reviewer",
+      "result": "PASS",
+      "file": "specs/000-project-setup/reviews/final-clinical-safety-reviewer.md"
+    },
+    {
+      "seq": 11,
+      "at": "2026-12-30T22:10:17.413Z",
+      "type": "ReviewSubmitted",
+      "from": "reviewing",
+      "to": "reviewing",
+      "reviewer": "code-reviewer",
+      "result": "PASS",
+      "file": "specs/000-project-setup/reviews/final-code-reviewer.md"
+    },
+    {
+      "seq": 12,
+      "at": "2026-12-30T22:30:07.533Z",
+      "type": "TaskBlocked",
+      "from": "reviewing",
+      "to": "blocked",
+      "stage": "reviewer:ux-accessibility-reviewer",
+      "fingerprint": "held-enter-key-repeat-activates-successive-buttons",
+      "summary": "ux-accessibility-reviewer FAIL — specs/000-project-setup/reviews/final-ux-accessibility-reviewer.md"
+    },
+    {
+      "seq": 13,
+      "at": "2026-12-31T14:25:44.986Z",
+      "type": "RunResumed",
+      "from": "blocked",
+      "to": "in_progress"
+    },
+    {
+      "seq": 14,
+      "at": "2026-12-31T14:42:13.658Z",
+      "type": "CandidateSubmitted",
+      "from": "in_progress",
+      "to": "evidence_ready",
+      "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc"
+    },
+    {
+      "seq": 15,
+      "at": "2026-12-31T14:52:42.527Z",
+      "type": "JudgeCompleted",
+      "from": "evidence_ready",
+      "to": "verifying",
+      "result": "PASS",
+      "evidence": "specs/000-project-setup/evidence/judge-4e26cd8-a3.json"
+    },
+    {
+      "seq": 16,
+      "at": "2026-12-31T15:43:53.510Z",
+      "type": "VerificationSubmitted",
+      "from": "verifying",
+      "to": "reviewing",
+      "result": "PASS",
+      "file": "specs/000-project-setup/verification.md"
+    },
+    {
+      "seq": 17,
+      "at": "2026-12-31T15:46:00.387Z",
+      "type": "ReviewSubmitted",
+      "from": "reviewing",
+      "to": "reviewing",
+      "reviewer": "clinical-safety-reviewer",
+      "result": "PASS",
+      "file": "specs/000-project-setup/reviews/final-clinical-safety-reviewer.md"
+    },
+    {
+      "seq": 18,
+      "at": "2026-12-31T15:46:14.636Z",
+      "type": "ReviewSubmitted",
+      "from": "reviewing",
+      "to": "reviewing",
+      "reviewer": "code-reviewer",
+      "result": "PASS",
+      "file": "specs/000-project-setup/reviews/final-code-reviewer.md"
+    },
+    {
+      "seq": 19,
+      "at": "2026-12-31T15:53:21.408Z",
+      "type": "ReviewSubmitted",
+      "from": "reviewing",
+      "to": "ready_for_owner",
+      "reviewer": "ux-accessibility-reviewer",
+      "result": "PASS",
+      "file": "specs/000-project-setup/reviews/final-ux-accessibility-reviewer.md"
+    },
+    {
+      "seq": 20,
+      "at": "2026-12-31T17:08:44.797Z",
+      "type": "OwnerAccepted",
+      "from": "ready_for_owner",
+      "to": "done",
+      "sha": "4e26cd8dd7abe895206c0f98e6e5adaf945da4dc"
+    }
+  ],
+  "updatedAt": "2026-12-31T17:08:44.797Z",
+  "nextAction": "Done. A PR from feat/000-project-setup into main may be merged; its head must add only specs/docs on top of 4e26cd8."
+}

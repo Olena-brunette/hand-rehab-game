@@ -295,3 +295,9 @@ Done: Judge, Verifier and all three reviewers passed on 4e26cd8; the held Enter 
 Check: Judge clean checkout → 397 unit passed, e2e 1259 passed, 124 skipped (585 s); Verifier → 16 PASS, AC-12 MANUAL; code, clinical and UX reviews → PASS_WITH_NOTES. Lead's rerun of hold.cjs → one activation per hold in Chromium and WebKit.
 Next: the owner checks on her phone, then /sdd-approve 000-project-setup result → push feat/000-project-setup, PR, merge → 001-circuit-board design gate.
 Open questions, minor, for 001: text below the fold at 200% (start hint, reminder; put "stop and rest" first); N11 several quick separate Enter presses can close the reminder and resume; room cards outside the pointer press rule; O-17 to O-23; listener cleanup not unit-tested.
+
+## 2026-12-31 — 000-project-setup — DONE (attempt 3, SHA 4e26cd8)
+Done: the owner accepted the result with /sdd-approve 000-project-setup result; run record written.
+Check: approve hook → result approval recorded for 4e26cd8; only specs/ files changed after it. AC-12 is counted as passed on the owner's acceptance; no separate phone report was given.
+Next: push feat/000-project-setup, PR, merge → check that the 001-circuit-board artifacts match the finished frame → its design gate.
+Open questions, minor, for 001: as listed in the READY_FOR_OWNER entry above.

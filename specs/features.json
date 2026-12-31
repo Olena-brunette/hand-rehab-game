@@ -3,7 +3,7 @@
     {
       "id": "000-project-setup",
       "title": "Project skeleton: app shell, test mode, checks",
-      "status": "ready_for_owner",
+      "status": "done",
       "priority": 0,
       "dependsOn": [],
       "acceptance": [
@@ -65,7 +65,7 @@
         {
           "id": "AC-12",
           "text": "When any screen, the reminder or a dialog of this feature is shown at 390×844, 844×390, 768×1024, 1024×768 or 1440×900, or the device is rotated or resized, the system shall keep every service control fully visible and reachable without horizontal scrolling or overlap and clear of the device's safe-area insets (notch, rounded corners, home indicator), shall let the reminder and dialogs fit or scroll within a 390 px tall viewport so all their buttons stay reachable, shall not lock orientation or require fullscreen, and shall keep the current screen, open dialog, level and task state.",
-          "passes": false
+          "passes": true
         },
         {
           "id": "AC-13",
