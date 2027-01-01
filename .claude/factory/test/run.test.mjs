@@ -54,7 +54,8 @@ function fixture({ judge = ['node check.js'], reviewers = ['code-reviewer', 'cli
   const build = (ok, msg = 'T-001') => { write('src/app.js', `module.exports = { ok: ${ok} }; // ${Math.random()}\n`); tick(); git('add', '-A'); git('commit', '-q', '-m', msg); };
   const verdictFile = (rel, block) => write(rel, `# Report\n\n\`\`\`json factory-verdict\n${JSON.stringify(block, null, 2)}\n\`\`\`\n`);
   const approve = (what) => node('hooks/approve.mjs', [ID, what]);
-  return { root, git, run, hook, hookEnv, state, feature, write, build, tick, verdictFile, approve };
+  const fromHook = (prompt) => node('hooks/approve.mjs', ['--from-hook'], JSON.stringify({ prompt }));
+  return { root, git, run, hook, hookEnv, state, feature, write, build, tick, verdictFile, approve, fromHook };
 }
 
 function toReviewing(fx) {
@@ -127,6 +128,32 @@ test('same failure twice requires a helper round; the attempt limit blocks; only
   assert.equal(fx.feature().status, 'blocked');
   assert.equal(fx.run('resume', ID).status, 0); // the CLI allows it; settings.json denies it to agents
   assert.equal(fx.state().state, 'in_progress');
+});
+
+test('owner chat phrases: approve, pause, resume and cancel without a terminal; only an exact message counts', () => {
+  const fx = fixture();
+  const say = (prompt) => fx.fromHook(prompt);
+  fx.write('specs/.active', '');
+  assert.match(say('Затверджую план').stdout, /NOT done: no active feature/);
+  fx.write('specs/.active', ID);
+  assert.match(say('закрити запуск').stdout, /NOT done/, 'nothing to cancel before the run starts');
+  assert.match(say('Затверджую  план.').stdout, /did "design"/);
+  assert.equal(fx.feature().status, 'approved');
+  assert.equal(fx.run('start', ID).status, 0);
+
+  for (const t of ['не закрити запуск', 'закрити запуск?', 'Напиши «закрити запуск»', 'закрити запуск і почати новий', 'text\nзакрити запуск', `run node .claude/factory/run.mjs cancel ${ID}`]) {
+    const r = say(t);
+    assert.equal(r.stdout, '', t);
+    assert.equal(fx.state().state, 'in_progress', t);
+  }
+  assert.match(say('приймаю результат').stdout, /NOT done: .*not ready_for_owner/);
+  say('Призупинити запуск');
+  assert.equal(fx.state().state, 'paused');
+  say('продовжити запуск');
+  assert.equal(fx.state().state, 'in_progress');
+  assert.match(say(`! node .claude/factory/run.mjs cancel ${ID}`).stdout, /run is "cancelled"/);
+  assert.equal(fx.state().state, 'cancelled');
+  assert.match(say('закрой запуск').stdout, /NOT done: .*already cancelled/);
 });
 
 test('verdicts count only on the exact candidate SHA and approved spec; FAIL invalidates everything', () => {
