@@ -22,6 +22,16 @@ Decision record: `docs/adr/0001-agent-factory-protocol.md`.
 ```
 If the run hits something only you can decide, it stops as **BLOCKED** with a reason (and a push notification, if available).
 Fix the cause, then `! node .claude/factory/run.mjs resume <id>`. Pause from another terminal: `node .claude/factory/run.mjs pause <id>`.
+From a phone, send one of these as the whole chat message (Ukrainian or Russian); it acts on the active feature:
+
+| Message | What it does |
+|---|---|
+| `затверджую план` / `утверждаю план` | approves spec + plan |
+| `приймаю результат` / `принимаю результат` | accepts the result |
+| `закрити запуск` / `закрыть запуск` | cancels the run, the code stays |
+| `продовжити запуск` / `продолжить запуск` | resumes a blocked or paused run |
+| `призупинити запуск` / `приостановить запуск` | pauses the run |
+
 To make walking away real: run the session in auto mode (or allow the tools in `/permissions`), keep Chrome with Claude in Chrome connected.
 
 ## Layout
@@ -59,7 +69,7 @@ No commands configured → BLOCKED, never PASS. The architect fills them in duri
 | Event | Script | What it does |
 |---|---|---|
 | SessionStart | `session-start.mjs` | Injects the state: documents, constitution, features, the run with its next action, git |
-| UserPromptSubmit | `approve.mjs --from-hook` | Intercepts `/sdd-approve <id> design\|spec\|plan\|result` and records the approval with hashes / the SHA |
+| UserPromptSubmit | `approve.mjs --from-hook` | Intercepts `/sdd-approve <id> design\|spec\|plan\|result` and records the approval with hashes / the SHA; also the owner's chat phrases (approve, cancel, resume, pause), only when the whole message is the phrase |
 | PreToolUse Edit/Write | `sdd-gate.mjs` | Code only in run state `in_progress`, on `feat/<id>`, with current approvals |
 | PreToolUse Bash | `git-guard.mjs` | No commits/pushes/local merges into main, no forced or bare push, no history rewrites; `gh pr merge` of feat/<id> only for the owner-approved SHA. Matches text, so a command that merely mentions these (e.g. in a heredoc) is blocked too: put such text in a file |
 | PostToolUse Edit/Write | `features-guard.mjs` | No removed features/ACs, no changed AC text after approval, status and passes must match the run |
