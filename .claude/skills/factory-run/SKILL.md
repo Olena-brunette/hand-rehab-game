@@ -64,6 +64,7 @@ Before each step: `node .claude/factory/run.mjs status <id>` and do exactly its 
 ## E. Final report (READY_FOR_OWNER or BLOCKED)
 In Ukrainian, compact: state; candidate SHA and branch; ACs PASS / MANUAL (the owner's manual checklist from verification.md);
 Judge commands and results; reviewer verdicts and notable notes; attempts and helper rounds; open risks.
-- READY_FOR_OWNER → the command **`/sdd-approve <id> result`** (accepts exactly this SHA; the Lead then pushes `feat/<id>`, opens a PR and merges it).
-- BLOCKED → the reason and what to do, then `! node .claude/factory/run.mjs resume <id>`.
+- The owner is often on her phone: give her a short chat phrase, never a terminal command (list: docs/harness.md, "The owner's day").
+- READY_FOR_OWNER → she sends **`приймаю результат`** or `/sdd-approve <id> result` (accepts exactly this SHA; the Lead then pushes `feat/<id>`, opens a PR and merges it).
+- BLOCKED → the reason and what to do, then she sends **`продовжити запуск`**.
 Send a `PushNotification` if the tool exists. End the turn.
